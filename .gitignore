@@ -1,0 +1,25 @@
+# Raw GIS data & local packs (large, offline — never commit)
+data/
+packs/
+
+# Build & dist artifacts
+dist/
+build/
+out/
+coverage/
+
+# Node
+node_modules/
+*.log
+npm-debug.log*
+
+# C++ / Emscripten intermediates
+*.o
+*.obj
+*.wasm.tmp
+emsdk/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.user

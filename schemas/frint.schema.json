@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://europe-retro-world.dev/schemas/frint.schema.json",
+  "title": "frint — portal-sector interior graph",
+  "description": "Interior traversal graph: sectors, portals, prefetch radius, audio occlusion/muffling zones.",
+  "type": "object",
+  "required": ["magic", "version", "interiorId", "sectors", "portals", "prefetch"],
+  "properties": {
+    "magic": { "const": "FRNT" },
+    "version": { "type": "integer", "const": 1 },
+    "interiorId": { "type": "string", "pattern": "^[a-z0-9:._-]+$" },
+    "sectors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "bounds", "floor"],
+        "properties": {
+          "id": { "type": "string" },
+          "bounds": {
+            "type": "object",
+            "required": ["min", "max"],
+            "properties": {
+              "min": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+              "max": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }
+            }
+          },
+          "floor": { "type": "integer", "minimum": 0 },
+          "tileRef": { "type": "string", "description": "Chunk id in parent .frpak." }
+        }
+      }
+    },
+    "portals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "fromSector", "toSector", "plane"],
+        "properties": {
+          "id": { "type": "string" },
+          "fromSector": { "type": "string" },
+          "toSector": { "type": "string" },
+          "plane": {
+            "type": "object",
+            "required": ["center", "normal", "halfExtent"],
+            "properties": {
+              "center": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+              "normal": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 },
+              "halfExtent": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+            }
+          },
+          "doorState": { "enum": ["open", "closed", "animated"] },
+          "oneWay": { "type": "boolean" }
+        }
+      }
+    },
+    "prefetch": {
+      "type": "object",
+      "required": ["radiusMeters", "maxSectors"],
+      "properties": {
+        "radiusMeters": { "type": "number", "exclusiveMinimum": 0 },
+        "maxSectors": { "type": "integer", "minimum": 1 },
+        "oppositeFacingOnly": { "type": "boolean" }
+      }
+    },
+    "audioZones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "sectorIds", "mufflingDb"],
+        "properties": {
+          "id": { "type": "string" },
+          "sectorIds": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+          "mufflingDb": { "type": "number", "minimum": 0, "maximum": 60 },
+          "occlusion": { "enum": ["none", "thin", "solid"] },
+          "reverbPreset": { "type": "string" }
+        }
+      }
+    }
+  }
+}

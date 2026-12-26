@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://europe-retro-world.dev/schemas/frtile.schema.json",
+  "title": "frtile — quantized terrain/mesh tile",
+  "description": "Streaming tile with quantized vertices, floating-origin rebasing, and road/water/weather hooks.",
+  "type": "object",
+  "required": ["magic", "version", "vertexLayout", "floatingOrigin", "hooks"],
+  "properties": {
+    "magic": { "const": "FRTL" },
+    "version": { "type": "integer", "const": 1 },
+    "vertexLayout": {
+      "type": "object",
+      "required": ["pos", "uv", "color_ao", "mat_flags", "vertexCount"],
+      "properties": {
+        "vertexCount": { "type": "integer", "minimum": 0 },
+        "pos": {
+          "type": "object",
+          "required": ["format", "scale", "bias"],
+          "properties": {
+            "format": { "const": "i16x3" },
+            "scale": { "type": "number", "exclusiveMinimum": 0 },
+            "bias": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3 }
+          }
+        },
+        "uv": {
+          "type": "object",
+          "required": ["format"],
+          "properties": {
+            "format": { "const": "u16x2" },
+            "atlasId": { "type": "string" }
+          }
+        },
+        "color_ao": {
+          "type": "object",
+          "required": ["format"],
+          "properties": {
+            "format": { "const": "u8x4" },
+            "aoChannel": { "const": "a", "description": "AO baked into alpha; no runtime AO maps." }
+          }
+        },
+        "mat_flags": { "const": "u8" },
+        "indexType": { "enum": ["u16", "u32"] }
+      }
+    },
+    "floatingOrigin": {
+      "type": "object",
+      "required": ["rebaseOriginEcef", "originEpoch", "tileCoord"],
+      "properties": {
+        "rebaseOriginEcef": {
+          "type": "array", "items": { "type": "number" },
+          "minItems": 3, "maxItems": 3,
+          "description": "World-space origin subtracted at pack time; renderer adds camera-origin back each frame."
+        },
+        "originEpoch": { "type": "integer", "minimum": 0 },
+        "tileCoord": {
+          "type": "object",
+          "required": ["x", "y", "lod"],
+          "properties": {
+            "x": { "type": "integer" },
+            "y": { "type": "integer" },
+            "lod": { "type": "integer", "minimum": 0 },
+            "extentMeters": { "type": "number", "exclusiveMinimum": 0 }
+          }
+        }
+      }
+    },
+    "hooks": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "road": {
+          "type": "object",
+          "required": ["networkId"],
+          "properties": {
+            "networkId": { "type": "string" },
+            "laneMask": { "type": "integer", "minimum": 0 },
+            "splineRefs": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "water": {
+          "type": "object",
+          "required": ["levelMeters"],
+          "properties": {
+            "levelMeters": { "type": "number" },
+            "flow": { "enum": ["still", "river", "canal"] },
+            "flowDir": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+          }
+        },
+        "weather": {
+          "type": "object",
+          "required": [],
+          "properties": {
+            "snowAccum": { "type": "number", "minimum": 0, "maximum": 1 },
+            "wetnessMask": { "type": "string", "description": "Chunk id in parent .frpak holding the wetness mask." },
+            "wind": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+          }
+        }
+      }
+    }
+  }
+}

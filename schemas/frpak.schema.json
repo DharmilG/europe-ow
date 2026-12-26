@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://europe-retro-world.dev/schemas/frpak.schema.json",
+  "title": "frpak — pack archive",
+  "description": "Container for streaming packs: header, chunk table, Zstd block metadata, byte-offset index.",
+  "type": "object",
+  "required": ["magic", "version", "header", "chunks", "index"],
+  "properties": {
+    "magic": { "const": "FRPK" },
+    "version": { "type": "integer", "const": 1 },
+    "header": {
+      "type": "object",
+      "required": ["byteLength", "chunkCount", "createdUtc", "packId"],
+      "properties": {
+        "packId": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "byteLength": { "type": "integer", "minimum": 0 },
+        "chunkCount": { "type": "integer", "minimum": 0 },
+        "createdUtc": { "type": "string", "format": "date-time" },
+        "zstd": {
+          "type": "object",
+          "required": ["level", "blockSize"],
+          "properties": {
+            "level": { "type": "integer", "minimum": 1, "maximum": 22 },
+            "blockSize": { "type": "integer", "minimum": 1024 },
+            "checksum": { "type": "string", "pattern": "^xxh64:[0-9a-f]{16}$" }
+          }
+        }
+      }
+    },
+    "chunks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "offset", "sizeCompressed", "sizeRaw", "codec"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9:._-]+$" },
+          "offset": { "type": "integer", "minimum": 0 },
+          "sizeCompressed": { "type": "integer", "minimum": 0 },
+          "sizeRaw": { "type": "integer", "minimum": 0 },
+          "codec": { "enum": ["zstd", "none"] }
+        }
+      }
+    },
+    "index": {
+      "type": "object",
+      "required": ["offset", "count", "keyType"],
+      "properties": {
+        "offset": { "type": "integer", "minimum": 0 },
+        "count": { "type": "integer", "minimum": 0 },
+        "keyType": { "enum": ["chunk-id-hash", "byte-offset"] },
+        "sorted": { "type": "boolean" }
+      }
+    }
+  }
+}
