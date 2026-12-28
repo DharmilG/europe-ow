@@ -5,7 +5,9 @@
 //   - worldgen      fixture pack layout + canonical FNV-1a hashes
 //   - schemas       sidecar validated against frpak.schema.json (ajv)
 //   - engine-core   JS ABI mirror vs C++ sim.types.h (kAbiVersion)
-//   - renderer-webgpu planned pass names vs render.capability.ts (TS)
+//   - renderer-webgpu planned pass names vs render.capability.ts (TS),
+//     device probe/fallback logic (fakes), pass registry vs WGSL source
+//     vs clear-pass entry points (Step 5, Option A)
 //   - asset-lint    style-lock + texture LUT/atlas starter entries
 // Optional: --write <path> also emits the sidecar JSON there (manual
 // inspection / future packager tests). In-memory by default; no writes
@@ -18,6 +20,12 @@ import { buildSyntheticPack, DEFAULT_FIXTURE_SPECS } from '../../packages/worldg
 import { fnv1a64Hex } from '../../packages/worldgen/src/pack.types.mjs';
 import { ABI_VERSION, createInitialSimState } from '../../packages/engine-core/src/sim.types.mjs';
 import { PLANNED_PASSES, isValidPassName } from '../../packages/renderer-webgpu/src/render.types.mjs';
+import { probeWebGpu, fallbackMessage } from '../../packages/renderer-webgpu/src/render.device.mjs';
+import {
+  PASS_DESCRIPTORS,
+  getPassDescriptor,
+  validatePassRegistry,
+} from '../../packages/renderer-webgpu/src/render.passes.mjs';
 import {
   checkStyleLock,
   findMissingLuts,
@@ -119,6 +127,71 @@ console.log('renderer-webgpu passes:');
       console.error(`  FAIL invalid pass name: ${pass}`);
     }
   }
+}
+
+// --- renderer-webgpu (Step 5): probe/fallback + registry/WGSL wiring ---
+try {
+  const unsupported = await probeWebGpu(undefined);
+  assert(unsupported.state === 'unsupported', `unsupported state=${unsupported.state}`);
+  assert(/not available/.test(fallbackMessage(unsupported) ?? ''), 'unsupported fallback wording');
+  const fakeDevice = { label: 'integration-fake-device' };
+  const ready = await probeWebGpu({
+    requestAdapter: async () => ({
+      info: { vendor: 'integration-test' },
+      requestDevice: async () => fakeDevice,
+    }),
+  });
+  assert(ready.state === 'ready' && ready.device === fakeDevice, 'ready path');
+  assert(fallbackMessage(ready) === null, 'ready has no fallback message');
+  const stalled = await probeWebGpu({ requestAdapter: () => new Promise(() => {}) }, 20);
+  assert(stalled.state === 'error' && /timed out/.test(stalled.errorMessage ?? ''), 'stalled probe degrades to timed-out error');
+  console.log('  ok   device probe/fallback logic (unsupported / ready / stalled)');
+} catch (e) {
+  failures++;
+  console.error(`  FAIL device probe/fallback: ${e.message}`);
+}
+try {
+  const registryErrors = validatePassRegistry();
+  assert(registryErrors.length === 0, registryErrors.join('; '));
+  assert(
+    JSON.stringify(PASS_DESCRIPTORS.map((d) => d.name).sort())
+      === JSON.stringify([...PLANNED_PASSES].sort()),
+    'registry names diverge from PLANNED_PASSES',
+  );
+  assert(getPassDescriptor('world.surface.wgsl')?.entryPoints.vertex === 'vs_main', 'world entry points');
+
+  const srcDir = join(root, 'packages', 'renderer-webgpu', 'src');
+  const wgsl = await readFile(join(srcDir, 'world.surface.wgsl'), 'utf8');
+  assert(/@vertex\s+fn vs_main/.test(wgsl) && /@fragment\s+fn fs_main/.test(wgsl), 'WGSL entry points');
+  assert(wgsl.includes('vec4<f32>(0.10, 0.13, 0.20, 1.0)'), 'WGSL clear color literal');
+  assert(!wgsl.includes('@binding'), 'clear pass must have no bindings');
+
+  const clearPassTs = await readFile(join(srcDir, 'render.clear-pass.ts'), 'utf8');
+  assert(clearPassTs.includes("from './world.surface.wgsl'"), 'clear-pass imports the WGSL source');
+  assert(
+    clearPassTs.includes("entryPoint: 'vs_main'") && clearPassTs.includes("entryPoint: 'fs_main'"),
+    'clear-pass entry points match WGSL',
+  );
+  assert(
+    clearPassTs.includes('r: 0.1') && clearPassTs.includes('g: 0.13') && clearPassTs.includes('b: 0.2'),
+    'CLEAR_COLOR sync with WGSL fragment',
+  );
+
+  const deviceDts = await readFile(join(srcDir, 'render.device.d.mts'), 'utf8');
+  assert(
+    deviceDts.includes('export declare function probeWebGpu')
+      && deviceDts.includes('DEFAULT_PROBE_TIMEOUT_MS'),
+    'render.device.d.mts declarations present',
+  );
+  const passesDts = await readFile(join(srcDir, 'render.passes.d.mts'), 'utf8');
+  assert(
+    passesDts.includes('PASS_DESCRIPTORS') && passesDts.includes('validatePassRegistry'),
+    'render.passes.d.mts declarations present',
+  );
+  console.log('  ok   pass registry + WGSL + clear-pass wiring in sync');
+} catch (e) {
+  failures++;
+  console.error(`  FAIL pass registry/WGSL wiring: ${e.message}`);
 }
 
 // --- asset-lint: style-lock + texture starter entries ------------------
