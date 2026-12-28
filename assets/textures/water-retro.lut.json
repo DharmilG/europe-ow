@@ -2,6 +2,11 @@
   "id": "water-retro",
   "type": "lut",
   "status": "placeholder",
-  "colors": [],
-  "note": "Placeholder referenced by assets/style-lock.json stateParams.water.lutId. Replace with the final water palette in the first texture pass; flip status to \"final\" then."
+  "colors": [
+    "#16323f",
+    "#1f4d5a",
+    "#2e6b7a",
+    "#9fc6c5"
+  ],
+  "note": "Starter water palette (Step 3), referenced by assets/style-lock.json stateParams.water.lutId. status stays \"placeholder\" until the final water palette is approved."
 }

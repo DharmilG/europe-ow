@@ -20,11 +20,14 @@ Rules:
   `palette.maxColorsPerAtlas` (atlas palettes) — lint enforces when final.
 - Atlases must respect `atlasRules.maxAtlasSize` and texel density bounds.
 
-## Current placeholders
+## Current starter entries (Step 3)
 
-- `retro-base.lut.json` — base palette (style-lock `palette.lutIds[0]`).
-- `water-retro.lut.json` — water palette (`stateParams.water.lutId`).
-- `retro-base.atlas.json` — first atlas manifest (regions land later).
+Placeholder `status`, but with real fields asset-lint validates
+(`checkLutEntry` / `checkAtlasEntry` in `packages/asset-lint`):
+
+- `retro-base.lut.json` — 8-color starter palette (style-lock `palette.lutIds[0]`).
+- `water-retro.lut.json` — 4-color starter water palette (`stateParams.water.lutId`).
+- `retro-base.atlas.json` — starter manifest with 2 regions (real art lands later).
 
 ## Verification
 

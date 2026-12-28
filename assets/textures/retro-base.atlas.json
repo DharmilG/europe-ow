@@ -3,6 +3,9 @@
   "type": "atlas",
   "status": "placeholder",
   "maxSize": 2048,
-  "regions": [],
-  "note": "Placeholder atlas manifest (Step 2). Real regions land with the first texture pass and must respect style-lock texelDensity/atlasRules; flip status to \"final\" then. The final .png atlas binary sits next to this file."
+  "regions": [
+    { "name": "trim-brick", "x": 0, "y": 0, "width": 64, "height": 64 },
+    { "name": "trim-timber", "x": 64, "y": 0, "width": 64, "height": 64 }
+  ],
+  "note": "Starter atlas manifest (Step 3): two regions proving the asset-lint field contract. status stays \"placeholder\" until real art lands; the final .png atlas sits next to this file and regions must fit within maxSize and style-lock texel budgets."
 }

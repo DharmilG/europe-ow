@@ -1,6 +1,6 @@
-# Canonical CI workflow (Step 2). GitHub only executes .github/workflows/,
-# so an identical mirror lives at .github/workflows/validate-schemas.yml —
-# keep the two in sync (see tools/ci/README.md).
+# Canonical CI workflow. Byte-identical mirror at
+# .github/workflows/validate-schemas.yml (GitHub only executes that path).
+# Keep the two in sync — see tools/ci/README.md.
 name: validate-schemas
 
 on:
@@ -38,4 +38,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run validate
+      - run: npm run typecheck
       - run: npm test

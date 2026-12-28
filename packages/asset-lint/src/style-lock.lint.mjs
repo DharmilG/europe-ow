@@ -70,3 +70,77 @@ export async function findMissingLuts(lock, texturesDir) {
   }
   return missing;
 }
+
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
+/**
+ * Validate a parsed `<lutId>.lut.json` entry (contract:
+ * assets/textures/README.md). Starter entries must carry at least one
+ * real color even while `status` is still "placeholder".
+ * @param {unknown} lut parsed JSON
+ * @param {{expectedId?: string, maxColors?: number}} opts
+ * @returns {string[]} errors (empty = pass)
+ */
+export function checkLutEntry(lut, { expectedId, maxColors } = {}) {
+  const errors = [];
+  if (typeof lut !== 'object' || lut === null) return ['lut entry is not an object'];
+  if (lut.type !== 'lut') errors.push(`lut.type must be "lut", got ${JSON.stringify(lut.type)}`);
+  if (expectedId !== undefined && lut.id !== expectedId) {
+    errors.push(`lut.id must equal filename stem "${expectedId}", got ${JSON.stringify(lut.id)}`);
+  }
+  if (!Array.isArray(lut.colors) || lut.colors.length === 0) {
+    errors.push('lut.colors must be a non-empty array');
+  } else {
+    for (const color of lut.colors) {
+      if (typeof color !== 'string' || !HEX_COLOR.test(color)) {
+        errors.push(`lut color must be "#rrggbb", got ${JSON.stringify(color)}`);
+      }
+    }
+    if (typeof maxColors === 'number' && lut.colors.length > maxColors) {
+      errors.push(`lut.colors has ${lut.colors.length} entries, max is ${maxColors}`);
+    }
+  }
+  return errors;
+}
+
+/**
+ * Validate a parsed `<atlasId>.atlas.json` entry: rectangular regions,
+ * unique names, all inside the `maxSize` square.
+ * @param {unknown} atlas parsed JSON
+ * @param {{expectedId?: string}} opts
+ * @returns {string[]} errors (empty = pass)
+ */
+export function checkAtlasEntry(atlas, { expectedId } = {}) {
+  const errors = [];
+  if (typeof atlas !== 'object' || atlas === null) return ['atlas entry is not an object'];
+  if (atlas.type !== 'atlas') errors.push(`atlas.type must be "atlas", got ${JSON.stringify(atlas.type)}`);
+  if (expectedId !== undefined && atlas.id !== expectedId) {
+    errors.push(`atlas.id must equal filename stem "${expectedId}", got ${JSON.stringify(atlas.id)}`);
+  }
+  if (!Number.isInteger(atlas.maxSize) || atlas.maxSize <= 0) {
+    errors.push('atlas.maxSize must be a positive integer');
+    return errors;
+  }
+  if (!Array.isArray(atlas.regions)) {
+    errors.push('atlas.regions must be an array');
+    return errors;
+  }
+  const names = new Set();
+  for (const region of atlas.regions) {
+    const label = typeof region?.name === 'string' ? region.name : '<unnamed>';
+    if (typeof region?.name !== 'string' || region.name === '') {
+      errors.push('atlas region is missing a name');
+    } else if (names.has(region.name)) {
+      errors.push(`duplicate atlas region name: ${region.name}`);
+    } else {
+      names.add(region.name);
+    }
+    const { x, y, width, height } = region ?? {};
+    if (![x, y, width, height].every(Number.isInteger) || width <= 0 || height <= 0 || x < 0 || y < 0) {
+      errors.push(`atlas region ${label} has invalid geometry`);
+    } else if (x + width > atlas.maxSize || y + height > atlas.maxSize) {
+      errors.push(`atlas region ${label} exceeds maxSize ${atlas.maxSize}`);
+    }
+  }
+  return errors;
+}

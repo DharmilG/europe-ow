@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { checkStyleLock, findMissingLuts } from './style-lock.lint.mjs';
+import {
+  checkStyleLock,
+  findMissingLuts,
+  checkLutEntry,
+  checkAtlasEntry,
+} from './style-lock.lint.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
@@ -17,6 +22,39 @@ test('committed assets/style-lock.json passes structural checks', async () => {
 test('all referenced LUT placeholders exist', async () => {
   const lock = JSON.parse(await readFile(join(root, 'assets', 'style-lock.json'), 'utf8'));
   assert.deepEqual(await findMissingLuts(lock, texturesDir), []);
+});
+
+test('committed texture starter entries pass real-field checks', async () => {
+  const lock = JSON.parse(await readFile(join(root, 'assets', 'style-lock.json'), 'utf8'));
+  const retroLut = JSON.parse(await readFile(join(texturesDir, 'retro-base.lut.json'), 'utf8'));
+  assert.deepEqual(
+    checkLutEntry(retroLut, { expectedId: 'retro-base', maxColors: lock.palette.maxColorsPerAtlas }),
+    [],
+  );
+  const waterLut = JSON.parse(await readFile(join(texturesDir, 'water-retro.lut.json'), 'utf8'));
+  assert.deepEqual(checkLutEntry(waterLut, { expectedId: 'water-retro' }), []);
+  const atlas = JSON.parse(await readFile(join(texturesDir, 'retro-base.atlas.json'), 'utf8'));
+  assert.deepEqual(checkAtlasEntry(atlas, { expectedId: 'retro-base' }), []);
+});
+
+test('checkLutEntry/checkAtlasEntry reject malformed entries', () => {
+  assert.ok(checkLutEntry({ type: 'lut', id: 'x', colors: [] }, { expectedId: 'x' }).length > 0);
+  assert.ok(checkLutEntry({ type: 'lut', id: 'x', colors: ['red'] }, { expectedId: 'x' }).length > 0);
+  assert.ok(
+    checkLutEntry({ type: 'lut', id: 'y', colors: ['#000000'] }, { expectedId: 'x' }).length > 0,
+  );
+  const badAtlas = {
+    type: 'atlas',
+    id: 'a',
+    maxSize: 128,
+    regions: [
+      { name: 'r', x: 0, y: 0, width: 64, height: 64 },
+      { name: 'r', x: 100, y: 0, width: 64, height: 64 },
+    ],
+  };
+  const errors = checkAtlasEntry(badAtlas, { expectedId: 'a' });
+  assert.ok(errors.some((e) => e.includes('duplicate')));
+  assert.ok(errors.some((e) => e.includes('exceeds')));
 });
 
 test('checkStyleLock reports missing sections and bad bounds', () => {

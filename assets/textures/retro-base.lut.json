@@ -2,6 +2,15 @@
   "id": "retro-base",
   "type": "lut",
   "status": "placeholder",
-  "colors": [],
-  "note": "Placeholder created in Step 2 so asset-lint has a contract to check. Replace with the final palette (max colors per style-lock palette.maxColorsPerAtlas) in the first texture pass; flip status to \"final\" then."
+  "colors": [
+    "#1b1f2a",
+    "#3a2e39",
+    "#6b4f3a",
+    "#a97c50",
+    "#d9b382",
+    "#758e4f",
+    "#4f7a8e",
+    "#e8e3d5"
+  ],
+  "note": "Starter palette (Step 3): 8 entries proving the asset-lint field contract. status stays \"placeholder\" until the final palette (<= palette.maxColorsPerAtlas entries in assets/style-lock.json) is approved; then flip to \"final\" in the same commit."
 }

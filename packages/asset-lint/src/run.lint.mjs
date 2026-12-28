@@ -5,7 +5,12 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, relative } from 'node:path';
-import { checkStyleLock, findMissingLuts } from './style-lock.lint.mjs';
+import {
+  checkStyleLock,
+  findMissingLuts,
+  checkLutEntry,
+  checkAtlasEntry,
+} from './style-lock.lint.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');
@@ -17,6 +22,24 @@ const errors = checkStyleLock(lock);
 const missingLuts = await findMissingLuts(lock, texturesDir);
 for (const id of missingLuts) {
   errors.push(`missing LUT placeholder: ${relative(root, join(texturesDir, `${id}.lut.json`))}`);
+}
+
+// Real-field checks on the starter texture entries (Step 3). Files are
+// loaded when present; a referenced-but-missing LUT was already reported
+// above via findMissingLuts.
+const entryChecks = [
+  ['retro-base.lut.json', (j) => checkLutEntry(j, { expectedId: 'retro-base', maxColors: lock.palette?.maxColorsPerAtlas })],
+  ['water-retro.lut.json', (j) => checkLutEntry(j, { expectedId: 'water-retro' })],
+  ['retro-base.atlas.json', (j) => checkAtlasEntry(j, { expectedId: 'retro-base' })],
+];
+for (const [name, check] of entryChecks) {
+  let parsed;
+  try {
+    parsed = JSON.parse(await readFile(join(texturesDir, name), 'utf8'));
+  } catch {
+    continue;
+  }
+  for (const e of check(parsed)) errors.push(`${name}: ${e}`);
 }
 
 if (errors.length > 0) {

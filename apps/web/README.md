@@ -31,11 +31,29 @@ the DOM.
 - No simulation logic, no game math, no pack parsing on the main thread.
 - No HUD elements beyond minimap + currency; no toasts/dialogs per-frame.
 
+## Toolchain (Step 3 decision)
+
+- **Language/config:** TypeScript, strict, ES2022 + ESM. Base config is the
+  root `tsconfig.json` (`moduleResolution: Bundler`, `isolatedModules`);
+  `apps/web/tsconfig.json` extends it. `npm run typecheck` runs
+  `tsc -p tsconfig.json` (also in CI). Existing `.mjs` test stubs are
+  unaffected (`allowJs` stays off; they keep running under `node --test`).
+- **Bundler (chosen): esbuild**, wired when the first real entrypoint
+  (`src/main.ts` + worker entries) lands. Rationale: single small
+  dependency, native TS handling, worker bundling, WASM/asset copying,
+  offline-friendly — everything this vanilla shell needs and nothing else.
+  Vite was considered and deferred: its dev-server/plugin ecosystem solves
+  problems this project does not have (no framework, no HMR requirement).
+  esbuild is **not installed yet**; adding it before the first bundle would
+  be an unused dependency. Revisit only if HMR becomes a requirement.
+
 ## Verification
 
 ```
-node tools/scripts/validate-schemas.mjs   # schemas used by the shell stay valid
-tsc --noEmit                              # once tsconfig lands
+npm run validate      # schemas used by the shell stay valid
+npm run typecheck     # tsc strict check over all packages/*/src/**/*.ts
+npm test              # node:test stubs (packages only; shell tests land later)
 ```
 
-*(Scaffolding pass — sources land in a later step.)*
+*(Shell sources land in a later step; `src/shell.types.ts` is the Step 3
+type foundation.)*
