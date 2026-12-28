@@ -3,9 +3,9 @@
 # Keep the two in sync — see tools/ci/README.md.
 #
 # Scope: native CMake build-check for packages/engine-core (compiles
-# sim.types.cpp, runs sim.build-check under ctest) plus an Emscripten
-# compile-only check (`em++ -c sim.types.cpp`, no link/ABI export yet —
-# Step 5, Option C commit 3 adds the exported ABI function + node test).
+# sim.types.cpp/sim.abi.cpp, runs sim.build-check under ctest) plus
+# Emscripten checks: `em++ -c` compile-only, and a Node test that links
+# a MODULARIZE module and calls the exported erw_abi_version().
 name: engine-core
 
 on:
@@ -35,12 +35,13 @@ jobs:
         run: cmake --build build/engine-core --parallel
       - name: Test (ctest build-check)
         run: ctest --test-dir build/engine-core --output-on-failure
-      # Compile-only (-c) Emscripten check: proves sim.types.cpp compiles
-      # with em++ without linking a module or exporting ABI symbols yet.
+      # Compile-only (-c) Emscripten check: proves sim.types.cpp and
+      # sim.abi.cpp compile with em++ (linking happens in the Node ABI
+      # test step below).
       # The SDK is the official emsdk repo at "latest" (unpinned — if the
       # emsdk layout ever changes this step fails loudly here rather than
       # silently skipping; that is the intended gating).
-      - name: Install Emscripten + em++ compile-only check
+      - name: Install Emscripten + em++ compile-only checks (types + abi)
         run: |
           git clone --depth 1 https://github.com/emscripten-core/emsdk.git emsdk-workflow
           cd emsdk-workflow
@@ -50,4 +51,9 @@ jobs:
           em++ --version
           mkdir -p "$GITHUB_WORKSPACE/build/engine-core"
           em++ -std=c++20 -I"$GITHUB_WORKSPACE/packages/engine-core/src" -c "$GITHUB_WORKSPACE/packages/engine-core/src/sim.types.cpp" -o "$GITHUB_WORKSPACE/build/engine-core/sim.types.o"
-          ls -lh "$GITHUB_WORKSPACE/build/engine-core/sim.types.o"
+          em++ -std=c++20 -I"$GITHUB_WORKSPACE/packages/engine-core/src" -c "$GITHUB_WORKSPACE/packages/engine-core/src/sim.abi.cpp" -o "$GITHUB_WORKSPACE/build/engine-core/sim.abi.o"
+          ls -lh "$GITHUB_WORKSPACE/build/engine-core/sim.types.o" "$GITHUB_WORKSPACE/build/engine-core/sim.abi.o"
+      - name: Node ABI test (links WASM module, calls erw_abi_version)
+        run: |
+          source emsdk-workflow/emsdk_env.sh
+          node --test packages/engine-core/src/sim.abi.test.mjs

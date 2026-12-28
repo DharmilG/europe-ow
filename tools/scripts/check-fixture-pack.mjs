@@ -105,10 +105,16 @@ console.log('schema validation (ajv):');
 // --- engine-core: JS ABI mirror vs C++ header --------------------------
 console.log('engine-core ABI:');
 const headerText = await readFile(join(root, 'packages', 'engine-core', 'src', 'sim.types.h'), 'utf8');
+const abiHeaderText = await readFile(join(root, 'packages', 'engine-core', 'src', 'sim.abi.h'), 'utf8');
 check('kAbiVersion in sim.types.h matches ABI_VERSION in sim.types.mjs', () => {
   const m = headerText.match(/kAbiVersion\s*=\s*(\d+)/);
   assert(m, 'kAbiVersion not found in sim.types.h');
   assert(Number(m[1]) === ABI_VERSION, `header=${m[1]} js=${ABI_VERSION}`);
+});
+check('sim.abi.h declares erw_abi_version (extern "C" + EMSCRIPTEN_KEEPALIVE)', () => {
+  assert(/extern\s+"C"/.test(abiHeaderText), 'extern "C" missing');
+  assert(/erw_abi_version\s*\(\s*(void)?\s*\)/.test(abiHeaderText), 'erw_abi_version declaration missing');
+  assert(abiHeaderText.includes('EMSCRIPTEN_KEEPALIVE'), 'keepalive missing');
 });
 check('initial sim state shape', () => {
   const s = createInitialSimState();

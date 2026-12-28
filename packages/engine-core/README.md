@@ -43,8 +43,12 @@ C++ / Emscripten simulation core — the only owner of game state.
   `tools/ci/engine-core.yml`, path-filtered to this package) runs the
   native CMake build-check **and** an Emscripten compile-only check
   (`em++ -std=c++20 -c src/sim.types.cpp` via the official emsdk repo,
-  `latest`, unpinned). Link/`MODULARIZE` wiring lands with the ABI
-  export (Option C commit 3).
+  `latest`, unpinned).
+- `src/sim.abi.h/.cpp` exports the first flat C ABI function,
+  `erw_abi_version()` (extern "C", `EMSCRIPTEN_KEEPALIVE` under
+  Emscripten). `src/sim.abi.test.mjs` asserts the source contract
+  everywhere and, when em++ is available (engine-core CI), links a
+  MODULARIZE=node module and calls it from Node.
 
 ## Verification
 

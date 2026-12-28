@@ -6,7 +6,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(engine-core VERSION 0.1.0 LANGUAGES CXX)
 
-add_library(engine-core src/sim.types.cpp)
+add_library(engine-core src/sim.types.cpp src/sim.abi.cpp)
 target_compile_features(engine-core PUBLIC cxx_std_20)
 target_include_directories(engine-core PUBLIC src)
 
