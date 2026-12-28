@@ -1,6 +1,11 @@
 # Raw GIS data & local packs (large, offline — never commit)
-data/
+# data/ is ignored except its committed README placeholder (sign-off #5)
+data/*
+!data/README.md
 packs/
+
+# Local archives (never commit source/output bundles)
+*.zip
 
 # Build & dist artifacts
 dist/

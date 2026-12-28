@@ -2,6 +2,24 @@
 
 Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
 
+## 0. Sign-off decisions (audit pass — binding, do not relitigate)
+
+1. `frpak.schema.json` validates `<pack>.frpak.meta.json` **sidecars only**;
+   the binary header/chunk-table layout is documented in
+   `schemas/frpak.spec.md`.
+2. Money = integer minor units + ISO 4217 currency code, default `EUR`;
+   save-delta `reason` enum is closed.
+3. HUD surface = minimap + currency only, both toggleable in settings
+   (`hudToggles` uses `additionalProperties: false`).
+4. `mat_flags` bitmasks 0–7 and the floating-origin rebasing math in
+   `schemas/frtile.spec.md` are normative.
+5. `data/` is gitignored but kept present in clones by a committed
+   `data/README.md` — `.gitkeep` workflow retired.
+6. The single style-lock instance path is `assets/style-lock.json`
+   (committed starter exists; creation gate in `schemas/style-lock.spec.md`).
+7. `slices/strasbourg-market/index.html` is gated until the maintainer
+   explicitly lifts the gate.
+
 ## 1. Architecture
 
 - C++ (Emscripten/WASM) simulation core owns: tick loop, schedules, portals,
@@ -25,9 +43,10 @@ slices/strasbourg-market/ Content slice (clean name, no numbers)
 assets/kits/              Modular meshes/recipes (timber, roofs, stalls, cars)
 assets/textures/          Atlases, trim sheets, weather masks
 assets/audio/             Ambience, interior muffling, SFX
+assets/style-lock.json    The single style-lock instance (see §5)
 schemas/                  .schema.json + .spec.md pairs
 tools/ci/  tools/scripts/ CI pipelines & dev scripts
-data/                     Gitignored raw GIS & local packs
+data/                     Gitignored raw GIS & local packs (README committed)
 ```
 
 - Adding a folder requires a rules.md edit in the same commit.
@@ -45,34 +64,47 @@ data/                     Gitignored raw GIS & local packs
 
 Forbidden: `utils.ts`, `helpers.cpp`, `misc.wgsl`, `everything.json`,
 `temp*`, `backup*`. One role per file; split instead of dumping.
+Full suffix→owner map: `schemas/naming-and-layout.spec.md`.
 
 ## 4. HUD rules
 
-- HUD surface is exactly: **minimap + currency**, nothing else.
+- HUD surface is exactly: **minimap + currency**, nothing else
+  (sign-off #3).
 - Both are **toggleable in settings**; state persists in the save delta
-  (`schemas/save-delta.schema.json` → `hudToggles`).
+  (`schemas/save-delta.schema.json` → `hudToggles`,
+  `additionalProperties: false`; absent keys default `true`).
 - No dialogs, toasts, or overlays in the render loop; they mount on demand.
 
 ## 5. Style-lock rules
 
-Assets must satisfy `schemas/style-lock.schema.json` and pass
-`packages/asset-lint`:
+Assets must satisfy `assets/style-lock.json` (schema:
+`schemas/style-lock.schema.json`) and pass `packages/asset-lint`:
 
 - **Atlases:** textures belong to a registered atlas; no standalone albedo
   textures. Trim sheets share UV conventions.
 - **Baked AO:** AO is baked into `color_ao.a` in tiles; no runtime AO maps.
-- **Weather/water state:** driven by parameters in the style-lock
-  (wetness, snow accumulation, rain rate); no per-asset weather hacks.
+- **Weather/water state:** driven only by `stateParams` (wetness, snow
+  accumulation, rain rate); no per-asset weather hacks.
 - Budgets: texel density bounds, tri budgets, palette/LUT constraints.
+- `assets/style-lock.json` must exist before any asset, lint run, or
+  worldgen output (creation gate: `schemas/style-lock.spec.md`).
 
 ## 6. Protected paths
 
-- `slices/strasbourg-market/index.html` — **do not create yet.** Scaffolding
-  pass only; the slice lands in a later step.
+- `slices/strasbourg-market/index.html` — **do not create yet** (sign-off
+  #7). The slice lands in a later step after explicit maintainer approval.
 - `schemas/*.schema.json` — changes require updating the paired `.spec.md`
   and running `tools/scripts/validate-schemas.mjs`.
+- Sign-off decisions in §0 change only with maintainer approval.
 
 ## 7. Ignored paths
 
-`data/`, `packs/`, `dist/`, `build/` never enter git. Worldgen reads raw GIS
-from `data/`, writes packs to `packs/`.
+`data/`, `packs/`, `dist/`, `build/` never enter git (exception: the
+committed `data/README.md` placeholder per sign-off #5). Worldgen reads raw
+GIS from `data/`, writes packs to `packs/`.
+
+## 8. Before every commit
+
+```
+node tools/scripts/validate-schemas.mjs
+```

@@ -4,7 +4,7 @@
 
 | Suffix / pattern            | Owner (package)          | Notes                                  |
 |-----------------------------|--------------------------|----------------------------------------|
-| `*.types.ts`                | `packages/engine-core` (TS glue) | shared TS types, no logic      |
+| `*.types.ts`                | `apps/web` (shared)      | shared TS types, no logic              |
 | `*.view.ts`                 | `apps/web`               | DOM rendering only, vanilla TS         |
 | `*.store.ts`                | `apps/web`               | mutable UI state (HUD, settings)       |
 | `*.worker.ts`               | `apps/web`               | off-main-thread (streaming, decode)    |
@@ -38,5 +38,29 @@ New domains must be added here first. No cross-domain role reuse
 - `packages/engine-core/` — all simulation; exports a flat C ABI to TS.
 - `packages/renderer-webgpu/` — GPU-side only; no DOM, no sim state.
 - `packages/worldgen/` — reads `data/`, writes `packs/` (both gitignored).
-- `packages/asset-lint/` — reads `schemas/style-lock.schema.json` as config.
+- `packages/asset-lint/` — reads `assets/style-lock.json` (validated by
+  `schemas/style-lock.schema.json`).
 - `slices/<name>/` — one scene per folder; `index.html` requires sign-off.
+
+## Edge cases
+
+- A `.ts` file may have at most one role suffix; compound roles are split
+  (`stream.worker.ts` + `stream.types.ts`, never `stream.all.ts`).
+- Test files use the same domain: `<domain>.<role>.test.ts` colocated in the
+  same package — still no `utils.test.ts` catch-alls.
+- Generated files must live under `dist/` or `packs/` (gitignored) or carry a
+  header `// generated from <source> — do not edit`.
+- The domain list applies to all languages; a C++ `wallet.sim.cpp` and a TS
+  `wallet.store.ts` may coexist (different roles, same domain).
+
+## Sign-off decisions encoded here (audit pass)
+
+1. `frpak.schema.json` validates `<pack>.frpak.meta.json` sidecars only.
+2. Money = integer minor units + ISO 4217 code, default `EUR`; closed
+   `reason` enum in save-delta.
+3. HUD = minimap + currency only (`additionalProperties: false`).
+4. `frtile.spec.md` bitmasks 0–7 and rebasing math are normative.
+5. `data/` keeps a committed `README.md` instead of `.gitkeep`.
+6. `assets/style-lock.json` is the single style-lock instance path.
+7. `slices/strasbourg-market/index.html` remains gated until explicit
+   sign-off.

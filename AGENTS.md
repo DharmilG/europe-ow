@@ -3,23 +3,41 @@
 Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
 
 1. **Do not create or touch `slices/strasbourg-market/index.html` yet.**
+   Gated until the maintainer explicitly lifts it (sign-off decision #7).
 2. **No numeric folder prefixes** (`01-`, `02-` … are banned). Folders use
    explicit role names only.
 3. **File naming — explicit role suffixes, no monolithic dumps:**
    - TypeScript: `<domain>.<role>.ts` — e.g. `hud.view.ts`, `settings.store.ts`,
      `stream.worker.ts`, `clock.types.ts`, plus plain `style.css`
-   - C++: `<domain>.<role>.h/.cpp` — e.g. `sim.sim.cpp`, `stream.sim.h`,
+   - C++: `<domain>.<role>.h/.cpp` — e.g. `sim.sim.cpp`, `stream.stream.h`,
      `collision.sim.cpp`, `portal.types.h`
    - WGSL: `<effect>.<stage>.wgsl` — e.g. `water.surface.wgsl`,
      `snow.particle.wgsl`
    - Schemas: `<name>.schema.json` + `<name>.spec.md` pair in `schemas/`
 4. **No React (or any framework) in the render loop.** HUD/settings are
    vanilla TS + CSS. HUD surface = minimap + currency, both toggleable in
-   settings. Nothing else on the HUD without a rule change.
-5. **Style-lock is law** (atlases, baked AO, weather/water state): assets must
-   pass `packages/asset-lint` budgets — texel density, tri budgets, palette/LUT,
-   water/snow/rain parameters (`schemas/style-lock.schema.json`).
+   settings. Nothing else on the HUD without a rule change
+   (sign-off decision #3).
+5. **Style-lock is law** (atlases, baked AO, weather/water state): assets
+   must pass `packages/asset-lint` budgets. Single instance:
+   `assets/style-lock.json`, validated by `schemas/style-lock.schema.json`
+   (sign-off decision #6).
 6. **`data/`, `packs/`, `dist/`, `build/` are gitignored** — never commit
-   raw GIS, local packs, or build artifacts.
+   raw GIS, local packs, or build artifacts. `data/` stays present in
+   clones via its committed `README.md` (sign-off decision #5).
 7. **Simulation lives in C++; the browser shell only renders and streams.**
    No game logic in TS beyond HUD state and input forwarding.
+8. **Money is integer minor units + ISO 4217 (`EUR` default); closed
+   `reason` enum** in save-delta (sign-off decision #2).
+9. **frpak JSON Schemas validate sidecars only**; binary layout is
+   documented in `schemas/frpak.spec.md` (sign-off decision #1).
+10. **frtile bitmasks & rebasing math are normative** in
+    `schemas/frtile.spec.md` (sign-off decision #4).
+
+## Repo state (audit pass)
+
+- Scaffolding complete: all dirs, rules, schemas, specs, validator in place.
+- `node tools/scripts/validate-schemas.mjs` must pass before any commit.
+- Git repo on `main`; latest scaffolding work may be uncommitted — check
+  `git status` before assuming a clean tree.
+- Engine/renderer/worldgen source code does not exist yet.

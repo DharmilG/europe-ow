@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "texelDensity": {
+    "min": 8,
+    "max": 64,
+    "trimSheets": 32
+  },
+  "triBudgets": {
+    "building": 8000,
+    "prop": 1500,
+    "vehicle": 3000,
+    "crowdVat": 500,
+    "tileLod0": 60000,
+    "tileLod1": 20000,
+    "tileLod2": 5000
+  },
+  "palette": {
+    "lutIds": ["retro-base"],
+    "maxColorsPerAtlas": 32,
+    "ditherPattern": "bayer4"
+  },
+  "stateParams": {
+    "water": {
+      "opacity": 0.85,
+      "waveAmplitudeMaxMeters": 0.15,
+      "flowSpeedMax": 1.5,
+      "lutId": "water-retro"
+    },
+    "snow": {
+      "accumulationRate": 0.01,
+      "maxAccum": 0.4,
+      "coverageBoost": 0.15
+    },
+    "rain": {
+      "rateMax": 1,
+      "wetnessGain": 0.6,
+      "particleBudget": 4000
+    }
+  },
+  "atlasRules": {
+    "requireRegisteredAtlas": true,
+    "bakedAoInAlpha": true,
+    "maxAtlasSize": 2048
+  }
+}
