@@ -6,7 +6,8 @@ GitHub Actions requires an identical mirror under `.github/workflows/`
 
 | File                       | Runs on                    | Steps                          |
 |----------------------------|----------------------------|--------------------------------|
-| `validate-schemas.yml`     | push / PR touching schemas, style-lock, textures, tooling, package sources | `npm ci`, `npm run validate`, `npm test` |
+| `validate-schemas.yml`     | push / PR touching schemas, style-lock, textures, apps/web, slices, tooling, package sources | `npm ci`, validate, typecheck, test, check:fixture, build:web |
+| `engine-core.yml`          | push / PR touching `packages/engine-core/**` | apt cmake+g++, CMake configure/build, `ctest` (native build-check) |
 
 Local equivalent (no CI needed):
 

@@ -1,0 +1,37 @@
+# Canonical engine-core CI workflow. Byte-identical mirror at
+# .github/workflows/engine-core.yml (GitHub only executes that path).
+# Keep the two in sync — see tools/ci/README.md.
+#
+# Scope: native (non-Emscripten) CMake build-check for
+# packages/engine-core — compiles sim.types.cpp and runs the
+# sim.build-check executable under ctest. Emscripten compile-only and
+# ABI checks are added in follow-up commits (Step 5, Option C).
+name: engine-core
+
+on:
+  push:
+    paths:
+      - 'packages/engine-core/**'
+      - 'tools/ci/engine-core.yml'
+      - '.github/workflows/engine-core.yml'
+  pull_request:
+    paths:
+      - 'packages/engine-core/**'
+      - 'tools/ci/engine-core.yml'
+      - '.github/workflows/engine-core.yml'
+
+jobs:
+  build-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Runner images ship cmake/g++, but install explicitly so this
+      # workflow does not silently depend on image contents.
+      - name: Install CMake + g++
+        run: sudo apt-get update && sudo apt-get install -y cmake g++
+      - name: Configure (CMake, native)
+        run: cmake -S packages/engine-core -B build/engine-core -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build/engine-core --parallel
+      - name: Test (ctest build-check)
+        run: ctest --test-dir build/engine-core --output-on-failure
