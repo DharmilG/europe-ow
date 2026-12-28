@@ -39,8 +39,14 @@ GIS/OSM → parametric kits, texture atlases, and the `.frpak` packager.
   parsing yet). `tools/scripts/check-fixture-pack.mjs` also mirrors it to
   `data/strasbourg-fixture.geojson` (gitignored) for inspection.
 - `tile.parse.mjs` — GeoJSON FeatureCollection → validated building
-  footprints (ids, levels, bbox, centroid origin). The contract a future
-  OSM reader must feed.
+  footprints (ids, levels, bbox, centroid origin).
+- `tile.pbf.mjs` — real OSM PBF reader (Blob framing raw+zlib,
+  OSMHeader bbox, PrimitiveBlock/DenseNodes/Way, string tables):
+  building ways → the same footprint shape as the GeoJSON parser.
+  Streaming per-PrimitiveBlock node retention; structural corruption
+  throws with offsets, per-object issues (missing nodes, open rings,
+  out-of-bounds) are counted in stats. `tile.pbf.fixture.mjs` encodes a
+  tiny synthetic PBF for tests — no raw dumps are committed.
 - `tile.quantize.mjs` — lon/lat → local meters → quantized `.frtile`
   manifest (i16x3 pos at 0.25 m/unit, u16x2 uv, u8x4 color_ao, u8
   mat_flags, ECEF floating origin, triangulated indices).
