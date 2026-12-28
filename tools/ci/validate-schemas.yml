@@ -40,3 +40,5 @@ jobs:
       - run: npm run validate
       - run: npm run typecheck
       - run: npm test
+      - run: npm run check:fixture
+      - run: npm run build:web

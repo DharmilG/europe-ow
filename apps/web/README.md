@@ -44,8 +44,11 @@ the DOM.
   offline-friendly — everything this vanilla shell needs and nothing else.
   Vite was considered and deferred: its dev-server/plugin ecosystem solves
   problems this project does not have (no framework, no HMR requirement).
-  esbuild is **not installed yet**; adding it before the first bundle would
-  be an unused dependency. Revisit only if HMR becomes a requirement.
+  Installed in Step 4 with the first entrypoint: `npm run build:web`
+  (see `apps/web/build.mjs`) bundles `src/main.ts` to
+  `dist/apps-web/main.js` (ESM, browser, ES2022). The build emits JS only —
+  no `index.html` anywhere; host pages stay gated (rules.md §6). Revisit
+  the bundler choice only if HMR becomes a requirement.
 
 ## Verification
 

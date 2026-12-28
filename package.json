@@ -10,10 +10,13 @@
   "scripts": {
     "validate": "node tools/scripts/validate-schemas.mjs",
     "typecheck": "tsc -p tsconfig.json",
+    "build:web": "node apps/web/build.mjs",
+    "check:fixture": "node tools/scripts/check-fixture-pack.mjs",
     "test": "node --test \"packages/*/src/*.test.mjs\""
   },
   "devDependencies": {
     "ajv": "^8.21.0",
+    "esbuild": "^0.25.12",
     "typescript": "^5.9.3"
   }
 }
