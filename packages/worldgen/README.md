@@ -50,6 +50,12 @@ GIS/OSM → parametric kits, texture atlases, and the `.frpak` packager.
 - `tile.pipeline.mjs` — glue: fixture → manifest → pack, in memory
   (`buildStrasbourgFixturePack`) or written under gitignored `packs/`
   (`writeStrasbourgFixturePack`).
+- `pack.read.mjs` (+ `.d.mts`) — read-only sidecar loader
+  (`parsePackManifest`): validates header/chunk/index invariants and
+  returns a summary consumed by `apps/web`'s pack debug readout.
+- `interior.fixture.mjs` — minimal Strasbourg portal-sector fixture
+  (`frint` shape: 2 sectors, 1 portal, prefetch + audio zone), validated
+  against `schemas/frint.schema.json` in tests and `check:fixture`.
 
 ## Verification
 

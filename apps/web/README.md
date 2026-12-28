@@ -50,6 +50,15 @@ the DOM.
   no `index.html` anywhere; host pages stay gated (rules.md §6). Revisit
   the bundler choice only if HMR becomes a requirement.
 
+## Pack debug readout (Step 5 vertical slice)
+
+`bootPackDebug(root, url)` in `src/main.ts` fetches a
+`.frpak.meta.json` sidecar, parses it with worldgen's
+`pack.read.mjs` (`parsePackManifest`, bundled read-only), and renders a
+one-shot `<pre class="pack-debug">` summary (`data-pack-manifest` on the
+root). Failures degrade to a `pack-debug-error` note naming the fix
+command. No pack streaming/render loop — readout only.
+
 ## Verification
 
 ```
