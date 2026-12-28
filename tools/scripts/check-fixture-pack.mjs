@@ -8,6 +8,9 @@
 //   - renderer-webgpu planned pass names vs render.capability.ts (TS),
 //     device probe/fallback logic (fakes), pass registry vs WGSL source
 //     vs clear-pass entry points (Step 5, Option A)
+//   - worldgen (Option B): GeoJSON fixture -> .frtile manifest -> .frpak
+//     binary+sidecar emitted under gitignored packs/, sidecar ajv-checked
+//     and binary header round-tripped from disk
 //   - asset-lint    style-lock + texture LUT/atlas starter entries
 // Optional: --write <path> also emits the sidecar JSON there (manual
 // inspection / future packager tests). In-memory by default; no writes
@@ -26,6 +29,12 @@ import {
   getPassDescriptor,
   validatePassRegistry,
 } from '../../packages/renderer-webgpu/src/render.passes.mjs';
+import { STRASBOURG_FIXTURE_GEOJSON } from '../../packages/worldgen/src/tile.fixture.mjs';
+import {
+  writeStrasbourgFixturePack,
+  TILE_MANIFEST_CHUNK_ID,
+} from '../../packages/worldgen/src/tile.pipeline.mjs';
+import { parsePackHeader } from '../../packages/worldgen/src/pack.package.mjs';
 import {
   checkStyleLock,
   findMissingLuts,
@@ -222,6 +231,69 @@ check('style-lock structurally valid', () => {
     failures++;
     console.error(`  FAIL texture entries: ${entryErrors.join('; ')}`);
   }
+}
+
+// --- worldgen (Step 5, Option B): emitted pack artifacts on disk -------
+console.log('worldgen OSM fixture pack (Option B):');
+try {
+  const createdUtc = '2026-12-28T00:00:00Z'; // fixed: deterministic artifacts
+  const written = await writeStrasbourgFixturePack({
+    outDir: join(root, 'packs', 'strasbourg-fixture'),
+    createdUtc,
+  });
+  // Mirror the inline fixture to gitignored data/ for inspection.
+  await writeFile(
+    join(root, 'data', 'strasbourg-fixture.geojson'),
+    `${JSON.stringify(STRASBOURG_FIXTURE_GEOJSON, null, 2)}\n`,
+    'utf8',
+  );
+  const diskBinary = await readFile(written.binaryPath);
+  const diskSidecar = JSON.parse(await readFile(written.sidecarPath, 'utf8'));
+  assert(diskBinary.equals(written.pack.binary), 'on-disk binary differs from built pack');
+
+  const { default: Ajv2020 } = await import('ajv/dist/2020.js');
+  const ajv = new Ajv2020({ strict: false, allErrors: true, logger: false });
+  const sidecarSchema = JSON.parse(await readFile(join(root, 'schemas', 'frpak.schema.json'), 'utf8'));
+  const validateSidecar = ajv.compile(sidecarSchema);
+  assert(validateSidecar(diskSidecar), ajv.errorsText(validateSidecar.errors));
+  console.log('  ok   emitted sidecar validates against frpak.schema.json');
+
+  const parsed = parsePackHeader(diskBinary);
+  assert(parsed.magic === 'FRPK' && parsed.version === 1, 'header magic/version');
+  assert(parsed.packId === diskSidecar.header.packId, 'packId round-trip');
+  assert(parsed.chunkCount === diskSidecar.header.chunkCount, 'chunkCount round-trip');
+  assert(diskBinary.length === diskSidecar.header.byteLength, 'byteLength matches file size');
+  assert(parsed.indexOffset === diskSidecar.index.offset, 'index offset round-trip');
+  assert(parsed.payloadXxh64Hex === '0000000000000000', 'codec-none xxh64 sentinel');
+  parsed.chunks.forEach((chunk, i) => {
+    const sidecarChunk = diskSidecar.chunks[i];
+    assert(chunk.offset === sidecarChunk.offset, `chunk ${i} offset`);
+    assert(chunk.sizeRaw === sidecarChunk.sizeRaw, `chunk ${i} sizeRaw`);
+    assert(chunk.sizeCompressed === sidecarChunk.sizeCompressed, `chunk ${i} sizeCompressed`);
+    assert(chunk.codec === sidecarChunk.codec, `chunk ${i} codec`);
+    assert(chunk.idHashHex === fnv1a64Hex(sidecarChunk.id), `chunk ${i} FNV-1a idHash`);
+  });
+  const indexOffsets = parsed.index.map((e) => e.offset);
+  assert(
+    JSON.stringify(indexOffsets) === JSON.stringify([...indexOffsets].sort((a, b) => a - b)),
+    'byte-offset index is sorted',
+  );
+  console.log('  ok   binary header/chunk-table/index round-trip from disk');
+
+  const manifestChunk = diskSidecar.chunks.find((c) => c.id === TILE_MANIFEST_CHUNK_ID);
+  assert(manifestChunk, 'tile manifest chunk present');
+  const payloadManifest = JSON.parse(
+    diskBinary.subarray(manifestChunk.offset, manifestChunk.offset + manifestChunk.sizeRaw).toString('utf8'),
+  );
+  assert(payloadManifest.magic === 'FRTL' && payloadManifest.buildings.length === 3, 'manifest payload tiles');
+  assert(
+    JSON.stringify(payloadManifest) === JSON.stringify(written.manifest),
+    'manifest payload identical to built manifest',
+  );
+  console.log('  ok   manifest chunk payload parses back to the built .frtile manifest');
+} catch (e) {
+  failures++;
+  console.error(`  FAIL Option B fixture pack: ${e.message}`);
 }
 
 // --- optional sidecar emission -----------------------------------------
