@@ -36,6 +36,7 @@ import {
 } from '../../packages/worldgen/src/tile.pipeline.mjs';
 import { parsePackHeader } from '../../packages/worldgen/src/pack.package.mjs';
 import { STRASBOURG_PORTAL_FIXTURE } from '../../packages/worldgen/src/interior.fixture.mjs';
+import { parsePackManifest } from '../../packages/worldgen/src/pack.read.mjs';
 import {
   checkStyleLock,
   findMissingLuts,
@@ -298,6 +299,13 @@ try {
     'manifest payload identical to built manifest',
   );
   console.log('  ok   manifest chunk payload parses back to the built .frtile manifest');
+
+  const summary = parsePackManifest(diskSidecar);
+  assert(summary.packId === diskSidecar.header.packId, 'loader packId');
+  assert(summary.chunkCount === diskSidecar.chunks.length, 'loader chunkCount');
+  assert(summary.indexOffset === diskSidecar.index.offset, 'loader indexOffset');
+  assert(summary.chunks[0].id === TILE_MANIFEST_CHUNK_ID, 'loader first chunk');
+  console.log('  ok   pack-manifest loader summarizes emitted sidecar');
 } catch (e) {
   failures++;
   console.error(`  FAIL Option B fixture pack: ${e.message}`);

@@ -28,7 +28,7 @@
        the currency widget showing 23.50 EUR. Demo data only — real wallet
        state comes from the save-delta via the WASM ABI in a later step. -->
   <script type="module">
-    import { bootShell, bootShellWithWebGpu } from '../../dist/apps-web/main.js';
+    import { bootShell, bootShellWithWebGpu, bootPackDebug } from '../../dist/apps-web/main.js';
     const host = document.getElementById('app');
     if (host) {
       bootShell(host, { wallet: { balanceMinorUnits: 2350, currency: 'EUR' } });
@@ -38,6 +38,10 @@
       // Single-shot draw — no render loop.
       const canvas = document.getElementById('webgpu-canvas');
       await bootShellWithWebGpu(host, { canvas });
+      // Read-only pack debug readout (vertical slice): fetches the
+      // emitted sidecar (generate packs/ first: npm run check:fixture)
+      // and renders a one-shot summary. No streaming/render loop yet.
+      await bootPackDebug(host, '../../packs/strasbourg-fix/strasbourg-fix.frpak.meta.json');
     }
   </script>
 </body>

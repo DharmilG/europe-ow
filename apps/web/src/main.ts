@@ -11,6 +11,8 @@ import {
   createClearPass,
   drawClearPass,
 } from '../../../packages/renderer-webgpu/src/render.clear-pass.js';
+import { parsePackManifest } from '../../../packages/worldgen/src/pack.read.mjs';
+import type { PackManifestSummary } from '../../../packages/worldgen/src/pack.read.mjs';
 
 /** Resolve optional toggles to concrete HUD visibility (default: on). */
 export function resolveHudToggles(partial: HudToggles = {}): Required<HudToggles> {
@@ -83,6 +85,53 @@ export async function bootShellWithWebGpu(
     }
   }
   return result;
+}
+
+/** Fetch + parse a .frpak.meta.json sidecar (read-only; throws on HTTP/parse errors). */
+export async function loadPackManifest(url: string): Promise<PackManifestSummary> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`HTTP ${response.status} fetching ${url}`);
+  return parsePackManifest((await response.json()) as unknown);
+}
+
+/** Append a one-shot, read-only debug readout of a pack manifest. No loop. */
+export function renderPackDebugStatus(
+  root: HTMLElement,
+  summary: PackManifestSummary,
+): HTMLPreElement {
+  const pre = document.createElement('pre');
+  pre.className = 'pack-debug';
+  const lines = [
+    `pack: ${summary.packId} · chunks: ${summary.chunkCount} · bytes: ${summary.byteLength} · index@ ${summary.indexOffset}`,
+    ...summary.chunks.map((c) => `  ${c.id} @${c.offset} (${c.sizeRaw}B, ${c.codec})`),
+  ];
+  pre.textContent = lines.join('\n');
+  root.appendChild(pre);
+  return pre;
+}
+
+/**
+ * Boot the pack debug readout: fetch manifestUrl, render its summary, and
+ * record data-pack-manifest. Failures degrade to a one-line note (never
+ * throws) so the smoke page still explains itself when packs/ is absent.
+ */
+export async function bootPackDebug(
+  root: HTMLElement,
+  manifestUrl: string,
+): Promise<PackManifestSummary | null> {
+  try {
+    const summary = await loadPackManifest(manifestUrl);
+    renderPackDebugStatus(root, summary);
+    root.dataset.packManifest = summary.packId;
+    return summary;
+  } catch (error) {
+    const note = document.createElement('p');
+    note.className = 'pack-debug-error';
+    const message = error instanceof Error ? error.message : String(error);
+    note.textContent = `Pack manifest unavailable (${message}) — run: npm run check:fixture`;
+    root.appendChild(note);
+    return null;
+  }
 }
 
 // Auto-boot only in a real browser host page (never under node --test).
