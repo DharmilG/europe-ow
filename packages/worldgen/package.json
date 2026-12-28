@@ -1,0 +1,11 @@
+{
+  "name": "worldgen",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/pack.types.mjs",
+  "description": "GIS/OSM -> kits/packs. JS entrypoint is the reference FNV-1a implementation for frpak sidecars (Step 2).",
+  "scripts": {
+    "test": "node --test \"src/*.test.mjs\""
+  }
+}

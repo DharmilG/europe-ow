@@ -1,0 +1,40 @@
+# Mirror of tools/ci/validate-schemas.yml (canonical copy lives there).
+# GitHub only executes .github/workflows/ — keep the two files in sync.
+name: validate-schemas
+
+on:
+  push:
+    paths:
+      - 'schemas/**'
+      - 'assets/style-lock.json'
+      - 'assets/textures/**'
+      - 'tools/scripts/**'
+      - 'tools/ci/**'
+      - '.github/workflows/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'packages/*/src/**'
+  pull_request:
+    paths:
+      - 'schemas/**'
+      - 'assets/style-lock.json'
+      - 'assets/textures/**'
+      - 'tools/scripts/**'
+      - 'tools/ci/**'
+      - '.github/workflows/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'packages/*/src/**'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npm run validate
+      - run: npm test

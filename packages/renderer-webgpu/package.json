@@ -1,0 +1,11 @@
+{
+  "name": "renderer-webgpu",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/render.types.mjs",
+  "description": "WebGPU/WGSL renderer. JS entrypoint pins pass naming until WGSL sources land (Step 3).",
+  "scripts": {
+    "test": "node --test \"src/*.test.mjs\""
+  }
+}

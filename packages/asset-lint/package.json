@@ -1,0 +1,12 @@
+{
+  "name": "asset-lint",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/style-lock.lint.mjs",
+  "description": "CI budget & style-lock checks. Step 2 stub: structural style-lock checks + LUT placeholder presence.",
+  "scripts": {
+    "test": "node --test \"src/*.test.mjs\"",
+    "lint": "node src/run.lint.mjs"
+  }
+}

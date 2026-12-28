@@ -1,0 +1,7 @@
+{
+  "id": "water-retro",
+  "type": "lut",
+  "status": "placeholder",
+  "colors": [],
+  "note": "Placeholder referenced by assets/style-lock.json stateParams.water.lutId. Replace with the final water palette in the first texture pass; flip status to \"final\" then."
+}

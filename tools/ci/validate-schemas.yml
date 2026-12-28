@@ -1,0 +1,41 @@
+# Canonical CI workflow (Step 2). GitHub only executes .github/workflows/,
+# so an identical mirror lives at .github/workflows/validate-schemas.yml —
+# keep the two in sync (see tools/ci/README.md).
+name: validate-schemas
+
+on:
+  push:
+    paths:
+      - 'schemas/**'
+      - 'assets/style-lock.json'
+      - 'assets/textures/**'
+      - 'tools/scripts/**'
+      - 'tools/ci/**'
+      - '.github/workflows/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'packages/*/src/**'
+  pull_request:
+    paths:
+      - 'schemas/**'
+      - 'assets/style-lock.json'
+      - 'assets/textures/**'
+      - 'tools/scripts/**'
+      - 'tools/ci/**'
+      - '.github/workflows/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'packages/*/src/**'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npm run validate
+      - run: npm test

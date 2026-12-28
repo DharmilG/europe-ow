@@ -1,0 +1,8 @@
+{
+  "id": "retro-base",
+  "type": "atlas",
+  "status": "placeholder",
+  "maxSize": 2048,
+  "regions": [],
+  "note": "Placeholder atlas manifest (Step 2). Real regions land with the first texture pass and must respect style-lock texelDensity/atlasRules; flip status to \"final\" then. The final .png atlas binary sits next to this file."
+}

@@ -1,0 +1,7 @@
+{
+  "id": "retro-base",
+  "type": "lut",
+  "status": "placeholder",
+  "colors": [],
+  "note": "Placeholder created in Step 2 so asset-lint has a contract to check. Replace with the final palette (max colors per style-lock palette.maxColorsPerAtlas) in the first texture pass; flip status to \"final\" then."
+}

@@ -44,9 +44,40 @@ crossing chunk boundaries.
 ## Sidecar fields (validated by the JSON Schema)
 
 - `header.zstd.checksum` — `xxh64:<16 hex>`, must equal binary `payloadXxh64`.
-- `chunks[].id` — the pre-hash chunk id; packagers must document the FNV-1a
-  64 input encoding (UTF-8, no NUL) next to every emitted pack.
+- `chunks[].id` — the pre-hash chunk id; its FNV-1a 64 encoding is canonical
+  (see "Canonical FNV-1a hash-input encoding" below).
 - `index.keyType` — `chunk-id-hash` (default) or `byte-offset`.
+
+## Canonical FNV-1a hash-input encoding (normative, Step 2)
+
+The `idHash` column (chunk table, u64 LE) and the sidecar index are keyed by
+FNV-1a 64 over the chunk id. Packagers **must** implement exactly this:
+
+- **Algorithm:** FNV-1a 64-bit. `hash = 0xcbf29ce484222325` (offset basis,
+  14695981039346656037); for each byte `b`: `hash ^= b`, then
+  `hash = (hash * 0x100000001b3) mod 2^64` (prime 1099511628211).
+- **Input bytes:** the chunk `id` string encoded as UTF-8, exactly as it
+  appears in the sidecar `chunks[].id`. No NUL terminator, no length prefix,
+  no case folding (ids are already restricted to lowercase
+  `^[a-z0-9:._-]+$` by the schema, so this is unambiguous ASCII).
+- **Output:** u64 written little-endian into the chunk table; in JSON
+  sidecars it may be shown as 16 lowercase hex digits, zero-padded.
+- **Reference implementation:** `packages/worldgen/src/pack.types.mjs`
+  (`fnv1a64` / `fnv1a64Hex`) — the packager and any re-implementation must
+  match its test vectors.
+
+Test vectors (must all hold):
+
+| Input      | FNV-1a 64 (hex, big-endian display) |
+|------------|--------------------------------------|
+| `""`       | `cbf29ce484222325` (offset basis)    |
+| `"a"`      | `af63dc4c8601ec8c`                   |
+| `"foobar"` | `85944171f73967e8`                   |
+
+Edge cases: duplicate ids in one pack are a packager **error** (hash
+collisions between distinct ids are accepted — ids are the identity, the
+hash is only an index key); an empty pack (`chunkCount == 0`) has an empty
+index and `payloadXxh64` over zero bytes equals the xxh64 of empty input.
 
 ## Rules & edge cases
 

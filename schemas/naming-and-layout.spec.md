@@ -16,6 +16,12 @@
 | `*.schema.json` / `*.spec.md` | `schemas/`             | JSON Schema Draft 2020-12 + docs, paired |
 | `*.lint.mjs`                | `packages/asset-lint`    | budget checks                          |
 | `*.recipe.json`             | `assets/kits`            | parametric kit recipes                 |
+| `*.types.mjs`               | owning package           | Step 2 interim JS mirror of future `*.types.ts` (see edge cases) |
+| `*.lint.mjs` / `run.lint.mjs` | `packages/asset-lint`  | budget checks + CLI entry              |
+| `*.test.mjs`                | owning package           | colocated node:test stubs (Step 2 interim) |
+| `<lutId>.lut.json`          | `assets/textures`        | palette/LUT referenced by style-lock   |
+| `<atlasId>.atlas.json`      | `assets/textures`        | atlas manifest (`.png` beside it when final) |
+| `*.frpak.meta.json`         | `packs/` (gitignored)    | frpak sidecar validated by `frpak.schema.json` |
 
 ## Pairing rule
 
@@ -52,6 +58,14 @@ New domains must be added here first. No cross-domain role reuse
   header `// generated from <source> — do not edit`.
 - The domain list applies to all languages; a C++ `wallet.sim.cpp` and a TS
   `wallet.store.ts` may coexist (different roles, same domain).
+- **Step 2 interim (JS stubs):** packages carry dependency-free ESM
+  `<domain>.<role>.types.mjs` entrypoints and `<domain>.<role>.types.test.mjs`
+  tests *before* the TypeScript toolchain (tsconfig/bundler) lands in Step 3.
+  Migration is 1:1 (`.mjs` → `.ts`, same stem); test vectors — notably the
+  FNV-1a vectors in `packages/worldgen` — must survive the migration unchanged.
+- `<lutId>.lut.json` / `<atlasId>.atlas.json` ids must equal their filename
+  stems; `status: "placeholder"` files are never shipped (see
+  `assets/textures/README.md`).
 
 ## Sign-off decisions encoded here (audit pass)
 

@@ -90,6 +90,67 @@ try {
   ok('data/.gitkeep retired');
 }
 
+// 4. Full Draft 2020-12 validation via ajv (Step 2 decision: devDependency).
+// Structural checks above stay as the fallback when node_modules is absent
+// (offline fresh clone) — ajv absence warns but does not fail.
+console.log('full schema validation (ajv):');
+let Ajv2020 = null;
+try {
+  ({ default: Ajv2020 } = await import('ajv/dist/2020.js'));
+} catch {
+  console.log('  warn ajv not installed — structural checks only (run: npm install)');
+}
+if (Ajv2020) {
+  // strict:false — schemas use `format` keywords we do not enforce yet.
+  const ajv = new Ajv2020({ strict: false, allErrors: true, logger: false });
+  const compiled = new Map();
+  for (const file of schemaFiles) {
+    try {
+      const schema = JSON.parse(await readFile(join(schemasDir, file), 'utf8'));
+      compiled.set(file, ajv.compile(schema));
+      ok(`${file} compiles`);
+    } catch (e) {
+      fail(`${file} failed to compile: ${e.message}`);
+    }
+  }
+  const loadJson = async (p) => JSON.parse(await readFile(p, 'utf8'));
+  try {
+    const lock = await loadJson(join(root, 'assets', 'style-lock.json'));
+    if (compiled.get('style-lock.schema.json')?.(lock)) ok('assets/style-lock.json valid against style-lock.schema.json');
+    else if (compiled.has('style-lock.schema.json')) fail(`assets/style-lock.json invalid: ${ajv.errorsText(compiled.get('style-lock.schema.json').errors)}`);
+  } catch (e) {
+    fail(`assets/style-lock.json full validation failed: ${e.message}`);
+  }
+  // Any *.frpak.meta.json sidecars under packs/ or data/ (when present).
+  const walk = async (dir) => {
+    let entries;
+    try { entries = await readdir(dir, { withFileTypes: true }); } catch { return []; }
+    const out = [];
+    for (const e of entries) {
+      if (e.name === 'node_modules' || e.name === '.git') continue;
+      const p = join(dir, e.name);
+      if (e.isDirectory()) out.push(...(await walk(p)));
+      else if (e.name.endsWith('.frpak.meta.json')) out.push(p);
+    }
+    return out;
+  };
+  const sidecars = [
+    ...(await walk(join(root, 'packs'))),
+    ...(await walk(join(root, 'data'))),
+  ];
+  if (sidecars.length === 0) ok('no .frpak.meta.json sidecars present (skipped)');
+  for (const sidecar of sidecars) {
+    try {
+      const data = await loadJson(sidecar);
+      const validate = compiled.get('frpak.schema.json');
+      if (validate && validate(data)) ok(`${sidecar} valid against frpak.schema.json`);
+      else if (validate) fail(`${sidecar} invalid: ${ajv.errorsText(validate.errors)}`);
+    } catch (e) {
+      fail(`${sidecar} full validation failed: ${e.message}`);
+    }
+  }
+}
+
 if (failures > 0) {
   console.error(`\n${failures} failure(s)`);
   process.exit(1);
