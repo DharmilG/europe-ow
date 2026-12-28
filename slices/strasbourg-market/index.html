@@ -28,10 +28,13 @@
        the currency widget showing 23.50 EUR. Demo data only — real wallet
        state comes from the save-delta via the WASM ABI in a later step. -->
   <script type="module">
-    import { bootShell } from '../../dist/apps-web/main.js';
+    import { bootShell, bootShellWithWebGpu } from '../../dist/apps-web/main.js';
     const host = document.getElementById('app');
     if (host) {
       bootShell(host, { wallet: { balanceMinorUnits: 2350, currency: 'EUR' } });
+      // WebGPU probe (Step 5): sets data-webgpu-state and appends either a
+      // fallback note (no GPU) or a ready note. No render loop yet.
+      await bootShellWithWebGpu(host);
     }
   </script>
 </body>

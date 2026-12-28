@@ -4,6 +4,8 @@
 // index.html (gate closed); it boots against any host page that provides
 // an element with id="app" when the slice gate is eventually lifted.
 import type { HudToggles, WalletView } from './shell.types.js';
+import { probeWebGpu, fallbackMessage } from '../../../packages/renderer-webgpu/src/render.device.mjs';
+import type { DeviceProbeResult } from '../../../packages/renderer-webgpu/src/render.device.mjs';
 
 /** Resolve optional toggles to concrete HUD visibility (default: on). */
 export function resolveHudToggles(partial: HudToggles = {}): Required<HudToggles> {
@@ -37,6 +39,25 @@ export function bootShell(
     root.appendChild(widget);
   }
   return hud;
+}
+
+/**
+ * Step 5 (Option A): opt-in WebGPU probe. Host pages call this explicitly
+ * (auto-boot below stays probe-free). Records the state on
+ * `data-webgpu-state` and appends exactly one status line: the fallback
+ * message when WebGPU is unavailable, or a ready note when it is.
+ * Never throws — probeWebGpu reports failures as result state.
+ */
+export async function bootShellWithWebGpu(root: HTMLElement): Promise<DeviceProbeResult> {
+  const gpu = (globalThis.navigator as unknown as { gpu?: GPU } | undefined)?.gpu;
+  const result = await probeWebGpu(gpu);
+  root.dataset.webgpuState = result.state;
+  const fallback = fallbackMessage(result);
+  const status = document.createElement('p');
+  status.className = fallback ? 'webgpu-fallback' : 'webgpu-ready';
+  status.textContent = fallback ?? 'WebGPU ready.';
+  root.appendChild(status);
+  return result;
 }
 
 // Auto-boot only in a real browser host page (never under node --test).

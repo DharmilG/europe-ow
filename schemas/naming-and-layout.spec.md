@@ -17,6 +17,7 @@
 | `*.lint.mjs`                | `packages/asset-lint`    | budget checks                          |
 | `*.recipe.json`             | `assets/kits`            | parametric kit recipes                 |
 | `*.types.mjs`               | owning package           | Step 2 interim JS mirror of future `*.types.ts` (see edge cases) |
+| `*.d.mts`                   | owning package           | TS declarations for a runtime `.mjs` module (same stem); pair must stay in sync |
 | `*.lint.mjs` / `run.lint.mjs` | `packages/asset-lint`  | budget checks + CLI entry              |
 | `*.test.mjs`                | owning package           | colocated node:test stubs (Step 2 interim) |
 | `<lutId>.lut.json`          | `assets/textures`        | palette/LUT referenced by style-lock   |
