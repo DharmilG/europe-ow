@@ -35,6 +35,7 @@ import {
   TILE_MANIFEST_CHUNK_ID,
 } from '../../packages/worldgen/src/tile.pipeline.mjs';
 import { parsePackHeader } from '../../packages/worldgen/src/pack.package.mjs';
+import { STRASBOURG_PORTAL_FIXTURE } from '../../packages/worldgen/src/interior.fixture.mjs';
 import {
   checkStyleLock,
   findMissingLuts,
@@ -300,6 +301,44 @@ try {
 } catch (e) {
   failures++;
   console.error(`  FAIL Option B fixture pack: ${e.message}`);
+}
+
+// --- worldgen (vertical slice): portal-sector fixture (frint) ----------
+console.log('worldgen portal-sector fixture (frint):');
+try {
+  const { default: Ajv2020 } = await import('ajv/dist/2020.js');
+  const ajv = new Ajv2020({ strict: false, allErrors: true, logger: false });
+  const frintSchema = JSON.parse(await readFile(join(root, 'schemas', 'frint.schema.json'), 'utf8'));
+  const validateFrint = ajv.compile(frintSchema);
+  assert(
+    validateFrint(STRASBOURG_PORTAL_FIXTURE),
+    ajv.errorsText(validateFrint.errors),
+  );
+  console.log('  ok   portal fixture validates against frint.schema.json');
+
+  const sectorIds = new Set(STRASBOURG_PORTAL_FIXTURE.sectors.map((s) => s.id));
+  for (const portal of STRASBOURG_PORTAL_FIXTURE.portals) {
+    assert(sectorIds.has(portal.fromSector) && sectorIds.has(portal.toSector), `portal ${portal.id} references unknown sector`);
+    const len = Math.hypot(...portal.plane.normal);
+    assert(Math.abs(len - 1) < 1e-6, `portal ${portal.id} normal not unit: ${len}`);
+  }
+  const adjacency = new Map([...sectorIds].map((id) => [id, []]));
+  for (const p of STRASBOURG_PORTAL_FIXTURE.portals) {
+    adjacency.get(p.fromSector).push(p.toSector);
+    adjacency.get(p.toSector).push(p.fromSector);
+  }
+  const reached = new Set([STRASBOURG_PORTAL_FIXTURE.sectors[0].id]);
+  const queue = [STRASBOURG_PORTAL_FIXTURE.sectors[0].id];
+  while (queue.length) {
+    for (const next of adjacency.get(queue.shift())) {
+      if (!reached.has(next)) { reached.add(next); queue.push(next); }
+    }
+  }
+  assert(reached.size === sectorIds.size, 'portal graph is not connected');
+  console.log('  ok   portal graph connected, refs + unit normals valid');
+} catch (e) {
+  failures++;
+  console.error(`  FAIL portal-sector fixture: ${e.message}`);
 }
 
 // --- optional sidecar emission -----------------------------------------
