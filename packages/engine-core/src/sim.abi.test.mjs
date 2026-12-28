@@ -19,6 +19,9 @@ test('ABI source contract: extern "C" export wired to kAbiVersion', async () => 
   assert.match(header, /__EMSCRIPTEN__/);
   assert.match(header, /EMSCRIPTEN_KEEPALIVE/);
   assert.match(impl, /return\s+erw::engine::kAbiVersion\s*;/);
+  // Regression (CI-caught): the TU must include the header defining
+  // kAbiVersion, or native/em++ compilation fails with 'erw' undeclared.
+  assert.match(impl, /#include\s+"sim\.types\.h"/);
 });
 
 // Resolve an em++ executable when the Emscripten SDK is activated
