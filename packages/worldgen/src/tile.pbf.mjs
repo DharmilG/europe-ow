@@ -342,5 +342,13 @@ export function parseOsmPbf(input, options = {}) {
   if (stats.dataBlocks === 0) {
     throw new Error('no OSMData blocks found in PBF stream');
   }
-  return { buildings, headerBbox, stats };
+  let origin = null;
+  if (buildings.length > 0) {
+    let sumLon = 0, sumLat = 0, count = 0;
+    for (const building of buildings) {
+      for (const [lon, lat] of building.ring) { sumLon += lon; sumLat += lat; count++; }
+    }
+    origin = { lon: sumLon / count, lat: sumLat / count };
+  }
+  return { buildings, headerBbox, origin, stats };
 }

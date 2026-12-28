@@ -53,9 +53,11 @@ GIS/OSM → parametric kits, texture atlases, and the `.frpak` packager.
 - `pack.package.mjs` — `.frpak` binary + sidecar packager and header
   round-trip reader, per `schemas/frpak.spec.md` (codec `none` for now;
   see the Step 5 addendum there for the xxh64 sentinel rule).
-- `tile.pipeline.mjs` — glue: fixture → manifest → pack, in memory
+- `tile.pipeline.mjs` — glue: GeoJSON fixture **or** PBF bytes
+  (`{ pbfBytes, bbox }` options) → manifest → pack, in memory
   (`buildStrasbourgFixturePack`) or written under gitignored `packs/`
-  (`writeStrasbourgFixturePack`).
+  (`writeStrasbourgFixturePack`). PBF packs carry the raw extract chunk
+  (`strasbourg:buildings-pbf`); codec stays `none` until Zstd+xxh64.
 - `pack.read.mjs` (+ `.d.mts`) — read-only sidecar loader
   (`parsePackManifest`): validates header/chunk/index invariants and
   returns a summary consumed by `apps/web`'s pack debug readout.
