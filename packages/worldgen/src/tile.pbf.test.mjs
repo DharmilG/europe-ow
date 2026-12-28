@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSyntheticPbf, SYNTHETIC_PBF_BBOX } from './tile.pbf.fixture.mjs';
+import { buildSyntheticPbf, makeSingleBuildingPbf, SYNTHETIC_PBF_BBOX } from './tile.pbf.fixture.mjs';
 import { parseOsmPbf, readPbfBlobs } from './tile.pbf.mjs';
 
 const close = (a, b) => Math.abs(a - b) < 1e-9;
@@ -55,6 +55,17 @@ test('structural corruption throws with offsets (truncated stream)', () => {
   assert.throws(() => parseOsmPbf(bytes.subarray(0, bytes.length - 5)), /truncated/);
   assert.throws(() => parseOsmPbf(bytes.subarray(0, 10)), /truncated/);
   assert.throws(() => parseOsmPbf(new Uint8Array(0)), /no OSMData blocks/);
+});
+
+test('building:levels quirks are clamp-parsed, never fatal (real-extract)', () => {
+  const levelsOf = (value) =>
+    parseOsmPbf(makeSingleBuildingPbf({ building: 'yes', 'building:levels': value })).buildings[0]?.levels;
+  assert.equal(levelsOf('0'), 1); // observed in BBBike Strasbourg (way 15384280)
+  assert.equal(levelsOf('2.5'), 3);
+  assert.equal(levelsOf('2,5'), 3);
+  assert.equal(levelsOf('1;2'), 1); // first-token policy
+  assert.equal(levelsOf('abc'), 1);
+  assert.equal(levelsOf('4'), 4);
 });
 
 test('readPbfBlobs streams blocks one at a time', () => {

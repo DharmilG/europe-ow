@@ -130,6 +130,19 @@ const NODES_B = [
   { id: 108, lon: 7.7527, lat: 48.5852 },
 ];
 
+/**
+ * Build a one-building PBF with caller-supplied way tags (quirk
+ * regressions: building:levels spellings, etc.). Way id is 301 on the
+ * NODES_A footprint.
+ */
+export function makeSingleBuildingPbf(tags) {
+  const block = encodeBlock({
+    nodes: NODES_A,
+    ways: [{ id: 301, nodes: [101, 102, 103, 104, 101], tags }],
+  });
+  return frameBlock('OSMData', encodeBlob(block, { compress: false }));
+}
+
 /** Build the tiny synthetic .osm.pbf byte stream (Uint8Array). */
 export function buildSyntheticPbf() {
   const bbox = SYNTHETIC_PBF_BBOX;
