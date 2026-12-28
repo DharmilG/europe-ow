@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://europe-retro-world.dev/schemas/save-delta.schema.json",
+  "title": "save-delta — incremental save state",
+  "description": "Delta between full saves: player, wallet, items, HUD toggles, packs, world clock.",
+  "type": "object",
+  "required": ["version", "baseSaveId", "deltaIndex", "player", "worldClock"],
+  "properties": {
+    "version": { "type": "integer", "const": 1 },
+    "baseSaveId": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "deltaIndex": { "type": "integer", "minimum": 0 },
+    "player": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "position": {
+          "type": "array", "items": { "type": "number" },
+          "minItems": 3, "maxItems": 3,
+          "description": "Floating-origin local position (rebased with tile origin)."
+        },
+        "interiorId": { "type": ["string", "null"] },
+        "sectorId": { "type": ["string", "null"] }
+      }
+    },
+    "wallet": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "balanceMinorUnits": { "type": "integer", "minimum": 0 },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "default": "EUR",
+          "description": "ISO 4217 code; EUR is the default."
+        },
+        "transactions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["amountMinorUnits", "reason"],
+            "properties": {
+              "amountMinorUnits": { "type": "integer" },
+              "reason": { "enum": ["purchase", "sale", "wage", "cheat"] },
+              "itemRef": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "ownedItems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["itemRef", "quantity"],
+        "properties": {
+          "itemRef": { "type": "string", "pattern": "^[a-z0-9:._-]+$" },
+          "quantity": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "hudToggles": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "minimap": { "type": "boolean" },
+        "currency": { "type": "boolean" }
+      },
+      "additionalProperties": false,
+      "description": "Exactly the two HUD surfaces; both toggleable in settings."
+    },
+    "unlockedPacks": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z0-9-]+$" }
+    },
+    "worldClock": {
+      "type": "object",
+      "required": ["day", "secondsOfDay"],
+      "properties": {
+        "day": { "type": "integer", "minimum": 0 },
+        "secondsOfDay": { "type": "number", "minimum": 0, "maximum": 86400 },
+        "timeScale": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    }
+  }
+}

@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://europe-retro-world.dev/schemas/style-lock.schema.json",
+  "title": "style-lock — asset budget & look constraints",
+  "description": "Enforced by packages/asset-lint: texel density, tri budgets, palette/LUT, water/snow/rain parameters.",
+  "type": "object",
+  "required": ["version", "texelDensity", "triBudgets", "palette", "stateParams"],
+  "properties": {
+    "version": { "type": "integer", "const": 1 },
+    "texelDensity": {
+      "type": "object",
+      "required": ["min", "max"],
+      "properties": {
+        "min": { "type": "number", "exclusiveMinimum": 0, "description": "texels per meter, lower bound" },
+        "max": { "type": "number", "exclusiveMinimum": 0, "description": "texels per meter, upper bound" },
+        "trimSheets": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "triBudgets": {
+      "type": "object",
+      "required": ["building", "prop", "vehicle"],
+      "properties": {
+        "building": { "type": "integer", "minimum": 0 },
+        "prop": { "type": "integer", "minimum": 0 },
+        "vehicle": { "type": "integer", "minimum": 0 },
+        "crowdVat": { "type": "integer", "minimum": 0 },
+        "tileLod0": { "type": "integer", "minimum": 0 },
+        "tileLod1": { "type": "integer", "minimum": 0 },
+        "tileLod2": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "palette": {
+      "type": "object",
+      "required": ["lutIds", "maxColorsPerAtlas"],
+      "properties": {
+        "lutIds": {
+          "type": "array", "minItems": 1,
+          "items": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "description": "Whitelisted LUT names in assets/textures."
+        },
+        "maxColorsPerAtlas": { "type": "integer", "minimum": 1 },
+        "ditherPattern": { "enum": ["none", "bayer4", "bayer8"] }
+      }
+    },
+    "stateParams": {
+      "type": "object",
+      "required": ["water", "snow", "rain"],
+      "properties": {
+        "water": {
+          "type": "object",
+          "required": ["opacity", "waveAmplitudeMaxMeters", "flowSpeedMax"],
+          "properties": {
+            "opacity": { "type": "number", "minimum": 0, "maximum": 1 },
+            "waveAmplitudeMaxMeters": { "type": "number", "minimum": 0 },
+            "flowSpeedMax": { "type": "number", "minimum": 0 },
+            "lutId": { "type": "string" }
+          }
+        },
+        "snow": {
+          "type": "object",
+          "required": ["accumulationRate", "maxAccum", "coverageBoost"],
+          "properties": {
+            "accumulationRate": { "type": "number", "minimum": 0 },
+            "maxAccum": { "type": "number", "minimum": 0, "maximum": 1 },
+            "coverageBoost": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "rain": {
+          "type": "object",
+          "required": ["rateMax", "wetnessGain", "particleBudget"],
+          "properties": {
+            "rateMax": { "type": "number", "minimum": 0 },
+            "wetnessGain": { "type": "number", "minimum": 0, "maximum": 1 },
+            "particleBudget": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "atlasRules": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "requireRegisteredAtlas": { "type": "boolean" },
+        "bakedAoInAlpha": { "type": "boolean" },
+        "maxAtlasSize": { "type": "integer", "minimum": 64 }
+      }
+    }
+  }
+}
