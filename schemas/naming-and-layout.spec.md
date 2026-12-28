@@ -18,6 +18,7 @@
 | `*.recipe.json`             | `assets/kits`            | parametric kit recipes                 |
 | `*.types.mjs`               | owning package           | Step 2 interim JS mirror of future `*.types.ts` (see edge cases) |
 | `*.d.mts`                   | owning package           | TS declarations for a runtime `.mjs` module (same stem); pair must stay in sync |
+| `*.surface.wgsl` / `*.particle.wgsl` | `packages/renderer-webgpu` | WGSL shader source, bundled as text by esbuild (`*.wgsl` wildcard declared in `render.wgsl.d.ts`) |
 | `*.lint.mjs` / `run.lint.mjs` | `packages/asset-lint`  | budget checks + CLI entry              |
 | `*.test.mjs`                | owning package           | colocated node:test stubs (Step 2 interim) |
 | `<lutId>.lut.json`          | `assets/textures`        | palette/LUT referenced by style-lock   |

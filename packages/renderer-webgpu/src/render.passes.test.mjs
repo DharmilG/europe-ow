@@ -1,0 +1,49 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import {
+  PASS_DESCRIPTORS,
+  getPassDescriptor,
+  validatePassDescriptor,
+  validatePassRegistry,
+} from './render.passes.mjs';
+import { PLANNED_PASSES } from './render.types.mjs';
+
+test('registry matches the planned pass list and validates clean', () => {
+  assert.deepEqual(
+    PASS_DESCRIPTORS.map((d) => d.name).sort(),
+    [...PLANNED_PASSES].sort(),
+  );
+  assert.deepEqual(validatePassRegistry(), []);
+});
+
+test('world descriptor carries the clear-pass entry points', () => {
+  const world = getPassDescriptor('world.surface.wgsl');
+  assert.equal(world.stage, 'surface');
+  assert.deepEqual(world.entryPoints, { vertex: 'vs_main', fragment: 'fs_main' });
+  assert.equal(getPassDescriptor('nope.surface.wgsl'), null);
+});
+
+test('validatePassDescriptor rejects stage/name mismatches', () => {
+  const bad = {
+    name: 'weather.particle.wgsl',
+    stage: 'surface',
+    entryPoints: { vertex: 'vs_particle', fragment: 'fs_particle' },
+  };
+  assert.ok(validatePassDescriptor(bad).some((e) => e.includes('particle')));
+  assert.ok(
+    validatePassRegistry([bad, bad]).some((e) => e.includes('duplicate')),
+  );
+});
+
+test('world.surface.wgsl source matches the registry contract', async () => {
+  const wgsl = await readFile(new URL('./world.surface.wgsl', import.meta.url), 'utf8');
+  assert.match(wgsl, /@vertex\s+fn vs_main/);
+  assert.match(wgsl, /@fragment\s+fn fs_main/);
+  // Clear color written in the shader (syncs with CLEAR_COLOR in
+  // render.clear-pass.ts: r=0.10 g=0.13 b=0.20 a=1.0).
+  assert.match(wgsl, /vec4<f32>\(0\.10, 0\.13, 0\.20, 1\.0\)/);
+  // No scene content yet: pure clear pass, no bindings/uniforms.
+  assert.doesNotMatch(wgsl, /@binding/);
+  assert.doesNotMatch(wgsl, /@group/);
+});

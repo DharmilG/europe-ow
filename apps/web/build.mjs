@@ -16,6 +16,7 @@ await esbuild.build({
   format: 'esm',
   platform: 'browser',
   target: ['es2022'],
+  loader: { '.wgsl': 'text' },
   outfile: join(root, 'dist', 'apps-web', 'main.js'),
   logLevel: 'info',
 });

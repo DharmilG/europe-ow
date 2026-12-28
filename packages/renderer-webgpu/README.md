@@ -30,11 +30,27 @@ simulation state.
 - No per-asset weather/water overrides — stateParams is the single source.
 - No runtime AO generation (AO arrives baked in `color_ao.a`).
 
+## Step 5 (Option A) status
+
+- `render.device.mjs` (+ `.d.mts`): runtime adapter/device probe with a
+  bounded timeout and single-source fallback wording. Injectable `gpu`
+  parameter so `node --test` exercises every branch with fakes.
+- `render.passes.mjs` (+ `.d.mts`): pass-descriptor registry mirroring
+  `render.capability.ts`; `world.surface.wgsl` is the first real shader
+  (clear-color full-screen triangle, no scene geometry).
+- `render.clear-pass.ts`: pipeline creation + single-shot draw, imported
+  by `apps/web` behind the probe. No render loop anywhere yet.
+- `@webgpu/types` (root devDependency) provides GPU globals for TS;
+  wildcard `*.wgsl` text imports are declared in `render.wgsl.d.ts` and
+  bundled by esbuild's text loader.
+
 ## Verification
 
 ```
-node tools/scripts/validate-schemas.mjs        # tile/hook schemas
-npm run lint:wgsl                              # once tooling lands
+npm run validate        # tile/hook schemas (+ ajv)
+npm run typecheck       # strict tsc incl. WGSL/GPU types
+npm test                # probe + pass-registry + shader-source tests
+npm run check:fixture   # cross-package probe/fallback/passes assertions
 ```
 
-*(Scaffolding pass — sources land in a later step.)*
+*(Real scene passes land in later steps.)*

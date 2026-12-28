@@ -16,7 +16,7 @@
     Then serve the repo root with any static file server and open
     /slices/strasbourg-market/index.html
   -->
-  <main id="app"></main>
+  <main id="app"><canvas id="webgpu-canvas" width="320" height="180"></canvas></main>
   <noscript>
     <p>Strasbourg Market smoke test needs JavaScript (WebGPU shell). Enable JS and reload.</p>
   </noscript>
@@ -32,9 +32,12 @@
     const host = document.getElementById('app');
     if (host) {
       bootShell(host, { wallet: { balanceMinorUnits: 2350, currency: 'EUR' } });
-      // WebGPU probe (Step 5): sets data-webgpu-state and appends either a
-      // fallback note (no GPU) or a ready note. No render loop yet.
-      await bootShellWithWebGpu(host);
+      // WebGPU probe + clear pass (Step 5, Option A): sets
+      // data-webgpu-state, draws one clear-color frame into the canvas
+      // when a device is available, else appends a fallback note.
+      // Single-shot draw — no render loop.
+      const canvas = document.getElementById('webgpu-canvas');
+      await bootShellWithWebGpu(host, { canvas });
     }
   </script>
 </body>

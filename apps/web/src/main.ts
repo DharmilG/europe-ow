@@ -6,6 +6,11 @@
 import type { HudToggles, WalletView } from './shell.types.js';
 import { probeWebGpu, fallbackMessage } from '../../../packages/renderer-webgpu/src/render.device.mjs';
 import type { DeviceProbeResult } from '../../../packages/renderer-webgpu/src/render.device.mjs';
+import {
+  CLEAR_PASS_NAME,
+  createClearPass,
+  drawClearPass,
+} from '../../../packages/renderer-webgpu/src/render.clear-pass.js';
 
 /** Resolve optional toggles to concrete HUD visibility (default: on). */
 export function resolveHudToggles(partial: HudToggles = {}): Required<HudToggles> {
@@ -48,7 +53,10 @@ export function bootShell(
  * message when WebGPU is unavailable, or a ready note when it is.
  * Never throws — probeWebGpu reports failures as result state.
  */
-export async function bootShellWithWebGpu(root: HTMLElement): Promise<DeviceProbeResult> {
+export async function bootShellWithWebGpu(
+  root: HTMLElement,
+  options: { canvas?: HTMLCanvasElement | null } = {},
+): Promise<DeviceProbeResult> {
   const gpu = (globalThis.navigator as unknown as { gpu?: GPU } | undefined)?.gpu;
   const result = await probeWebGpu(gpu);
   root.dataset.webgpuState = result.state;
@@ -57,6 +65,23 @@ export async function bootShellWithWebGpu(root: HTMLElement): Promise<DeviceProb
   status.className = fallback ? 'webgpu-fallback' : 'webgpu-ready';
   status.textContent = fallback ?? 'WebGPU ready.';
   root.appendChild(status);
+  if (!fallback && result.device) {
+    const canvas = options.canvas ?? root.querySelector<HTMLCanvasElement>('canvas');
+    if (canvas && gpu) {
+      try {
+        const context = canvas.getContext('webgpu');
+        if (!context) throw new Error('webgpu canvas context unavailable');
+        const format = gpu.getPreferredCanvasFormat();
+        context.configure({ device: result.device, format, alphaMode: 'opaque' });
+        drawClearPass(result.device, context, createClearPass(result.device, format));
+        root.dataset.webgpuPass = CLEAR_PASS_NAME;
+      } catch (error) {
+        root.dataset.webgpuPass = 'failed';
+        const message = error instanceof Error ? error.message : String(error);
+        status.textContent += ` Clear pass failed: ${message}`;
+      }
+    }
+  }
   return result;
 }
 
