@@ -2,10 +2,10 @@
 # .github/workflows/engine-core.yml (GitHub only executes that path).
 # Keep the two in sync — see tools/ci/README.md.
 #
-# Scope: native (non-Emscripten) CMake build-check for
-# packages/engine-core — compiles sim.types.cpp and runs the
-# sim.build-check executable under ctest. Emscripten compile-only and
-# ABI checks are added in follow-up commits (Step 5, Option C).
+# Scope: native CMake build-check for packages/engine-core (compiles
+# sim.types.cpp, runs sim.build-check under ctest) plus an Emscripten
+# compile-only check (`em++ -c sim.types.cpp`, no link/ABI export yet —
+# Step 5, Option C commit 3 adds the exported ABI function + node test).
 name: engine-core
 
 on:
@@ -35,3 +35,19 @@ jobs:
         run: cmake --build build/engine-core --parallel
       - name: Test (ctest build-check)
         run: ctest --test-dir build/engine-core --output-on-failure
+      # Compile-only (-c) Emscripten check: proves sim.types.cpp compiles
+      # with em++ without linking a module or exporting ABI symbols yet.
+      # The SDK is the official emsdk repo at "latest" (unpinned — if the
+      # emsdk layout ever changes this step fails loudly here rather than
+      # silently skipping; that is the intended gating).
+      - name: Install Emscripten + em++ compile-only check
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git emsdk-workflow
+          cd emsdk-workflow
+          ./emsdk install latest
+          ./emsdk activate latest
+          source ./emsdk_env.sh
+          em++ --version
+          mkdir -p "$GITHUB_WORKSPACE/build/engine-core"
+          em++ -std=c++20 -I"$GITHUB_WORKSPACE/packages/engine-core/src" -c "$GITHUB_WORKSPACE/packages/engine-core/src/sim.types.cpp" -o "$GITHUB_WORKSPACE/build/engine-core/sim.types.o"
+          ls -lh "$GITHUB_WORKSPACE/build/engine-core/sim.types.o"

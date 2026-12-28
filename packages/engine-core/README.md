@@ -39,9 +39,12 @@ C++ / Emscripten simulation core — the only owner of game state.
 - The TS shell only ever sees values through a flat C ABI (no structs by
   value across the WASM boundary in the final design). `SimState` here is
   an internal POD, not the wire format.
-- Emscripten specifics (`MODULARIZE`, exported functions) are deliberately
-  absent from the stub CMake — wiring lands with the first real sim TU.
-  CI does **not** run CMake (no C++ toolchain pinned yet).
+- CI (`.github/workflows/engine-core.yml`, canonical copy in
+  `tools/ci/engine-core.yml`, path-filtered to this package) runs the
+  native CMake build-check **and** an Emscripten compile-only check
+  (`em++ -std=c++20 -c src/sim.types.cpp` via the official emsdk repo,
+  `latest`, unpinned). Link/`MODULARIZE` wiring lands with the ABI
+  export (Option C commit 3).
 
 ## Verification
 
@@ -49,10 +52,13 @@ C++ / Emscripten simulation core — the only owner of game state.
 npm run validate    # .frint/.frtile/save-delta schemas
 npm test            # ABI mirror checks (sim.types.test.mjs)
 
-# Native C++ build-check (local only, needs CMake 3.20+):
+# Native C++ build-check (needs CMake 3.20+; CI runs this on push/PR):
 cmake -S packages/engine-core -B build/engine-core
 cmake --build build/engine-core
 ctest --test-dir build/engine-core
+
+# Emscripten compile-only (needs emsdk activated):
+em++ -std=c++20 -I packages/engine-core/src -c packages/engine-core/src/sim.types.cpp -o /tmp/sim.types.o
 ```
 
 Naming: `<domain>.<role>.h/.cpp` (`.sim`, `.stream`, `.types`) — rules.md §3.
