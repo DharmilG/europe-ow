@@ -9,12 +9,19 @@ Content slice: Strasbourg market scene. Clean name, no numeric prefixes.
 - One enterable interior exercising `.frint` portals + audio muffling.
 - Water hook demo (Ill river edge) and full weather state coverage.
 
-## Gate
+## Gate — LIFTED (smoke test only)
 
-**`index.html` must not be created yet** — protected path per
-`.opencode/rules.md` §6. It stays gated until the maintainer explicitly
-lifts the gate after the engine/renderer scaffolding lands. Nothing in this
-folder should reference an `index.html` until then.
+The maintainer lifted the slice gate on 2026-12-28 with the instruction
+*"lift slice gate with demo wallet"* (Step 4 follow-up). `index.html` now
+exists as a **shell smoke test only**: it hosts the vanilla `apps/web`
+bundle and renders the currency widget from a demo wallet
+(`2350` minor units, EUR). Nothing else is in scope yet — OSM packs,
+WebGPU rendering, final art, and the C++ core all remain future steps, and
+the planned scene content below is still unbuilt.
+
+Note: `.opencode/rules.md` §6 still describes this path as gated; updating
+it is a separate follow-up (the maintainer's lift instruction above is the
+authoritative record for this file).
 
 ## Inputs / outputs
 
@@ -27,10 +34,23 @@ folder should reference an `index.html` until then.
 |-----------------------------|---------------------------|
 | Slice packs & tiles         | `packs/` via worldgen     |
 
+## How to view the smoke test
+
+```
+npm run build:web   # bundles apps/web/src/main.ts -> dist/apps-web/main.js (gitignored)
+```
+
+Then serve the repo root with any static file server and open
+`/slices/strasbourg-market/index.html`. Expect an (otherwise empty) `#app`
+element with HUD dataset attributes and a `23.50 EUR` currency widget.
+
 ## Verification
 
 ```
-node tools/scripts/validate-schemas.mjs
+npm run validate        # schemas + style-lock instance (ajv)
+npm run typecheck       # strict tsc over apps/web + packages TS
+npm test                # node:test package stubs
+npm run check:fixture   # cross-package fixture-pack integration check
 ```
 
-*(Scaffolding pass — content lands in a later step.)*
+*(Scene content lands in later steps; index.html is a shell smoke test.)*
