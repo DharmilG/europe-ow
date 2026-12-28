@@ -79,6 +79,18 @@ collisions between distinct ids are accepted — ids are the identity, the
 hash is only an index key); an empty pack (`chunkCount == 0`) has an empty
 index and `payloadXxh64` over zero bytes equals the xxh64 of empty input.
 
+### Codec-none packs (Step 5, Option B addendum)
+
+Fixture/early packs may store every chunk with codec `none` (raw payload,
+no Zstd yet). For such packs the binary header's `zstdLevel` byte,
+`zstdBlockSize`, and `payloadXxh64` fields carry the sentinel value `0`,
+and the sidecar **omits** `header.zstd` (including `checksum`) entirely.
+Emitting a fabricated checksum is forbidden; when Zstd chunks land, the
+level/block-size must be real (≥1024) and `payloadXxh64` must be the true
+xxh64 of the concatenated raw payloads. The 16-byte `packId` field also
+bounds pack ids in binary packs: packagers must reject ids longer than
+16 bytes (the sidecar regex alone does not bound length).
+
 ## Rules & edge cases
 
 - Chunks are independently decompressible — no cross-chunk window backrefs.

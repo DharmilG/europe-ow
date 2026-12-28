@@ -33,11 +33,30 @@ GIS/OSM → parametric kits, texture atlases, and the `.frpak` packager.
 - No runtime world editing; worldgen is build-time only.
 - Never commits anything under `data/` or `packs/`.
 
+## Step 5 (Option B) fixture pipeline
+
+- `tile.fixture.mjs` — inline GeoJSON buildings fixture (no real `.pbf`
+  parsing yet). `tools/scripts/check-fixture-pack.mjs` also mirrors it to
+  `data/strasbourg-fixture.geojson` (gitignored) for inspection.
+- `tile.parse.mjs` — GeoJSON FeatureCollection → validated building
+  footprints (ids, levels, bbox, centroid origin). The contract a future
+  OSM reader must feed.
+- `tile.quantize.mjs` — lon/lat → local meters → quantized `.frtile`
+  manifest (i16x3 pos at 0.25 m/unit, u16x2 uv, u8x4 color_ao, u8
+  mat_flags, ECEF floating origin, triangulated indices).
+- `pack.package.mjs` — `.frpak` binary + sidecar packager and header
+  round-trip reader, per `schemas/frpak.spec.md` (codec `none` for now;
+  see the Step 5 addendum there for the xxh64 sentinel rule).
+- `tile.pipeline.mjs` — glue: fixture → manifest → pack, in memory
+  (`buildStrasbourgFixturePack`) or written under gitignored `packs/`
+  (`writeStrasbourgFixturePack`).
+
 ## Verification
 
 ```
-node tools/scripts/validate-schemas.mjs   # emitted sidecars/tiles/interiors
-node packages/worldgen/lint-output.mjs    # once packager lands
+npm run validate        # schemas (sidecars/tiles validated by tests + check:fixture)
+npm test                # parser / quantize / packager / pipeline unit tests
+npm run check:fixture   # emits packs/strasbourg-fixture/* and validates on disk
 ```
 
-*(Scaffolding pass — sources land in a later step.)*
+*(Real OSM extracts and Zstd compression land in later steps.)*
