@@ -6,6 +6,6 @@
   "main": "src/render.types.mjs",
   "description": "WebGPU/WGSL renderer. JS entrypoint pins pass naming until WGSL sources land (Step 3).",
   "scripts": {
-    "test": "node --test \"src/*.test.mjs\""
+    "test": "node --test"
   }
 }

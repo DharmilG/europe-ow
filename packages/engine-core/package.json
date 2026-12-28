@@ -6,6 +6,6 @@
   "main": "src/sim.types.mjs",
   "description": "C++/Emscripten sim core. JS entrypoint mirrors the WASM ABI surface until C++ sources land (Step 3).",
   "scripts": {
-    "test": "node --test \"src/*.test.mjs\""
+    "test": "node --test"
   }
 }

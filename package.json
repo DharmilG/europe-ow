@@ -12,7 +12,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "build:web": "node apps/web/build.mjs",
     "check:fixture": "node tools/scripts/check-fixture-pack.mjs",
-    "test": "node --test \"packages/*/src/*.test.mjs\""
+    "test": "node --test"
   },
   "devDependencies": {
     "ajv": "^8.21.0",

@@ -6,6 +6,6 @@
   "main": "src/pack.types.mjs",
   "description": "GIS/OSM -> kits/packs. JS entrypoint is the reference FNV-1a implementation for frpak sidecars (Step 2).",
   "scripts": {
-    "test": "node --test \"src/*.test.mjs\""
+    "test": "node --test"
   }
 }
