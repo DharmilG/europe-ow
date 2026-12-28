@@ -11,6 +11,8 @@
 //   - worldgen (Option B): GeoJSON fixture -> .frtile manifest -> .frpak
 //     binary+sidecar emitted under gitignored packs/, sidecar ajv-checked
 //     and binary header round-tripped from disk
+//   - worldgen (Option B/pbf): synthetic PBF bytes -> reader (bounds/stats)
+//     -> pipeline pack (buildings-pbf chunk), sidecar ajv + header parse
 //   - asset-lint    style-lock + texture LUT/atlas starter entries
 // Optional: --write <path> also emits the sidecar JSON there (manual
 // inspection / future packager tests). In-memory by default; no writes
@@ -31,9 +33,13 @@ import {
 } from '../../packages/renderer-webgpu/src/render.passes.mjs';
 import { STRASBOURG_FIXTURE_GEOJSON } from '../../packages/worldgen/src/tile.fixture.mjs';
 import {
+  buildStrasbourgFixturePack,
   writeStrasbourgFixturePack,
   TILE_MANIFEST_CHUNK_ID,
+  BUILDINGS_PBF_CHUNK_ID,
 } from '../../packages/worldgen/src/tile.pipeline.mjs';
+import { buildSyntheticPbf } from '../../packages/worldgen/src/tile.pbf.fixture.mjs';
+import { parseOsmPbf } from '../../packages/worldgen/src/tile.pbf.mjs';
 import { parsePackHeader } from '../../packages/worldgen/src/pack.package.mjs';
 import { STRASBOURG_PORTAL_FIXTURE } from '../../packages/worldgen/src/interior.fixture.mjs';
 import { parsePackManifest } from '../../packages/worldgen/src/pack.read.mjs';
@@ -347,6 +353,73 @@ try {
 } catch (e) {
   failures++;
   console.error(`  FAIL portal-sector fixture: ${e.message}`);
+}
+
+// --- worldgen (Option B/pbf): synthetic PBF ingest contract ------------
+console.log('worldgen PBF ingest (Option B/pbf):');
+try {
+  const createdUtc = '2026-12-28T00:00:00Z';
+  const pbfBytes = buildSyntheticPbf();
+  const parsedPbf = parseOsmPbf(pbfBytes);
+  assert(parsedPbf.buildings.length === 2, `buildings=${parsedPbf.buildings.length}`);
+  assert(
+    parsedPbf.buildings[0].id === 'osm:201' && parsedPbf.buildings[1].id === 'osm:202',
+    'building ids from ways',
+  );
+  assert(parsedPbf.headerBbox?.minLon === 7.751 && parsedPbf.headerBbox?.maxLat === 48.586, 'header bbox');
+  assert(parsedPbf.stats.skippedMissingNode === 1, 'missing-node skip counted');
+  assert(parsedPbf.stats.skippedNonBuilding === 1, 'non-building skip counted');
+  assert(parsedPbf.origin && Math.abs(parsedPbf.origin.lon - 7.7525) < 0.01, 'centroid origin');
+  console.log('  ok   synthetic PBF parses (buildings, header bbox, skip stats)');
+
+  const built = buildStrasbourgFixturePack({ createdUtc, pbfBytes });
+  assert(built.sourceKind === 'pbf', 'sourceKind=pbf');
+  assert(
+    built.pack.sidecar.chunks.some((c) => c.id === BUILDINGS_PBF_CHUNK_ID),
+    'buildings-pbf chunk present',
+  );
+
+  const { default: Ajv2020 } = await import('ajv/dist/2020.js');
+  const ajv = new Ajv2020({ strict: false, allErrors: true, logger: false });
+  const sidecarSchema = JSON.parse(await readFile(join(root, 'schemas', 'frpak.schema.json'), 'utf8'));
+  const validatePbfSidecar = ajv.compile(sidecarSchema);
+  assert(
+    validatePbfSidecar(built.pack.sidecar),
+    ajv.errorsText(validatePbfSidecar.errors),
+  );
+  console.log('  ok   PBF-path sidecar validates against frpak.schema.json');
+
+  const header = parsePackHeader(built.pack.binary);
+  assert(header.packId === built.pack.sidecar.header.packId, 'header packId round-trip');
+  assert(header.chunkCount === 2, 'header chunkCount');
+  const manifestChunk = built.pack.sidecar.chunks.find((c) => c.id === TILE_MANIFEST_CHUNK_ID);
+  const payloadManifest = JSON.parse(
+    built.pack.binary.subarray(manifestChunk.offset, manifestChunk.offset + manifestChunk.sizeRaw).toString('utf8'),
+  );
+  assert(
+    payloadManifest.buildings.map((b) => b.id).join(',') === 'osm:201,osm:202',
+    'manifest payload carries PBF building ids',
+  );
+  console.log('  ok   PBF pack header round-trips; manifest payload has PBF buildings');
+
+  let boundsThrew = false;
+  try {
+    parseOsmPbf(pbfBytes, { bbox: { minLon: 0, minLat: 0, maxLon: 1, maxLat: 1 } });
+  } catch (e) {
+    boundsThrew = /outside OSMHeader bbox/.test(e.message);
+  }
+  assert(boundsThrew, 'out-of-header bbox must throw explicitly');
+  let truncatedThrew = false;
+  try {
+    parseOsmPbf(pbfBytes.subarray(0, pbfBytes.length - 5));
+  } catch (e) {
+    truncatedThrew = /truncated/.test(e.message);
+  }
+  assert(truncatedThrew, 'truncated PBF must throw explicitly');
+  console.log('  ok   bounds/truncation errors are explicit (no silent partial ingest)');
+} catch (e) {
+  failures++;
+  console.error(`  FAIL PBF ingest contract: ${e.message}`);
 }
 
 // --- optional sidecar emission -----------------------------------------
