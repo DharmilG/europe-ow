@@ -55,8 +55,11 @@ test(
       const mod = await import(pathToFileURL(out).href);
       const factory = mod.default ?? mod;
       const instance = await factory();
-      assert.equal(typeof instance.erw_abi_version, 'function');
-      assert.equal(instance.erw_abi_version(), ABI_VERSION);
+      // Emscripten exposes C exports under leading-underscore names on
+      // the Module instance (ci-caught: unprefixed lookup is undefined).
+      const exported = instance.erw_abi_version ?? instance._erw_abi_version;
+      assert.equal(typeof exported, 'function', 'erw_abi_version export missing on Module instance');
+      assert.equal(exported(), ABI_VERSION);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
