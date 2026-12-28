@@ -2,8 +2,11 @@
 
 Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
 
-1. **Do not create or touch `slices/strasbourg-market/index.html` yet.**
-   Gated until the maintainer explicitly lifts it (sign-off decision #7).
+1. **`slices/strasbourg-market/index.html` gate is LIFTED as a smoke-test
+   host page only** (sign-off #7 addendum, maintainer 2026-12-28). It may
+   host the `apps/web` bundle + demo wallet and nothing more. Real slice
+   content stays gated until separately approved: OSM/frpak packs, WebGPU
+   device/WGSL rendering, final art, compiled C++ core.
 2. **No numeric folder prefixes** (`01-`, `02-` … are banned). Folders use
    explicit role names only.
 3. **File naming — explicit role suffixes, no monolithic dumps:**
