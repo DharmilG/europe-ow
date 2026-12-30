@@ -17,3 +17,8 @@ export interface PackManifestSummary {
 }
 
 export declare function parsePackManifest(sidecar: unknown): PackManifestSummary;
+
+export declare function extractChunkPayload(
+  packBytes: Uint8Array,
+  chunk: PackManifestChunk,
+): Uint8Array;

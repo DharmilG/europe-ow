@@ -71,3 +71,21 @@ export function parsePackManifest(sidecar) {
     indexCount: index.count,
   };
 }
+
+// Portable payload access (browser-safe): codec none is a plain subarray;
+// zstd needs a decoder the browser shell does not bundle yet.
+export function extractChunkPayload(packBytes, chunk) {
+  if (!(packBytes instanceof Uint8Array)) fail('extractChunkPayload: packBytes must be a Uint8Array');
+  const { offset, sizeCompressed, sizeRaw, codec } = chunk ?? {};
+  if (!Number.isInteger(offset) || offset < 0 || offset + sizeCompressed > packBytes.length) {
+    fail(`chunk payload out of bounds: offset=${offset} sizeCompressed=${sizeCompressed} pack=${packBytes.length}`);
+  }
+  if (codec === 'none') {
+    if (sizeCompressed !== sizeRaw) fail(`codec none chunk: sizeCompressed ${sizeCompressed} != sizeRaw ${sizeRaw}`);
+    return packBytes.subarray(offset, offset + sizeRaw);
+  }
+  if (codec === 'zstd') {
+    fail('codec zstd payload needs a WASM zstd decoder — not available in the browser shell');
+  }
+  fail(`unsupported chunk codec: ${JSON.stringify(codec)}`);
+}

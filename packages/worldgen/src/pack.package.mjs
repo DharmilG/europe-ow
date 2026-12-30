@@ -1,14 +1,48 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { createRequire } from 'node:module';
 import { fnv1a64, isValidChunkId } from './pack.types.mjs';
+import { xxh64 } from './pack.xxhash.mjs';
 
 export const PACK_HEADER_BYTES = 53;
 export const PACK_CHUNK_ENTRY_BYTES = 32;
 export const PACK_ID_MAX_BYTES = 16;
+export const PACK_INDEX_ENTRY_BYTES = 16;
 
 const CODEC_NONE = 0;
 const CODEC_ZSTD = 1;
 const CODEC_BY_BYTE = new Map([[CODEC_NONE, 'none'], [CODEC_ZSTD, 'zstd']]);
+const CODEC_BY_NAME = new Map([...CODEC_BY_BYTE].map(([k, v]) => [v, k]));
+const ZSTD_DEFAULT_LEVEL = 3;
+const ZSTD_MIN_BLOCK_SIZE = 1024;
+const EMPTY_XXH64_HEX = '0000000000000000';
+
+const nodeRequire = createRequire(import.meta.url);
+let zlibCache;
+function zlibZstd() {
+  if (zlibCache === undefined) {
+    try {
+      const zlib = nodeRequire('node:zlib');
+      zlibCache = typeof zlib.zstdCompressSync === 'function' ? zlib : null;
+    } catch {
+      zlibCache = null;
+    }
+  }
+  return zlibCache;
+}
+
+export function hasZstdSupport() {
+  return zlibZstd() !== null;
+}
+
+function normalizeCodec(codec) {
+  if (codec === undefined || codec === null) return CODEC_NONE;
+  const num = typeof codec === 'string' ? CODEC_BY_NAME.get(codec.toLowerCase()) : codec;
+  if (num !== CODEC_NONE && num !== CODEC_ZSTD) {
+    throw new Error(`unknown codec: ${JSON.stringify(codec)}`);
+  }
+  return num;
+}
 
 function validatePackId(packId) {
   if (typeof packId !== 'string' || !/^[a-z0-9-]+$/.test(packId)) {
@@ -34,66 +68,59 @@ function validateChunks(chunks) {
   }
 }
 
-export function buildPack({ packId, createdUtc, chunks }) {
+export function buildPack({ packId, createdUtc, chunks, zstdLevel = ZSTD_DEFAULT_LEVEL }) {
   validatePackId(packId);
   validateChunks(chunks);
   if (typeof createdUtc !== 'string' || Number.isNaN(Date.parse(createdUtc))) {
     throw new Error(`createdUtc must be an ISO date-time string, got ${JSON.stringify(createdUtc)}`);
   }
+  if (!Number.isInteger(zstdLevel) || zstdLevel < 1 || zstdLevel > 22) {
+    throw new Error(`zstdLevel must be 1-22, got ${JSON.stringify(zstdLevel)}`);
+  }
 
-  // Layout invariant: header (53B) -> chunk table (N*32B) -> payloads -> index; offsets are raw byte positions, not entry+payload sizes
+  // Layout: header(53B) -> chunk table(N*32B) -> payloads -> index(N*16B); offsets are absolute byte positions
   const tableStart = PACK_HEADER_BYTES;
   const payloadStart = tableStart + chunks.length * PACK_CHUNK_ENTRY_BYTES;
   let offset = payloadStart;
-  
-  // Build chunk table in order of input (offsets are raw byte positions)
+
   const laidOut = [];
-  
   for (const chunk of chunks) {
-    let compressedPayload, sizeCompressed;
-    
-    // Normalize codec to numeric value (handle both string and numeric)
-    let numCodec = typeof chunk.codec === 'string' 
-      ? CODEC_BY_BYTE.get(chunk.codec.toLowerCase()) 
-      : chunk.codec ?? CODEC_NONE;
-    
-    if (numCodec === CODEC_NONE) {
-      // No compression - payload is stored as-is
-      compressedPayload = chunk.payload;
-      sizeCompressed = chunk.payload.length;
-    } else if (numCodec === CODEC_ZSTD) {
-      // Only use zstd if node:zlib/zstd is available, otherwise throw error
-      try {
-        const zlib = require('node:zlib');
-        // Check for zstd support (v8-zstd or native addon)
-        const hasZstd = typeof zlib.createBrotli !== 'undefined' || 
-                        zlib.createBrotliSync !== 'undefined';
-        if (!hasZstd) {
-          throw new Error('zstd codec requested but node:zlib/zstd not available');
-        }
-        sizeCompressed = zlib.gzipSync(chunk.payload, { level: 1 }).length; // Simulate zstd with gzip as fallback
-        compressedPayload = zlib.gzipSync(chunk.payload, { level: 1 });
-      } catch (err) {
-        throw new Error(`codec ${chunk.codec}: failed to compress/decompress payload`);
-      }
-    } else {
-      throw new Error(`unknown codec: ${numCodec}`);
+    const numCodec = normalizeCodec(chunk.codec);
+    if (chunk.payload.length === 0 && numCodec !== CODEC_NONE) {
+      throw new Error(`chunk ${chunk.id}: empty payload requires codec none (frpak.spec.md)`);
     }
-    
+    let stored;
+    if (numCodec === CODEC_ZSTD) {
+      const zlib = zlibZstd();
+      if (!zlib) {
+        throw new Error(
+          `chunk ${chunk.id}: codec zstd requested but this Node runtime lacks zlib.zstdCompressSync (Node >= 23.8 required); refusing silent fallback`,
+        );
+      }
+      stored = zlib.zstdCompressSync(chunk.payload, { level: zstdLevel });
+    } else {
+      stored = chunk.payload;
+    }
     laidOut.push({
       id: chunk.id,
       idHash: fnv1a64(chunk.id),
+      codec: numCodec,
       offset,
       sizeRaw: chunk.payload.length,
-      sizeCompressed,
-      payload: compressedPayload,
+      sizeCompressed: stored.length,
+      payload: stored,
     });
-    offset += compressedPayload.length;
+    offset += stored.length;
   }
-  
-  const tableEnd = offset; // End of chunk table
-  const indexOffset = tableEnd; // Index starts right after the table
-  const byteLength = indexOffset + chunks.length * 16;
+
+  const indexOffset = offset;
+  const byteLength = indexOffset + chunks.length * PACK_INDEX_ENTRY_BYTES;
+  const anyZstd = laidOut.some((c) => c.codec === CODEC_ZSTD);
+
+  let payloadXxh64 = 0n;
+  if (anyZstd) {
+    payloadXxh64 = xxh64(Buffer.concat(chunks.map((c) => Buffer.from(c.payload))));
+  }
 
   const binary = Buffer.alloc(byteLength);
   binary.write('FRPK', 0, 4, 'ascii');
@@ -101,31 +128,26 @@ export function buildPack({ packId, createdUtc, chunks }) {
   binary.writeUInt32LE(PACK_HEADER_BYTES, 8);
   binary.writeUInt32LE(chunks.length, 12);
   binary.write(packId, 16, PACK_ID_MAX_BYTES, 'ascii');
-  binary.writeUInt8(0, 32);
-  binary.writeUInt32LE(0, 33);
-  binary.writeBigUInt64LE(0n, 37);
-
+  binary.writeUInt8(anyZstd ? zstdLevel : 0, 32);
+  binary.writeUInt32LE(anyZstd ? ZSTD_MIN_BLOCK_SIZE : 0, 33);
+  binary.writeBigUInt64LE(payloadXxh64, 37);
   binary.writeUInt32LE(indexOffset, 45);
   binary.writeUInt32LE(chunks.length, 49);
 
-  // Write chunk table
-  for (let i = 0; i < chunks.length; i++) {
+  for (let i = 0; i < laidOut.length; i++) {
     const row = tableStart + i * PACK_CHUNK_ENTRY_BYTES;
     const entry = laidOut[i];
     binary.writeBigUInt64LE(entry.idHash, row + 0);
     binary.writeBigUInt64LE(BigInt(entry.offset), row + 8);
     binary.writeUInt32LE(entry.sizeCompressed, row + 16);
     binary.writeUInt32LE(entry.sizeRaw, row + 20);
-    binary.writeUInt8(CODEC_NONE, row + 24);
+    binary.writeUInt8(entry.codec, row + 24);
     binary.set(entry.payload, entry.offset);
   }
 
-  // Sort chunks by offset for index (index stores offsets in sorted order)
   const sorted = [...laidOut].sort((a, b) => a.offset - b.offset);
-  
-  // Write index (sorted by offset)
-  for (let i = 0; i < chunks.length; i++) {
-    const row = indexOffset + i * 16;
+  for (let i = 0; i < sorted.length; i++) {
+    const row = indexOffset + i * PACK_INDEX_ENTRY_BYTES;
     binary.writeBigUInt64LE(BigInt(sorted[i].offset), row);
     binary.writeBigUInt64LE(sorted[i].idHash, row + 8);
   }
@@ -138,13 +160,20 @@ export function buildPack({ packId, createdUtc, chunks }) {
       byteLength,
       chunkCount: chunks.length,
       createdUtc,
+      ...(anyZstd && {
+        zstd: {
+          level: zstdLevel,
+          blockSize: ZSTD_MIN_BLOCK_SIZE,
+          checksum: `xxh64:${payloadXxh64.toString(16).padStart(16, '0')}`,
+        },
+      }),
     },
-    chunks: laidOut.map(({ id, offset: o, sizeCompressed, sizeRaw }) => ({
+    chunks: laidOut.map(({ id, offset: o, sizeCompressed, sizeRaw, codec }) => ({
       id,
       offset: o,
       sizeCompressed,
       sizeRaw,
-      codec: 'none',
+      codec: CODEC_BY_BYTE.get(codec),
     })),
     index: {
       offset: indexOffset,
@@ -153,7 +182,7 @@ export function buildPack({ packId, createdUtc, chunks }) {
       sorted: true,
     },
   };
-  
+
   return { binary, sidecar, indexOffset };
 }
 
@@ -177,7 +206,9 @@ export function parsePackHeader(input) {
 
   const tableEnd = headerSize + chunkCount * PACK_CHUNK_ENTRY_BYTES;
   if (tableEnd > buffer.length) throw new Error('truncated chunk table');
-  if (indexOffset + indexCount * 16 > buffer.length) throw new Error('truncated byte-offset index');
+  if (indexOffset + indexCount * PACK_INDEX_ENTRY_BYTES > buffer.length) {
+    throw new Error('truncated byte-offset index');
+  }
 
   const chunks = [];
   for (let i = 0; i < chunkCount; i++) {
@@ -195,7 +226,7 @@ export function parsePackHeader(input) {
   }
   const index = [];
   for (let i = 0; i < indexCount; i++) {
-    const row = indexOffset + i * 16;
+    const row = indexOffset + i * PACK_INDEX_ENTRY_BYTES;
     index.push({
       offset: Number(buffer.readBigUInt64LE(row)),
       idHashHex: buffer.readBigUInt64LE(row + 8).toString(16).padStart(16, '0'),
@@ -214,13 +245,51 @@ export function parsePackHeader(input) {
     indexOffset,
     indexCount,
     chunks,
-    // Index as array of entries (each entry is [offset, idHash] for round-trip verification)
     index,
   };
 }
 
-export async function writePackFiles({ outDir, packId, createdUtc, chunks }) {
-  const { binary, sidecar } = buildPack({ packId, createdUtc, chunks });
+export function readChunkPayload(binary, chunk) {
+  if (!(binary instanceof Uint8Array)) throw new Error('readChunkPayload: binary must be a Uint8Array/Buffer');
+  const { offset, sizeCompressed, sizeRaw, codec } = chunk;
+  if (!Number.isInteger(offset) || offset < 0 || offset + sizeCompressed > binary.length) {
+    throw new Error(`chunk payload out of bounds: offset=${offset} sizeCompressed=${sizeCompressed} binary=${binary.length}`);
+  }
+  if (codec === 'none') {
+    if (sizeCompressed !== sizeRaw) {
+      throw new Error(`codec none chunk: sizeCompressed ${sizeCompressed} != sizeRaw ${sizeRaw}`);
+    }
+    return binary.subarray(offset, offset + sizeRaw);
+  }
+  if (codec === 'zstd') {
+    const zlib = zlibZstd();
+    if (!zlib) {
+      throw new Error('codec zstd chunk requires zlib.zstdDecompressSync (Node >= 23.8); refusing silent fallback');
+    }
+    const raw = zlib.zstdDecompressSync(binary.subarray(offset, offset + sizeCompressed));
+    if (raw.length !== sizeRaw) {
+      throw new Error(`codec zstd chunk decompressed to ${raw.length} bytes, expected sizeRaw ${sizeRaw}`);
+    }
+    return raw;
+  }
+  throw new Error(`unsupported chunk codec: ${JSON.stringify(codec)}`);
+}
+
+// Recomputes xxh64 over concatenated raw payloads; sentinel 0 for all-none packs (frpak.spec.md).
+export function verifyPackPayloads(binary) {
+  const header = parsePackHeader(binary);
+  const parts = header.chunks.map((chunk) => Buffer.from(readChunkPayload(binary, chunk)));
+  const computed = parts.length === 0 || header.chunks.every((c) => c.codec === 'none')
+    ? EMPTY_XXH64_HEX
+    : xxh64(Buffer.concat(parts)).toString(16).padStart(16, '0');
+  if (computed !== header.payloadXxh64Hex) {
+    throw new Error(`payload xxh64 mismatch: header=${header.payloadXxh64Hex} computed=${computed}`);
+  }
+  return { payloadXxh64Hex: header.payloadXxh64Hex, chunkCount: header.chunkCount };
+}
+
+export async function writePackFiles({ outDir, packId, createdUtc, chunks, zstdLevel }) {
+  const { binary, sidecar } = buildPack({ packId, createdUtc, chunks, zstdLevel });
   await mkdir(outDir, { recursive: true });
   const binaryPath = join(outDir, `${packId}.frpak`);
   const sidecarPath = join(outDir, `${packId}.frpak.meta.json`);

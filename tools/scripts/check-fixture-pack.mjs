@@ -40,7 +40,13 @@ import {
 } from '../../packages/worldgen/src/tile.pipeline.mjs';
 import { buildSyntheticPbf } from '../../packages/worldgen/src/tile.pbf.fixture.mjs';
 import { parseOsmPbf } from '../../packages/worldgen/src/tile.pbf.mjs';
-import { parsePackHeader } from '../../packages/worldgen/src/pack.package.mjs';
+import {
+  parsePackHeader,
+  readChunkPayload,
+  verifyPackPayloads,
+  buildPack,
+  hasZstdSupport,
+} from '../../packages/worldgen/src/pack.package.mjs';
 import { STRASBOURG_PORTAL_FIXTURE } from '../../packages/worldgen/src/interior.fixture.mjs';
 import { parsePackManifest } from '../../packages/worldgen/src/pack.read.mjs';
 import {
@@ -294,6 +300,18 @@ try {
   );
   console.log('  ok   binary header/chunk-table/index round-trip from disk');
 
+  parsed.chunks.forEach((chunk, i) => {
+    const sidecarChunk = diskSidecar.chunks[i];
+    const source = sidecarChunk.id === TILE_MANIFEST_CHUNK_ID
+      ? Buffer.from(JSON.stringify(written.manifest), 'utf8')
+      : Buffer.from(JSON.stringify(STRASBOURG_FIXTURE_GEOJSON), 'utf8');
+    const payload = readChunkPayload(diskBinary, chunk);
+    assert(Buffer.from(payload).equals(source), `chunk ${i} (${sidecarChunk.id}) payload bytes`);
+  });
+  const integrityNone = verifyPackPayloads(diskBinary);
+  assert(integrityNone.payloadXxh64Hex === '0000000000000000', 'codec-none packs keep the 0 xxh64 sentinel');
+  console.log('  ok   codec-0 payload extraction round-trips both chunks from disk');
+
   const manifestChunk = diskSidecar.chunks.find((c) => c.id === TILE_MANIFEST_CHUNK_ID);
   assert(manifestChunk, 'tile manifest chunk present');
   const payloadManifest = JSON.parse(
@@ -420,6 +438,36 @@ try {
 } catch (e) {
   failures++;
   console.error(`  FAIL PBF ingest contract: ${e.message}`);
+}
+
+// --- worldgen: zstd (codec 1) build -> parse -> decompress -> xxh64 ------
+console.log('worldgen zstd pack round-trip (codec 1):');
+try {
+  if (!hasZstdSupport()) throw new Error('runtime lacks zlib zstd (Node >= 23.8 required)');
+  const rawA = Buffer.from('strasbourg-market-payload-'.repeat(300));
+  const rawB = Buffer.from(JSON.stringify(STRASBOURG_FIXTURE_GEOJSON), 'utf8');
+  const built = buildPack({
+    packId: 'zstd-roundtrip',
+    createdUtc: '2026-12-28T00:00:00Z',
+    chunks: [
+      { id: 'zstd:payload-a', payload: rawA, codec: 1 },
+      { id: 'zstd:manifest', payload: rawB, codec: 'zstd' },
+    ],
+  });
+  const header = parsePackHeader(built.binary);
+  assert(header.chunks.every((c) => c.codec === 'zstd'), 'codec byte must be zstd (1)');
+  assert(header.chunks[0].sizeCompressed < header.chunks[0].sizeRaw, 'zstd must shrink repetitive payloads');
+  assert(Buffer.from(readChunkPayload(built.binary, header.chunks[0])).equals(rawA), 'chunk A decompresses exactly');
+  assert(Buffer.from(readChunkPayload(built.binary, header.chunks[1])).equals(rawB), 'chunk B decompresses exactly');
+  const integrityZstd = verifyPackPayloads(built.binary);
+  assert(
+    built.sidecar.header.zstd.checksum === `xxh64:${integrityZstd.payloadXxh64Hex}`,
+    'sidecar checksum equals recomputed raw-payload xxh64',
+  );
+  console.log('  ok   zstd build -> parse -> decompress -> xxh64 integrity');
+} catch (e) {
+  failures++;
+  console.error(`  FAIL zstd round-trip: ${e.message}`);
 }
 
 // --- optional sidecar emission -----------------------------------------
