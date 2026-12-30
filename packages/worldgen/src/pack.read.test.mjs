@@ -44,10 +44,11 @@ test('rejects invariant breaks loudly', () => {
   assert.throws(() => parsePackManifest(badIndex), /index count mismatch/);
 });
 
-test('extractChunkPayload slices codec-none payloads and bounds-checks', () => {
+test('extractChunkPayload decodes the emitted zstd fixture manifest and bounds-checks', () => {
   const built = buildStrasbourgFixturePack({ createdUtc: '2026-12-28T00:00:00Z' });
   const summary = parsePackManifest(built.pack.sidecar);
   const manifestChunk = summary.chunks[0];
+  assert.equal(manifestChunk.codec, 'zstd');
   const payload = extractChunkPayload(built.pack.binary, manifestChunk);
   const decoded = JSON.parse(new TextDecoder().decode(payload));
   assert.equal(decoded.magic, 'FRTL');

@@ -15,12 +15,14 @@ function fixtureChunks(manifest, pbfBytes) {
     {
       id: TILE_MANIFEST_CHUNK_ID,
       payload: Buffer.from(JSON.stringify(manifest), 'utf8'),
+      codec: 'zstd',
     },
     pbfBytes
-      ? { id: BUILDINGS_PBF_CHUNK_ID, payload: Buffer.from(pbfBytes) }
+      ? { id: BUILDINGS_PBF_CHUNK_ID, payload: Buffer.from(pbfBytes), codec: 'zstd' }
       : {
           id: BUILDINGS_GEOJSON_CHUNK_ID,
           payload: Buffer.from(JSON.stringify(STRASBOURG_FIXTURE_GEOJSON), 'utf8'),
+          codec: 'zstd',
         },
   ];
 }

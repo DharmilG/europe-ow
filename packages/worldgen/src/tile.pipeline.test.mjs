@@ -12,7 +12,7 @@ import {
   BUILDINGS_PBF_CHUNK_ID,
 } from './tile.pipeline.mjs';
 import { buildSyntheticPbf } from './tile.pbf.fixture.mjs';
-import { parsePackHeader } from './pack.package.mjs';
+import { parsePackHeader, readChunkPayload } from './pack.package.mjs';
 
 const CREATED = '2026-12-28T00:00:00Z';
 
@@ -74,7 +74,7 @@ test('writeStrasbourgFixturePack writes parseable artifacts to disk', async () =
     // The manifest chunk payload round-trips back to the same tiles.
     const manifestChunk = sidecar.chunks.find((c) => c.id === TILE_MANIFEST_CHUNK_ID);
     const payload = JSON.parse(
-      binary.subarray(manifestChunk.offset, manifestChunk.offset + manifestChunk.sizeRaw).toString('utf8'),
+      Buffer.from(readChunkPayload(binary, manifestChunk)).toString('utf8'),
     );
     assert.deepEqual(payload, manifest);
   } finally {

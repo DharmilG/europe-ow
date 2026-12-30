@@ -284,7 +284,11 @@ try {
   assert(parsed.chunkCount === diskSidecar.header.chunkCount, 'chunkCount round-trip');
   assert(diskBinary.length === diskSidecar.header.byteLength, 'byteLength matches file size');
   assert(parsed.indexOffset === diskSidecar.index.offset, 'index offset round-trip');
-  assert(parsed.payloadXxh64Hex === '0000000000000000', 'codec-none xxh64 sentinel');
+  assert(parsed.payloadXxh64Hex !== '0000000000000000', 'zstd pack carries a real payload xxh64');
+  assert(
+    diskSidecar.header.zstd?.checksum === `xxh64:${parsed.payloadXxh64Hex}`,
+    'sidecar checksum matches binary payloadXxh64',
+  );
   parsed.chunks.forEach((chunk, i) => {
     const sidecarChunk = diskSidecar.chunks[i];
     assert(chunk.offset === sidecarChunk.offset, `chunk ${i} offset`);
@@ -308,14 +312,14 @@ try {
     const payload = readChunkPayload(diskBinary, chunk);
     assert(Buffer.from(payload).equals(source), `chunk ${i} (${sidecarChunk.id}) payload bytes`);
   });
-  const integrityNone = verifyPackPayloads(diskBinary);
-  assert(integrityNone.payloadXxh64Hex === '0000000000000000', 'codec-none packs keep the 0 xxh64 sentinel');
-  console.log('  ok   codec-0 payload extraction round-trips both chunks from disk');
+  const integrityDisk = verifyPackPayloads(diskBinary);
+  assert(integrityDisk.payloadXxh64Hex === parsed.payloadXxh64Hex, 'recomputed payload xxh64 matches header');
+  console.log('  ok   zstd payload extraction round-trips both chunks from disk');
 
   const manifestChunk = diskSidecar.chunks.find((c) => c.id === TILE_MANIFEST_CHUNK_ID);
   assert(manifestChunk, 'tile manifest chunk present');
   const payloadManifest = JSON.parse(
-    diskBinary.subarray(manifestChunk.offset, manifestChunk.offset + manifestChunk.sizeRaw).toString('utf8'),
+    Buffer.from(readChunkPayload(diskBinary, manifestChunk)).toString('utf8'),
   );
   assert(payloadManifest.magic === 'FRTL' && payloadManifest.buildings.length === 3, 'manifest payload tiles');
   assert(
@@ -412,7 +416,7 @@ try {
   assert(header.chunkCount === 2, 'header chunkCount');
   const manifestChunk = built.pack.sidecar.chunks.find((c) => c.id === TILE_MANIFEST_CHUNK_ID);
   const payloadManifest = JSON.parse(
-    built.pack.binary.subarray(manifestChunk.offset, manifestChunk.offset + manifestChunk.sizeRaw).toString('utf8'),
+    Buffer.from(readChunkPayload(built.pack.binary, manifestChunk)).toString('utf8'),
   );
   assert(
     payloadManifest.buildings.map((b) => b.id).join(',') === 'osm:201,osm:202',
