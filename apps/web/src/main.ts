@@ -11,8 +11,9 @@ import {
   createClearPass,
   drawClearPass,
 } from '../../../packages/renderer-webgpu/src/render.clear-pass.js';
-import { parsePackManifest, extractChunkPayload } from '../../../packages/worldgen/src/pack.read.mjs';
+import { parsePackManifest, extractChunkPayload, zstdDecoderAvailable } from '../../../packages/worldgen/src/pack.read.mjs';
 import type { PackManifestSummary } from '../../../packages/worldgen/src/pack.read.mjs';
+import { buildRuntimeStatusRows, renderStatusPanel } from './status.panel.js';
 import {
   buildBuildingMesh,
 } from '../../../packages/renderer-webgpu/src/render.building-mesh.js';
@@ -150,6 +151,7 @@ export interface PackSceneResult {
   buildingCount: number;
   vertexCount: number;
   drew: boolean;
+  zstdDecoded: boolean;
 }
 
 /** Fetch the .frpak binary and verify it matches the sidecar byteLength. */
@@ -189,6 +191,7 @@ export async function bootPackScene(
     const manifest = JSON.parse(
       new TextDecoder().decode(extractChunkPayload(bytes, manifestChunk)),
     ) as FrtileManifestJson;
+    const zstdDecoded = manifestChunk.codec === 'zstd';
     const mesh = buildBuildingMesh(manifest);
     root.dataset.packScene = 'ready';
 
@@ -202,7 +205,13 @@ export async function bootPackScene(
       status.textContent =
         `Pack loaded (${mesh.buildingCount} buildings, ${mesh.vertexCount} vertices) — GPU unavailable, footprint draw skipped.`;
       root.appendChild(status);
-      return { packId: summary.packId, buildingCount: mesh.buildingCount, vertexCount: mesh.vertexCount, drew: false };
+      return {
+        packId: summary.packId,
+        buildingCount: mesh.buildingCount,
+        vertexCount: mesh.vertexCount,
+        drew: false,
+        zstdDecoded,
+      };
     }
 
     const device = probe.device;
@@ -216,7 +225,13 @@ export async function bootPackScene(
     status.className = 'pack-scene pack-scene-ready';
     status.textContent = `${mesh.buildingCount} buildings · ${mesh.vertexCount} vertices drawn via ${BUILDING_PASS_NAME} (pack ${summary.packId}).`;
     root.appendChild(status);
-    return { packId: summary.packId, buildingCount: mesh.buildingCount, vertexCount: mesh.vertexCount, drew: true };
+    return {
+      packId: summary.packId,
+      buildingCount: mesh.buildingCount,
+      vertexCount: mesh.vertexCount,
+      drew: true,
+      zstdDecoded,
+    };
   } catch (error) {
     root.dataset.packScene = 'failed';
     const note = document.createElement('p');
@@ -233,3 +248,7 @@ if (typeof document !== 'undefined') {
   const host = document.getElementById('app');
   if (host) bootShell(host);
 }
+
+export { buildRuntimeStatusRows, renderStatusPanel } from './status.panel.js';
+export type { RuntimeStatusInput, StatusRow, StatusState } from './status.panel.js';
+export { zstdDecoderAvailable } from '../../../packages/worldgen/src/pack.read.mjs';

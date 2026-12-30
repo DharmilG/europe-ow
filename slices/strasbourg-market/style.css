@@ -1,0 +1,34 @@
+/* Strasbourg Market smoke-test host page (slices/strasbourg-market). */
+body {
+  margin: 16px;
+  font-family: monospace;
+  color: #cfd8e3;
+  background: #141a26;
+}
+
+.status-panel {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  max-width: 560px;
+  border: 1px solid #2a3550;
+  border-radius: 4px;
+}
+
+.status-title {
+  margin: 0 0 6px;
+  font-weight: bold;
+}
+
+.status-panel ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.status-running {
+  color: #9ccc65;
+}
+
+.status-pending {
+  color: #78909c;
+}
