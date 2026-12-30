@@ -19,9 +19,11 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    (committed starter exists; creation gate in `schemas/style-lock.spec.md`).
 7. `slices/strasbourg-market/index.html` was gated until the maintainer
    lifted the gate (2026-12-28, *"lift slice gate with demo wallet"*) as a
-   **smoke-test host page only**. Real slice content remains gated: no
-   OSM/frpak packs, WebGPU device/WGSL rendering, final art, or compiled
-   C++ core in the slice until separately approved (see §6).
+   **smoke-test host page only**. Stage 7 (2026-12-30, maintainer
+   instruction) additionally approves: frpak manifest/payload fetch of the
+   emitted fixture pack and the `building.surface.wgsl` footprint draw on
+   that page. Still gated there: final art, audio, C++ sim loop, real
+   .pbf streaming (see §6).
 
 ## 1. Architecture
 
@@ -95,10 +97,11 @@ Assets must satisfy `assets/style-lock.json` (schema:
 ## 6. Protected paths
 
 - `slices/strasbourg-market/index.html` — gate **lifted as smoke-test host
-  page only** (sign-off #7 addendum). It may exist solely to host the
-  `apps/web` bundle + demo wallet; it must not grow real slice content
-  (OSM/frpak streaming, WebGPU/WGSL rendering, final art, C++-driven state)
-  until the maintainer approves that milestone separately.
+  page only** (sign-off #7 addendum), extended by Stage 7 (2026-12-30) to
+  the fixture-pack fetch + `building.surface.wgsl` footprint draw. It must
+  not grow real slice content beyond that (final art, audio, C++-driven
+  state, real .pbf streaming) until the maintainer approves that milestone
+  separately.
 - `schemas/*.schema.json` — changes require updating the paired `.spec.md`
   and running `tools/scripts/validate-schemas.mjs`.
 - Sign-off decisions in §0 change only with maintainer approval.
