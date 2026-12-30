@@ -1,3 +1,5 @@
+import { decompress as fzstdDecompress } from 'fzstd';
+
 function fail(message) {
   throw new Error(message);
 }
@@ -72,8 +74,8 @@ export function parsePackManifest(sidecar) {
   };
 }
 
-// Portable payload access (browser-safe): codec none is a plain subarray;
-// zstd needs a decoder the browser shell does not bundle yet.
+// Portable payload access (browser-safe): codec none is a subarray, zstd
+// goes through the bundled pure-JS decoder (browsers ship no zstd).
 export function extractChunkPayload(packBytes, chunk) {
   if (!(packBytes instanceof Uint8Array)) fail('extractChunkPayload: packBytes must be a Uint8Array');
   const { offset, sizeCompressed, sizeRaw, codec } = chunk ?? {};
@@ -85,7 +87,22 @@ export function extractChunkPayload(packBytes, chunk) {
     return packBytes.subarray(offset, offset + sizeRaw);
   }
   if (codec === 'zstd') {
-    fail('codec zstd payload needs a WASM zstd decoder — not available in the browser shell');
+    if (sizeCompressed === 0) fail('codec zstd chunk is empty');
+    let raw;
+    try {
+      raw = fzstdDecompress(packBytes.subarray(offset, offset + sizeCompressed));
+    } catch (error) {
+      fail(`codec zstd chunk failed to decode: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (!(raw instanceof Uint8Array)) fail('codec zstd chunk decoder returned no data');
+    if (raw.length !== sizeRaw) {
+      fail(`codec zstd chunk decompressed to ${raw.length} bytes, expected sizeRaw ${sizeRaw}`);
+    }
+    return raw;
   }
   fail(`unsupported chunk codec: ${JSON.stringify(codec)}`);
+}
+
+export function zstdDecoderAvailable() {
+  return typeof fzstdDecompress === 'function';
 }

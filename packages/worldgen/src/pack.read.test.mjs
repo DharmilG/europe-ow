@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildStrasbourgFixturePack } from './tile.pipeline.mjs';
-import { parsePackManifest, extractChunkPayload } from './pack.read.mjs';
+import { STRASBOURG_FIXTURE_GEOJSON } from './tile.fixture.mjs';
+import { parsePackManifest, extractChunkPayload, zstdDecoderAvailable } from './pack.read.mjs';
 import { buildPack } from './pack.package.mjs';
 
 const sidecar = () =>
@@ -56,7 +57,7 @@ test('extractChunkPayload slices codec-none payloads and bounds-checks', () => {
 
   assert.throws(
     () => extractChunkPayload(new Uint8Array(16), { offset: 0, sizeCompressed: 1, sizeRaw: 1, codec: 'zstd' }),
-    /zstd decoder/,
+    /codec zstd chunk failed to decode/,
   );
 });
 
@@ -69,4 +70,42 @@ test('extractChunkPayload round-trips a built zstd pack (none slices stay exact)
   const summary = parsePackManifest(result.sidecar);
   const payload = extractChunkPayload(result.binary, summary.chunks[0]);
   assert.equal(new TextDecoder().decode(payload), 'extract-me');
+});
+
+test('extractChunkPayload decompresses codec-zstd chunks in portable (browser) mode', () => {
+  const rawA = Buffer.from('strasbourg-market-zstd-'.repeat(200));
+  const rawB = Buffer.from(JSON.stringify(STRASBOURG_FIXTURE_GEOJSON), 'utf8');
+  const result = buildPack({
+    packId: 'extractzstd01',
+    createdUtc: '2026-12-28T00:00:00Z',
+    chunks: [
+      { id: 'zstd:payload-a', payload: rawA, codec: 'zstd' },
+      { id: 'zstd:manifest', payload: rawB, codec: 'zstd' },
+    ],
+  });
+  assert.equal(zstdDecoderAvailable(), true);
+  const summary = parsePackManifest(result.sidecar);
+  assert.equal(
+    Buffer.from(extractChunkPayload(result.binary, summary.chunks[0])).equals(rawA),
+    true,
+  );
+  assert.equal(
+    Buffer.from(extractChunkPayload(result.binary, summary.chunks[1])).equals(rawB),
+    true,
+  );
+});
+
+test('extractChunkPayload rejects corrupt zstd frames explicitly', () => {
+  const result = buildPack({
+    packId: 'extractcorrupt01',
+    createdUtc: '2026-12-28T00:00:00Z',
+    chunks: [{ id: 'zstd:corrupt', payload: Buffer.from('payload-bytes-'.repeat(20)), codec: 'zstd' }],
+  });
+  const summary = parsePackManifest(result.sidecar);
+  const corrupted = Uint8Array.from(result.binary);
+  corrupted.set([0x00, 0xff, 0x13], summary.chunks[0].offset);
+  assert.throws(
+    () => extractChunkPayload(corrupted, summary.chunks[0]),
+    /zstd/,
+  );
 });
