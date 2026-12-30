@@ -11,8 +11,17 @@ import {
   createClearPass,
   drawClearPass,
 } from '../../../packages/renderer-webgpu/src/render.clear-pass.js';
-import { parsePackManifest } from '../../../packages/worldgen/src/pack.read.mjs';
+import { parsePackManifest, extractChunkPayload } from '../../../packages/worldgen/src/pack.read.mjs';
 import type { PackManifestSummary } from '../../../packages/worldgen/src/pack.read.mjs';
+import {
+  buildBuildingMesh,
+} from '../../../packages/renderer-webgpu/src/render.building-mesh.js';
+import type { FrtileManifestJson } from '../../../packages/renderer-webgpu/src/render.building-mesh.js';
+import {
+  BUILDING_PASS_NAME,
+  createBuildingPass,
+  drawBuildingPass,
+} from '../../../packages/renderer-webgpu/src/render.building-pass.js';
 
 /** Resolve optional toggles to concrete HUD visibility (default: on). */
 export function resolveHudToggles(partial: HudToggles = {}): Required<HudToggles> {
@@ -129,6 +138,91 @@ export async function bootPackDebug(
     note.className = 'pack-debug-error';
     const message = error instanceof Error ? error.message : String(error);
     note.textContent = `Pack manifest unavailable (${message}) — run: npm run check:fixture`;
+    root.appendChild(note);
+    return null;
+  }
+}
+
+const TILE_MANIFEST_CHUNK_ID = 'strasbourg:tile-manifest';
+
+export interface PackSceneResult {
+  packId: string;
+  buildingCount: number;
+  vertexCount: number;
+  drew: boolean;
+}
+
+/** Fetch the .frpak binary and verify it matches the sidecar byteLength. */
+export async function loadPackBinary(url: string, expectedBytes: number): Promise<Uint8Array> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`HTTP ${response.status} fetching ${url}`);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.byteLength !== expectedBytes) {
+    throw new Error(`pack binary size mismatch: ${bytes.byteLength} != sidecar byteLength ${expectedBytes}`);
+  }
+  return bytes;
+}
+
+/**
+ * Stage 7 smoke path: sidecar + binary -> tile-manifest chunk -> building
+ * pass. Records data-pack-scene (ready|failed) and data-webgpu-pass
+ * (building.surface.wgsl|failed). Never throws; every failure appends
+ * exactly one explanatory line so the host page stays self-describing.
+ */
+export async function bootPackScene(
+  root: HTMLElement,
+  options: {
+    canvas?: HTMLCanvasElement | null;
+    manifestUrl: string;
+    binaryUrl: string;
+    probe?: DeviceProbeResult | null;
+  },
+): Promise<PackSceneResult | null> {
+  const canvas = options.canvas ?? root.querySelector<HTMLCanvasElement>('canvas');
+  try {
+    const summary = await loadPackManifest(options.manifestUrl);
+    const bytes = await loadPackBinary(options.binaryUrl, summary.byteLength);
+    const manifestChunk = summary.chunks.find((c) => c.id === TILE_MANIFEST_CHUNK_ID);
+    if (!manifestChunk) {
+      throw new Error(`pack has no ${TILE_MANIFEST_CHUNK_ID} chunk`);
+    }
+    const manifest = JSON.parse(
+      new TextDecoder().decode(extractChunkPayload(bytes, manifestChunk)),
+    ) as FrtileManifestJson;
+    const mesh = buildBuildingMesh(manifest);
+    root.dataset.packScene = 'ready';
+
+    const gpu = (globalThis.navigator as unknown as { gpu?: GPU } | undefined)?.gpu;
+    // Reuse the host page's probe when given — a second adapter request can
+    // fail or race its timeout budget in headless/GPU-less environments.
+    const probe = options.probe ?? (await probeWebGpu(gpu));
+    if (!probe.device || fallbackMessage(probe)) {
+      const status = document.createElement('p');
+      status.className = 'pack-scene pack-scene-skipped';
+      status.textContent =
+        `Pack loaded (${mesh.buildingCount} buildings, ${mesh.vertexCount} vertices) — GPU unavailable, footprint draw skipped.`;
+      root.appendChild(status);
+      return { packId: summary.packId, buildingCount: mesh.buildingCount, vertexCount: mesh.vertexCount, drew: false };
+    }
+
+    const device = probe.device;
+    const format = gpu!.getPreferredCanvasFormat();
+    const context = canvas?.getContext('webgpu');
+    if (!context) throw new Error('webgpu canvas context unavailable');
+    context.configure({ device, format, alphaMode: 'opaque' });
+    drawBuildingPass(device, context, createBuildingPass(device, format, mesh));
+    root.dataset.webgpuPass = BUILDING_PASS_NAME;
+    const status = document.createElement('p');
+    status.className = 'pack-scene pack-scene-ready';
+    status.textContent = `${mesh.buildingCount} buildings · ${mesh.vertexCount} vertices drawn via ${BUILDING_PASS_NAME} (pack ${summary.packId}).`;
+    root.appendChild(status);
+    return { packId: summary.packId, buildingCount: mesh.buildingCount, vertexCount: mesh.vertexCount, drew: true };
+  } catch (error) {
+    root.dataset.packScene = 'failed';
+    const note = document.createElement('p');
+    note.className = 'pack-scene pack-scene-error';
+    const message = error instanceof Error ? error.message : String(error);
+    note.textContent = `Pack scene unavailable (${message}) — run: npm run check:fixture`;
     root.appendChild(note);
     return null;
   }

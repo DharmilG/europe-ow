@@ -7,12 +7,14 @@
 </head>
 <body>
   <!--
-    Slice host page (gate lifted Step 4 follow-up, maintainer instruction:
-    "lift slice gate with demo wallet"). Smoke test only: rendering, OSM
-    packs, final art, and the C++ core are all still out of scope.
+    Slice host page (gate lifted as smoke-test host page only; Stage 7
+    maintainer instruction adds the pack-fed building-footprint draw).
+    Still out of scope: final art, audio, C++ sim loop, real .pbf streaming.
 
-    Requires the apps/web bundle first (dist/ is gitignored):
+    Requires the apps/web bundle (dist/ is gitignored) and the fixture pack
+    (packs/ is gitignored):
       npm run build:web
+      npm run check:fixture
     Then serve the repo root with any static file server and open
     /slices/strasbourg-market/index.html
   -->
@@ -28,20 +30,29 @@
        the currency widget showing 23.50 EUR. Demo data only — real wallet
        state comes from the save-delta via the WASM ABI in a later step. -->
   <script type="module">
-    import { bootShell, bootShellWithWebGpu, bootPackDebug } from '../../dist/apps-web/main.js';
+    import { bootShell, bootShellWithWebGpu, bootPackDebug, bootPackScene } from '../../dist/apps-web/main.js';
     const host = document.getElementById('app');
     if (host) {
       bootShell(host, { wallet: { balanceMinorUnits: 2350, currency: 'EUR' } });
-      // WebGPU probe + clear pass (Step 5, Option A): sets
-      // data-webgpu-state, draws one clear-color frame into the canvas
-      // when a device is available, else appends a fallback note.
-      // Single-shot draw — no render loop.
+      // WebGPU probe + clear pass: sets data-webgpu-state, draws one
+      // clear-color frame when a device is available, else appends a
+      // fallback note. Single-shot draw — no render loop.
       const canvas = document.getElementById('webgpu-canvas');
-      await bootShellWithWebGpu(host, { canvas });
-      // Read-only pack debug readout (vertical slice): fetches the
-      // emitted sidecar (generate packs/ first: npm run check:fixture)
-      // and renders a one-shot summary. No streaming/render loop yet.
+      const gpuProbe = await bootShellWithWebGpu(host, { canvas });
+      // Read-only pack debug readout: fetches the emitted sidecar
+      // (generate packs/ first: npm run check:fixture) and renders a
+      // one-shot summary.
       await bootPackDebug(host, '../../packs/strasbourg-fixture/strasbourg-fix.frpak.meta.json');
+      // Stage 7: fetch sidecar + binary, extract the tile-manifest chunk,
+      // draw the quantized building footprints once via
+      // building.surface.wgsl. Sets data-pack-scene and, on success,
+      // data-webgpu-pass. Graceful fallback on GPU or pack failure.
+      await bootPackScene(host, {
+        canvas,
+        probe: gpuProbe,
+        manifestUrl: '../../packs/strasbourg-fixture/strasbourg-fix.frpak.meta.json',
+        binaryUrl: '../../packs/strasbourg-fixture/strasbourg-fix.frpak',
+      });
     }
   </script>
 </body>
