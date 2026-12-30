@@ -1,8 +1,3 @@
-// Browser-side decode of the .frtile manifest JSON (worldgen/tile.quantize
-// output) into interleaved GPU vertex data. Positions: i16 -> meters via
-// pos*scale+bias (frtile.spec.md); renderer stays camera-relative, so the
-// mesh is re-centered on its bbox mid and absolute origins are dropped.
-
 export interface FrtileVertexJson {
   pos: number[];
   uv?: number[];
@@ -27,7 +22,6 @@ export interface FrtileManifestJson {
   buildings: FrtileBuildingJson[];
 }
 
-/** Interleaved stride-7 f32: x,y,z (meters, centered) + r,g,b,ao (0..1). */
 export interface BuildingMeshData {
   vertexData: Float32Array<ArrayBuffer>;
   indexData: Uint16Array<ArrayBuffer>;

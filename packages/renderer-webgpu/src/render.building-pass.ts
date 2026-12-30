@@ -1,8 +1,4 @@
 /// <reference types="@webgpu/types" />
-// Building-footprint pass for building.surface.wgsl: uploads the decoded
-// frtile mesh into vertex/index buffers, drives it with one viewProj
-// uniform, and draws single-shot (no render loop) on top of the clear
-// color from render.clear-pass.ts.
 import shaderCode from './building.surface.wgsl';
 import { CLEAR_COLOR } from './render.clear-pass.js';
 import type { BuildingMeshData } from './render.building-mesh.js';
@@ -40,7 +36,6 @@ function mat4Ortho(halfWidth: number, halfHeight: number, near: number, far: num
   const m = new Float32Array(16);
   m[0] = 1 / halfWidth;
   m[5] = 1 / halfHeight;
-  // WebGPU depth runs 0..1 (frpak/frtile passes keep view-space -Z forward)
   m[10] = 1 / (near - far);
   m[14] = near / (near - far);
   m[15] = 1;
