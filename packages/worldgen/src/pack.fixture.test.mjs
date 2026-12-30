@@ -10,7 +10,7 @@ import {
 
 test('synthetic pack layout: header + table, then contiguous payloads', () => {
   const pack = buildSyntheticPack(DEFAULT_FIXTURE_SPECS);
-  const firstOffset = FIXTURE_HEADER_BYTES + 2 * FIXTURE_CHUNK_ENTRY_BYTES; // 53 + 64 = 117
+  const firstOffset = FIXTURE_HEADER_BYTES + 2 * FIXTURE_CHUNK_ENTRY_BYTES;
   assert.equal(pack.chunks[0].offset, firstOffset);
   assert.equal(pack.chunks[1].offset, firstOffset + 128);
   assert.equal(pack.header.byteLength, firstOffset + 128 + 64);

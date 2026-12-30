@@ -1,10 +1,3 @@
-// Tiny synthetic OSM PBF encoder used only by tests / check:fixture to
-// exercise the real reader in tile.pbf.mjs. Builds a valid 3-block PBF
-// (OSMHeader + 2 OSMData blocks, second zlib-compressed) with 8 nodes,
-// 2 building ways, 1 highway way (non-building), and 1 building way
-// referencing a missing node (must be skipped + counted, not fatal).
-// Granularity 100, offsets 0 — coordinates are exact multiples.
-
 import { deflateSync } from 'node:zlib';
 
 function uvarintBytes(value) {
@@ -95,14 +88,14 @@ function encodeBlock({ nodes, ways }) {
   return concat([
     fieldBytes(1, stringTable),
     fieldBytes(2, group),
-    fieldVarint(17, 100), // granularity
+    fieldVarint(17, 100),
   ]);
 }
 
 function encodeBlob(blockBytes, { compress }) {
   return compress
-    ? fieldBytes(3, deflateSync(blockBytes)) // Blob.zlib_data = 3
-    : concat([fieldVarint(1, blockBytes.length), fieldBytes(2, blockBytes)]); // raw_size=1, raw=2
+    ? fieldBytes(3, deflateSync(blockBytes))
+    : concat([fieldVarint(1, blockBytes.length), fieldBytes(2, blockBytes)]);
 }
 
 function frameBlock(type, blobBytes) {
@@ -112,7 +105,6 @@ function frameBlock(type, blobBytes) {
   return concat([length, header, blobBytes]);
 }
 
-/** Header bbox baked into the synthetic file (nanodegrees). */
 export const SYNTHETIC_PBF_BBOX = Object.freeze({
   minLon: 7.751, maxLon: 7.754, minLat: 48.584, maxLat: 48.586,
 });
@@ -130,11 +122,6 @@ const NODES_B = [
   { id: 108, lon: 7.7527, lat: 48.5852 },
 ];
 
-/**
- * Build a one-building PBF with caller-supplied way tags (quirk
- * regressions: building:levels spellings, etc.). Way id is 301 on the
- * NODES_A footprint.
- */
 export function makeSingleBuildingPbf(tags) {
   const block = encodeBlock({
     nodes: NODES_A,
@@ -143,7 +130,6 @@ export function makeSingleBuildingPbf(tags) {
   return frameBlock('OSMData', encodeBlob(block, { compress: false }));
 }
 
-/** Build the tiny synthetic .osm.pbf byte stream (Uint8Array). */
 export function buildSyntheticPbf() {
   const bbox = SYNTHETIC_PBF_BBOX;
   const toNano = (deg) => Math.round(deg * 1e9);

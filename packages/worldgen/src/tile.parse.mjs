@@ -1,17 +1,3 @@
-// Step 5 (Option B) GeoJSON building parser stub for worldgen.
-// Consumes the inline fixture shape (and any GeoJSON FeatureCollection
-// of building Polygons): validates structure, extracts footprints with
-// ids/levels/bboxes, and computes a lon/lat origin (centroid). Real
-// OSM .pbf parsing is out of scope here — this is the contract a .pbf
-// reader must eventually feed.
-
-/**
- * @typedef {{ id: string, name: string, levels: number,
- *             ring: Array<[number, number]>,
- *             bbox: { minLon: number, minLat: number, maxLon: number, maxLat: number } }} ParsedBuilding
- * @typedef {{ origin: { lon: number, lat: number }, buildings: ParsedBuilding[] }} ParsedBuildings
- */
-
 function fail(message) {
   throw new Error(message);
 }
@@ -54,14 +40,6 @@ function ringBbox(ring) {
   return { minLon, minLat, maxLon, maxLat };
 }
 
-/**
- * Parse a GeoJSON FeatureCollection of building polygons.
- * MultiPolygon is accepted only with exactly one polygon (fixture stub
- * limitation — larger extracts need the real reader).
- *
- * @param {object} geojson parsed GeoJSON object
- * @returns {ParsedBuildings}
- */
 export function parseBuildings(geojson) {
   if (geojson?.type !== 'FeatureCollection' || !Array.isArray(geojson.features)) {
     fail('expected a GeoJSON FeatureCollection with a features array');

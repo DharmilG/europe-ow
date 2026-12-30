@@ -1,16 +1,3 @@
-// Read-only .frpak manifest loader (pure parser, no I/O, no imports) so
-// both Node tooling and the browser shell can consume an emitted
-// `<pack>.frpak.meta.json` sidecar. apps/web fetches the JSON and passes
-// the parsed object here; Node callers may read the file themselves.
-// Validation mirrors schemas/frpak.spec.md invariants (offsets sorted
-// and in-bounds, index consistent with the chunk table).
-
-/**
- * @typedef {{ id: string, offset: number, sizeCompressed: number, sizeRaw: number, codec: 'none' | 'zstd' }} PackManifestChunk
- * @typedef {{ packId: string, byteLength: number, chunkCount: number, createdUtc: string,
- *             chunks: PackManifestChunk[], indexOffset: number, indexCount: number }} PackManifestSummary
- */
-
 function fail(message) {
   throw new Error(message);
 }
@@ -19,11 +6,6 @@ function isNonNegativeInt(value) {
   return Number.isInteger(value) && value >= 0;
 }
 
-/**
- * Validate a parsed sidecar object and return its summary.
- * @param {unknown} sidecar parsed JSON object
- * @returns {PackManifestSummary}
- */
 export function parsePackManifest(sidecar) {
   if (typeof sidecar !== 'object' || sidecar === null) fail('pack manifest is not an object');
   if (sidecar.magic !== 'FRPK') fail(`bad pack manifest magic: ${JSON.stringify(sidecar.magic)}`);

@@ -1,6 +1,3 @@
-// Type declarations for pack.read.mjs. Kept in sync with the .mjs export
-// by tools/scripts/check-fixture-pack.mjs.
-
 export interface PackManifestChunk {
   id: string;
   offset: number;
@@ -19,5 +16,4 @@ export interface PackManifestSummary {
   indexCount: number;
 }
 
-/** Validate a parsed .frpak.meta.json sidecar object; throws on invariant breaks. */
 export declare function parsePackManifest(sidecar: unknown): PackManifestSummary;

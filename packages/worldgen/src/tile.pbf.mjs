@@ -1,24 +1,4 @@
-// Minimal OSM PBF reader for worldgen building ingest (Step 5, Option B).
-// Decodes the real wire format subset needed for building footprints:
-// Blob framing (raw + zlib), OSMHeader bbox, PrimitiveBlock/DenseNodes/
-// Way with string tables. Blobs stream one at a time, but node
-// coordinates persist across blocks: real PBF writers emit all nodes
-// before the ways referencing them (verified on a BBBike Strasbourg
-// extract — see data/README.md). Retention is pruned to the requested
-// bbox (+margin) when one is given. Structural
-// corruption (truncation, bad varints, bad zlib, out-of-range string
-// refs) throws with byte offsets; per-object issues (missing nodes,
-// open rings, out-of-bounds, non-building ways) are counted in stats.
-
 import { inflateSync } from 'node:zlib';
-
-/**
- * @typedef {{minLon:number,minLat:number,maxLon:number,maxLat:number}} LonLatBbox
- * @typedef {{ blobCount:number, dataBlocks:number, headerBlocks:number, unknownBlobs:number,
- *             denseNodes:number, retainedNodes:number, relations:number, ways:number, buildings:number,
- *             skippedNonBuilding:number, skippedOpenRing:number,
- *             skippedMissingNode:number, skippedOutsideBounds:number }} PbfStats
- */
 
 function zigzagDecode(u) {
   const value = (u >> 1n) ^ -(u & 1n);
@@ -40,7 +20,6 @@ function readUvarint(buf, pos, end) {
   throw new Error(`varint too long at offset ${pos}`);
 }
 
-/** Parse a protobuf message in buf[start,end) into a field list. */
 function parseFields(buf, start, end, context) {
   const fields = [];
   let pos = start;
@@ -89,12 +68,6 @@ function packedUvarints(bytes, context) {
 const packedSInts = (bytes) => packedUvarints(bytes).map(zigzagDecode);
 const packedUInts = (bytes) => packedUvarints(bytes).map((v) => Number(v));
 
-/**
- * Yield decoded blobs (OSMHeader/OSMData/…) one at a time from a PBF
- * byte stream: 4-byte BE header length, BlobHeader, then Blob bytes.
- * @param {Uint8Array} input
- * @yields {{ type: string, data: Buffer, offset: number }}
- */
 export function* readPbfBlobs(input) {
   const buf = Buffer.isBuffer(input) ? input : Buffer.from(input);
   let offset = 0;
@@ -182,9 +155,6 @@ function parseDenseNodes(bytes, nodes, strings, block, stats, context, retention
     }
     const nodeLon = (block.lonOffset + lon * block.granularity) * 1e-9;
     const nodeLat = (block.latOffset + lat * block.granularity) * 1e-9;
-    // Retain coordinates only (node tags are irrelevant to buildings).
-    // With a bbox, retain nodes inside the expanded retention bbox so
-    // ways crossing the request edge still resolve; see parseOsmPbf.
     if (!retentionBbox
       || (nodeLon >= retentionBbox.minLon && nodeLon <= retentionBbox.maxLon
         && nodeLat >= retentionBbox.minLat && nodeLat <= retentionBbox.maxLat)) {
@@ -252,10 +222,6 @@ function parseWay(bytes, strings, nodes, options, stats, buildings, context) {
       return;
     }
   }
-  // Tolerant levels parsing (real-extract quirk, BBBike Strasbourg):
-  // values like "0", "2.5", "2,5", "1;2" all occur in the wild and must
-  // not abort ingest. Policy: first numeric token, rounded, clamped >= 1;
-  // no numeric token -> default 1.
   let levels = 1;
   if ('building:levels' in tags) {
     const match = String(tags['building:levels']).match(/\d+(?:[.,]\d+)?/);
@@ -272,23 +238,6 @@ function parseWay(bytes, strings, nodes, options, stats, buildings, context) {
   });
   stats.buildings++;
 }
-
-/**
- * Parse an OSM PBF byte stream, extracting building footprint ways.
- * Streaming: blobs are decoded one at a time, but node coordinates must
- * persist across blocks — real PBF writers emit all nodes before the
- * ways that reference them (verified against a BBBike Strasbourg
- * extract: per-block retention yielded 0 buildings / 309k missing-node
- * skips). Retention is pruned to `bbox` expanded by
- * `retentionMarginDeg` when a bbox is given (and to bare [lon,lat]
- * pairs); without a bbox every node is retained, so prefer always
- * passing a bbox for large extracts.
- *
- * @param {Uint8Array} input whole .osm.pbf bytes
- * @param {{ bbox?: LonLatBbox, onMissingNode?: 'skip' | 'error',
- *           retentionMarginDeg?: number }} [options]
- * @returns {{ buildings: object[], headerBbox: LonLatBbox | null, origin: object | null, stats: PbfStats }}
- */
 export function parseOsmPbf(input, options = {}) {
   const bbox = options.bbox ?? null;
   if (bbox) {
@@ -350,7 +299,6 @@ export function parseOsmPbf(input, options = {}) {
     }
     if (block.granularity <= 0) throw new Error(`PrimitiveBlock at ${blob.offset}: granularity must be > 0`);
 
-    // Node coordinates persist in the outer `nodes` map across blocks.
     for (const groupField of blockFields.filter((x) => x.field === 2 && x.wire === 2)) {
       const group = parseFields(groupField.bytes, 0, groupField.bytes.length, 'PrimitiveGroup');
       if (group.some((f) => f.field === 1)) {
@@ -362,9 +310,6 @@ export function parseOsmPbf(input, options = {}) {
       for (const way of group.filter((x) => x.field === 3 && x.wire === 2)) {
         parseWay(way.bytes, strings, nodes, options, stats, buildings, 'Way');
       }
-      // Relations (field 5) are counted but not resolved: multipolygon
-      // buildings carried by relations are a known ingest gap (see the
-      // real-extract smoke report in data/README.md).
       stats.relations += group.filter((x) => x.field === 5).length;
     }
   }

@@ -1,10 +1,3 @@
-// Vertical-slice fixture: minimal Strasbourg portal-sector interior
-// graph (schemas/frint.schema.json shape). Two connected sectors behind
-// one animated doorway, with prefetch + audio muffling — the smallest
-// graph that exercises portal traversal, prefetch, and audio zones.
-// Sector bounds are in the fixture-local frame (meters); tileRef points
-// at the Option B tile-manifest chunk in the fixture pack.
-
 export const STRASBOURG_PORTAL_FIXTURE = Object.freeze({
   magic: 'FRNT',
   version: 1,

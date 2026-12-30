@@ -50,7 +50,6 @@ test('pbfBytes path: synthetic PBF ingest produces manifest + pbf chunk pack', (
   assert.equal(parsed.packId, FIXTURE_PACK_ID);
   assert.equal(parsed.chunkCount, 2);
 
-  // Deterministic for a fixed createdUtc, and bbox-filterable.
   const again = buildStrasbourgFixturePack({ createdUtc: CREATED, pbfBytes });
   assert.ok(built.pack.binary.equals(again.pack.binary));
   const filtered = buildStrasbourgFixturePack({

@@ -1,10 +1,3 @@
-// Step 5 (Option B) inline GeoJSON building fixture for worldgen.
-// Hand-authored stand-in for a Strasbourg OSM extract: 3 building
-// footprints (lon/lat rings, CCW, closed) near 7.7521E 48.5850N.
-// No real .pbf parsing yet — the parser in tile.parse.mjs consumes this
-// exact shape. tools/scripts/check-fixture-pack.mjs also mirrors this
-// object to data/strasbourg-fixture.geojson (gitignored) for inspection.
-
 export const STRASBOURG_FIXTURE_GEOJSON = Object.freeze({
   type: 'FeatureCollection',
   features: [

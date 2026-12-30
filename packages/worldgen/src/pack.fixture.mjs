@@ -1,31 +1,8 @@
-// Step 3 synthetic fixture packager for packages/worldgen.
-// Builds a deterministic in-memory .frpak manifest (no file I/O, no real
-// payloads) so the sidecar contract in schemas/frpak.spec.md can be
-// tested before the real packager exists. If this output ever disagrees
-// with frpak.schema.json / the binary layout, the fixture is wrong —
-// fix the fixture (or, with sign-off, the spec), never both silently.
-
 import { fnv1a64Hex, isValidChunkId } from './pack.types.mjs';
 
-/** Binary header size in bytes (frpak.spec.md layout, minimum header). */
 export const FIXTURE_HEADER_BYTES = 53;
-/** Chunk-table entry size in bytes (frpak.spec.md layout). */
 export const FIXTURE_CHUNK_ENTRY_BYTES = 32;
 
-/**
- * @typedef {{ id: string, sizeRaw: number }} ChunkSpec
- * @typedef {{ id: string, idHash: string, offset: number, sizeRaw: number, sizeCompressed: number, codec: 'none' }} FixtureChunk
- */
-
-/**
- * Build a synthetic manifest: contiguous payloads after header+table,
- * byte-offset index sorted ascending. Codec is always 'none' in the
- * fixture (sizeCompressed == sizeRaw) — compression lands with the real
- * packager and does not change offsets logic.
- *
- * @param {ChunkSpec[]} specs non-empty, unique valid ids
- * @returns {{header: object, chunks: FixtureChunk[], index: object}}
- */
 export function buildSyntheticPack(specs) {
   if (!Array.isArray(specs) || specs.length === 0) {
     throw new Error('buildSyntheticPack: specs must be a non-empty array');
@@ -72,7 +49,6 @@ export function buildSyntheticPack(specs) {
   };
 }
 
-/** Default two-chunk fixture used by the tests (deterministic bytes). */
 export const DEFAULT_FIXTURE_SPECS = Object.freeze([
   { id: 'fixture:tile-a', sizeRaw: 128 },
   { id: 'fixture:tile-b', sizeRaw: 64 },

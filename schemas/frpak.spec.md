@@ -31,7 +31,7 @@ Chunk table follows the header, `chunkCount` entries of 32 bytes each:
 | 8           | 8    | offset          | u64 LE absolute byte offset of payload   |
 | 16          | 4    | sizeCompressed  | u32 LE                                   |
 | 20          | 4    | sizeRaw         | u32 LE                                   |
-| 24          | 1    | codec           | u8: 0 = `zstd`, 1 = `none`               |
+| 24          | 1    | codec           | u8: 0 = `none` (raw/sentinel), 1 = `zstd`               |
 | 25          | 7    | reserved        | zero-filled                              |
 
 Byte-offset index (at `indexOffset`): `indexCount` × (u64 offset + u64

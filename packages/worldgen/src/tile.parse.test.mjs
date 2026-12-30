@@ -8,12 +8,10 @@ test('parses the inline Strasbourg fixture', () => {
   assert.equal(buildings.length, 3);
   assert.deepEqual(buildings.map((b) => b.id), ['osm:880001', 'osm:880002', 'osm:880003']);
   assert.deepEqual(buildings.map((b) => b.levels), [3, 2, 1]);
-  // Rings are returned without the duplicated closing position.
   assert.equal(buildings[0].ring.length, 4);
-  assert.equal(buildings[1].ring.length, 6); // L-shape
+  assert.equal(buildings[1].ring.length, 6);
   assert.ok(buildings[0].name.includes('Fixture House A'));
   assert.ok(buildings[0].bbox.minLon < buildings[0].bbox.maxLon);
-  // Origin is the centroid, inside the fixture extent.
   assert.ok(origin.lon > 7.7515 && origin.lon < 7.7535, `origin lon ${origin.lon}`);
   assert.ok(origin.lat > 48.5846 && origin.lat < 48.5857, `origin lat ${origin.lat}`);
 });

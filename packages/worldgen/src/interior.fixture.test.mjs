@@ -26,7 +26,6 @@ test('portal graph is connected with unit normals and sane prefetch', () => {
     assert.ok(Math.abs(length - 1) < 1e-6, `normal length ${length}`);
     assert.ok(portal.plane.halfExtent.every((v) => v > 0), 'halfExtent positive');
   }
-  // BFS over portals (undirected) reaches every sector.
   const adjacency = new Map([...sectorIds].map((id) => [id, []]));
   for (const p of fixture.portals) {
     adjacency.get(p.fromSector).push(p.toSector);
