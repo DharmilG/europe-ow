@@ -1,0 +1,121 @@
+// Pure view/projection math for building.surface.wgsl. No GPU objects and
+// no shader imports, so node --test can execute it directly.
+
+export interface CameraOrbit {
+  /** Degrees around world +Z; 0 looks from +X, -90 from -Y. */
+  azimuthDeg: number;
+  /** Degrees above the horizon. */
+  elevationDeg: number;
+  /** Eye distance as a multiple of the mesh fit radius. */
+  distanceScale: number;
+}
+
+export const DEFAULT_ORBIT: Readonly<CameraOrbit> = Object.freeze({
+  azimuthDeg: -54,
+  elevationDeg: 25,
+  distanceScale: 4,
+});
+
+const ELEVATION_MIN_DEG = 5;
+const ELEVATION_MAX_DEG = 85;
+const DISTANCE_MIN = 1.5;
+const DISTANCE_MAX = 50;
+
+const toRad = (deg: number) => (deg * Math.PI) / 180;
+
+export function normalizeOrbit(raw?: Partial<CameraOrbit> | null): CameraOrbit {
+  const pick = (value: number | undefined, fallback: number) =>
+    typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  return {
+    azimuthDeg: pick(raw?.azimuthDeg, DEFAULT_ORBIT.azimuthDeg),
+    elevationDeg: Math.min(
+      ELEVATION_MAX_DEG,
+      Math.max(ELEVATION_MIN_DEG, pick(raw?.elevationDeg, DEFAULT_ORBIT.elevationDeg)),
+    ),
+    distanceScale: Math.min(
+      DISTANCE_MAX,
+      Math.max(DISTANCE_MIN, pick(raw?.distanceScale, DEFAULT_ORBIT.distanceScale)),
+    ),
+  };
+}
+
+type Mat4 = Float32Array<ArrayBuffer>;
+
+function mat4Multiply(a: Mat4, b: Mat4): Mat4 {
+  const out = new Float32Array(16);
+  for (let col = 0; col < 4; col++) {
+    for (let row = 0; row < 4; row++) {
+      out[col * 4 + row] =
+        a[row] * b[col * 4] +
+        a[4 + row] * b[col * 4 + 1] +
+        a[8 + row] * b[col * 4 + 2] +
+        a[12 + row] * b[col * 4 + 3];
+    }
+  }
+  return out;
+}
+
+// WebGPU clip depth runs 0..1, view space keeps -Z forward
+function mat4Ortho(halfWidth: number, halfHeight: number, near: number, far: number): Mat4 {
+  const m = new Float32Array(16);
+  m[0] = 1 / halfWidth;
+  m[5] = 1 / halfHeight;
+  m[10] = 1 / (near - far);
+  m[14] = near / (near - far);
+  m[15] = 1;
+  return m;
+}
+
+function mat4LookAt(
+  eye: readonly number[],
+  target: readonly number[],
+  up: readonly number[],
+): Mat4 {
+  const sub = (a: readonly number[], b: readonly number[]) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const cross = (a: readonly number[], b: readonly number[]) => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+  const dot = (a: readonly number[], b: readonly number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const normalize = (v: readonly number[]) => {
+    const len = Math.hypot(v[0], v[1], v[2]) || 1;
+    return [v[0] / len, v[1] / len, v[2] / len];
+  };
+  const zAxis = normalize(sub(eye, target));
+  const xAxis = normalize(cross(up, zAxis));
+  const yAxis = cross(zAxis, xAxis);
+  const m = new Float32Array(16);
+  m[0] = xAxis[0]; m[1] = yAxis[0]; m[2] = zAxis[0];
+  m[4] = xAxis[1]; m[5] = yAxis[1]; m[6] = zAxis[1];
+  m[8] = xAxis[2]; m[9] = yAxis[2]; m[10] = zAxis[2];
+  m[12] = -dot(xAxis, eye);
+  m[13] = -dot(yAxis, eye);
+  m[14] = -dot(zAxis, eye);
+  m[15] = 1;
+  return m;
+}
+
+export function viewProjFor(
+  halfExtent: readonly [number, number, number],
+  width: number,
+  height: number,
+  rawOrbit?: Partial<CameraOrbit> | null,
+): Mat4 {
+  const orbit = normalizeOrbit(rawOrbit);
+  const extent = Math.max(halfExtent[0], halfExtent[1], 1);
+  const target = [0, 0, halfExtent[2] * 0.5];
+  const distance = orbit.distanceScale * extent;
+  const azimuth = toRad(orbit.azimuthDeg);
+  const elevation = toRad(orbit.elevationDeg);
+  const eye = [
+    target[0] + distance * Math.cos(elevation) * Math.cos(azimuth),
+    target[1] + distance * Math.cos(elevation) * Math.sin(azimuth),
+    target[2] + distance * Math.sin(elevation),
+  ];
+  const view = mat4LookAt(eye, target, [0, 0, 1]);
+  const halfWidth = extent * 1.6;
+  const halfHeight = halfWidth * (Math.max(height, 1) / Math.max(width, 1));
+  const projection = mat4Ortho(halfWidth, halfHeight, distance / 2, distance * 2);
+  return mat4Multiply(projection, view);
+}

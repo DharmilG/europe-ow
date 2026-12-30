@@ -1,7 +1,13 @@
 /// <reference types="@webgpu/types" />
+// Building-footprint pass for building.surface.wgsl: uploads the decoded
+// frtile mesh into vertex/index buffers, drives it with one viewProj
+// uniform, and draws single-shot (no render loop) on top of the clear
+// color from render.clear-pass.ts.
 import shaderCode from './building.surface.wgsl';
 import { CLEAR_COLOR } from './render.clear-pass.js';
 import type { BuildingMeshData } from './render.building-mesh.js';
+import { DEFAULT_ORBIT, viewProjFor } from './render.camera.js';
+import type { CameraOrbit } from './render.camera.js';
 
 export const BUILDING_PASS_NAME = 'building.surface.wgsl';
 
@@ -14,82 +20,6 @@ export interface BuildingPass {
   indexCount: number;
   halfExtentMeters: [number, number, number];
   depthTexture: GPUTexture | null;
-}
-
-type Mat4 = Float32Array<ArrayBuffer>;
-
-function mat4Multiply(a: Mat4, b: Mat4): Mat4 {
-  const out = new Float32Array(16);
-  for (let col = 0; col < 4; col++) {
-    for (let row = 0; row < 4; row++) {
-      out[col * 4 + row] =
-        a[row] * b[col * 4] +
-        a[4 + row] * b[col * 4 + 1] +
-        a[8 + row] * b[col * 4 + 2] +
-        a[12 + row] * b[col * 4 + 3];
-    }
-  }
-  return out;
-}
-
-function mat4Ortho(halfWidth: number, halfHeight: number, near: number, far: number): Mat4 {
-  const m = new Float32Array(16);
-  m[0] = 1 / halfWidth;
-  m[5] = 1 / halfHeight;
-  m[10] = 1 / (near - far);
-  m[14] = near / (near - far);
-  m[15] = 1;
-  return m;
-}
-
-function mat4LookAt(
-  eye: readonly number[],
-  target: readonly number[],
-  up: readonly number[],
-): Mat4 {
-  const sub = (a: readonly number[], b: readonly number[]) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-  const cross = (a: readonly number[], b: readonly number[]) => [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-  ];
-  const dot = (a: readonly number[], b: readonly number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const normalize = (v: readonly number[]) => {
-    const len = Math.hypot(v[0], v[1], v[2]) || 1;
-    return [v[0] / len, v[1] / len, v[2] / len];
-  };
-  const zAxis = normalize(sub(eye, target));
-  const xAxis = normalize(cross(up, zAxis));
-  const yAxis = cross(zAxis, xAxis);
-  const m = new Float32Array(16);
-  m[0] = xAxis[0]; m[1] = yAxis[0]; m[2] = zAxis[0];
-  m[4] = xAxis[1]; m[5] = yAxis[1]; m[6] = zAxis[1];
-  m[8] = xAxis[2]; m[9] = yAxis[2]; m[10] = zAxis[2];
-  m[12] = -dot(xAxis, eye);
-  m[13] = -dot(yAxis, eye);
-  m[14] = -dot(zAxis, eye);
-  m[15] = 1;
-  return m;
-}
-
-function viewProjFor(
-  halfExtent: readonly [number, number, number],
-  width: number,
-  height: number,
-): Mat4 {
-  const extent = Math.max(halfExtent[0], halfExtent[1], 1);
-  const eye = [extent * 2.2, -extent * 3.0, halfExtent[2] * 3 + extent];
-  const target = [0, 0, halfExtent[2] * 0.5];
-  const view = mat4LookAt(eye, target, [0, 0, 1]);
-  const halfWidth = extent * 1.6;
-  const halfHeight = halfWidth * (height / Math.max(width, 1));
-  const distance = Math.hypot(...sub3(eye, target));
-  const projection = mat4Ortho(halfWidth, halfHeight, distance / 2, distance * 2);
-  return mat4Multiply(projection, view);
-}
-
-function sub3(a: readonly number[], b: readonly number[]): [number, number, number] {
-  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 }
 
 export function createBuildingPass(
@@ -150,6 +80,7 @@ export function drawBuildingPass(
   device: GPUDevice,
   context: GPUCanvasContext,
   pass: BuildingPass,
+  orbit: Partial<CameraOrbit> | null = null,
 ): void {
   const colorTexture = context.getCurrentTexture();
   let depth = pass.depthTexture;
@@ -162,7 +93,7 @@ export function drawBuildingPass(
     });
     pass.depthTexture = depth;
   }
-  const viewProj = viewProjFor(pass.halfExtentMeters, colorTexture.width, colorTexture.height);
+  const viewProj = viewProjFor(pass.halfExtentMeters, colorTexture.width, colorTexture.height, orbit ?? DEFAULT_ORBIT);
   device.queue.writeBuffer(pass.uniformBuffer, 0, viewProj);
 
   const encoder = device.createCommandEncoder();
