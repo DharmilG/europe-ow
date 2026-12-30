@@ -14,6 +14,7 @@ import { isValidPassName } from './render.types.mjs';
 /** @type {readonly PassDescriptor[]} */
 export const PASS_DESCRIPTORS = Object.freeze([
   { name: 'world.surface.wgsl', stage: 'surface', entryPoints: { vertex: 'vs_main', fragment: 'fs_main' } },
+  { name: 'building.surface.wgsl', stage: 'surface', entryPoints: { vertex: 'vs_main', fragment: 'fs_main' } },
   { name: 'water.surface.wgsl', stage: 'surface', entryPoints: { vertex: 'vs_main', fragment: 'fs_main' } },
   { name: 'weather.particle.wgsl', stage: 'particle', entryPoints: { vertex: 'vs_particle', fragment: 'fs_particle' } },
   { name: 'crowd.surface.wgsl', stage: 'surface', entryPoints: { vertex: 'vs_main', fragment: 'fs_main' } },

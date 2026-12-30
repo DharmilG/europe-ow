@@ -1,0 +1,72 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildBuildingMesh } from './render.building-mesh.ts';
+
+const manifest = () => ({
+  magic: 'FRTL',
+  version: 1,
+  vertexLayout: { vertexCount: 4, pos: { format: 'i16x3', scale: 0.25, bias: [0, 0, 0] }, indexType: 'u16' },
+  buildings: [
+    {
+      id: 'osm:1',
+      vertices: [
+        { pos: [0, 0, 0], color_ao: [216, 190, 160, 255] },
+        { pos: [40, 0, 0], color_ao: [216, 190, 160, 255] },
+        { pos: [40, 80, 128], color_ao: [110, 78, 66, 255] },
+        { pos: [0, 80, 128], color_ao: [110, 78, 66, 255] },
+      ],
+      indices: [0, 1, 2, 0, 2, 3],
+    },
+    {
+      id: 'osm:2',
+      vertices: [
+        { pos: [400, 400, 0], color_ao: [216, 190, 160, 255] },
+        { pos: [440, 400, 32], color_ao: [216, 190, 160, 255] },
+        { pos: [400, 440, 32], color_ao: [110, 78, 66, 255] },
+      ],
+      indices: [0, 1, 2],
+    },
+  ],
+});
+
+test('decodes i16 quantized positions to centered meter-space f32', () => {
+  const mesh = buildBuildingMesh(manifest());
+  assert.equal(mesh.vertexCount, 7);
+  assert.equal(mesh.buildingCount, 2);
+  assert.equal(mesh.indexCount, 9);
+  assert.equal(mesh.vertexData.length, 7 * 7);
+  // x range 0..440 * 0.25 = 0..110 -> centered half-extent 55
+  assert.equal(mesh.halfExtentMeters[0], 55);
+  // z range 0..128 * 0.25 = 0..32 -> half-extent 16
+  assert.equal(mesh.halfExtentMeters[2], 16);
+  // first vertex was min corner -> centered at -halfExtent
+  assert.equal(mesh.vertexData[0], -55);
+  // color decode: 216/255, 190/255, 160/255, ao 255/255
+  const color = mesh.vertexData.slice(3, 7);
+  assert.ok(Math.abs(color[0] - 216 / 255) < 1e-6);
+  assert.ok(Math.abs(color[3] - 1) < 1e-6);
+});
+
+test('rebases per-building indices into one u16 index buffer', () => {
+  const mesh = buildBuildingMesh(manifest());
+  // building 2 base = 4; its indices [0,1,2] -> [4,5,6]
+  assert.deepEqual([...mesh.indexData.slice(6)], [4, 5, 6]);
+});
+
+test('rejects malformed manifests loudly', () => {
+  const badMagic = manifest();
+  badMagic.magic = 'NOPE';
+  assert.throws(() => buildBuildingMesh(badMagic), /bad magic/);
+
+  const badFormat = manifest();
+  badFormat.vertexLayout.pos.format = 'f32x3';
+  assert.throws(() => buildBuildingMesh(badFormat), /pos format/);
+
+  const badIndex = manifest();
+  badIndex.buildings[0].indices = [0, 1, 99];
+  assert.throws(() => buildBuildingMesh(badIndex), /out of range/);
+
+  const badColor = manifest();
+  delete badColor.buildings[0].vertices[0].color_ao;
+  assert.throws(() => buildBuildingMesh(badColor), /color_ao/);
+});

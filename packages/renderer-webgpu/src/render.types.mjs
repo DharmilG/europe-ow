@@ -9,6 +9,7 @@ export const WGSL_PASS_PATTERN = /^[a-z]+\.[a-z]+\.wgsl$/;
 /** Planned Step 3 passes (not yet authored). */
 export const PLANNED_PASSES = Object.freeze([
   'world.surface.wgsl',
+  'building.surface.wgsl',
   'water.surface.wgsl',
   'weather.particle.wgsl',
   'crowd.surface.wgsl',

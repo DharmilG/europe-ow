@@ -24,6 +24,17 @@ test('world descriptor carries the clear-pass entry points', () => {
   assert.equal(getPassDescriptor('nope.surface.wgsl'), null);
 });
 
+test('building descriptor carries the footprint-pass entry points', async () => {
+  const building = getPassDescriptor('building.surface.wgsl');
+  assert.equal(building.stage, 'surface');
+  assert.deepEqual(building.entryPoints, { vertex: 'vs_main', fragment: 'fs_main' });
+  const wgsl = await readFile(new URL('./building.surface.wgsl', import.meta.url), 'utf8');
+  assert.match(wgsl, /@vertex\s+fn vs_main/);
+  assert.match(wgsl, /@fragment\s+fn fs_main/);
+  assert.match(wgsl, /@group\(0\) @binding\(0\) var<uniform> uniforms: Uniforms/);
+  assert.match(wgsl, /viewProj: mat4x4<f32>/);
+});
+
 test('validatePassDescriptor rejects stage/name mismatches', () => {
   const bad = {
     name: 'weather.particle.wgsl',

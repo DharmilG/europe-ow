@@ -36,6 +36,7 @@ export const WGSL_PASS_PATTERN: RegExp = /^[a-z]+\.[a-z]+\.wgsl$/;
 /** Planned first passes (mirrors PLANNED_PASSES in render.types.mjs). */
 export const DEFAULT_PASS_DESCRIPTORS: readonly PassDescriptor[] = [
   { name: 'world.surface.wgsl', stage: 'surface' },
+  { name: 'building.surface.wgsl', stage: 'surface' },
   { name: 'water.surface.wgsl', stage: 'surface' },
   { name: 'weather.particle.wgsl', stage: 'particle' },
   { name: 'crowd.surface.wgsl', stage: 'surface' },
