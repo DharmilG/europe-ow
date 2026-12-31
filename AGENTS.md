@@ -55,7 +55,12 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    buffer updates + `stepPlayer` sync on movement; Stage 29 (2027-01-01):
    tuned `POV_ORBIT` framing + closer ortho near plane, sinusoidal walk
    bob while moving in `pov` mode, and subtle ambient lift + twilight
-   depth haze in `building.surface.wgsl`. Beyond
+   depth haze in `building.surface.wgsl`; Stage 30 (2027-01-01): true
+   perspective street-level `pov` camera (`viewProjForMode`, 1.75 m eye
+   height), 4×4 cobblestone plaza grid, pitched terracotta roofs +
+   colored stall awnings + central lantern pedestal, and flat-shaded
+   sun/hemisphere lighting with twilight horizon fog in
+   `building.surface.wgsl`. Beyond
    that, real slice content stays gated until separately approved: final
    art, live traversal/audio runtime, compiled C++ core, real .pbf
    streaming.

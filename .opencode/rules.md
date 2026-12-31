@@ -78,7 +78,11 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    (2027-01-01) tunes `POV_ORBIT` framing and tightens the ortho near
    plane, adds deterministic sinusoidal walk bob while moving in `pov`
    mode, and adds subtle ambient lift plus twilight depth haze in
-   `building.surface.wgsl`.
+   `building.surface.wgsl`. Stage 30 (2027-01-01) upgrades `pov` mode
+   to a true perspective street-level eye-height camera
+   (`viewProjForMode`), adds a 4×4 cobblestone plaza grid with pitched
+   terracotta roofs, stall awnings, and a central lantern pedestal, and
+   adds flat-shaded sun/hemisphere lighting with twilight horizon fog.
    Still gated: final art/texture sampling, live portal traversal/audio
    runtime, C++ sim loop, real .pbf streaming (see §6).
 
