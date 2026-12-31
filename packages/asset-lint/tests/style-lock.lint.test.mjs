@@ -8,7 +8,7 @@ import {
   findMissingLuts,
   checkLutEntry,
   checkAtlasEntry,
-} from './style-lock.lint.mjs';
+} from '../src/style-lock.lint.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..', '..');

@@ -4,7 +4,7 @@ import {
   clampGain,
   createPortalAudioController,
   mufflingDbToCutoffHz,
-} from './audio.controller.ts';
+} from '../src/audio/audio.controller.ts';
 
 function fakeContext() {
   const gainParam = { value: 1 };

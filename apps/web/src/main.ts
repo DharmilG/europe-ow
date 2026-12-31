@@ -3,7 +3,7 @@
 // This file intentionally does NOT reference slices/strasbourg-market/
 // index.html (gate closed); it boots against any host page that provides
 // an element with id="app" when the slice gate is eventually lifted.
-import type { HudToggles, WalletView } from './shell.types.js';
+import type { HudToggles, WalletView } from './shell/shell.types.js';
 import { probeWebGpu, fallbackMessage } from '../../../packages/renderer-webgpu/src/core/render.device.mjs';
 import type { DeviceProbeResult } from '../../../packages/renderer-webgpu/src/core/render.device.mjs';
 import {
@@ -14,7 +14,7 @@ import {
 import { parsePackManifest, zstdDecoderAvailable } from '../../../packages/worldgen/src/pack/pack.read.mjs';
 import { fetchPlannedChunks } from '../../../packages/worldgen/src/pack/pack.fetch.mjs';
 import type { PackManifestSummary } from '../../../packages/worldgen/src/pack/pack.read.mjs';
-import { buildRuntimeStatusRows, renderStatusPanel } from './status.panel.js';
+import { buildRuntimeStatusRows, renderStatusPanel } from './ui/status.panel.js';
 import {
   buildBuildingMesh,
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
@@ -39,8 +39,8 @@ import { parsePortalFixture } from '../../../packages/worldgen/src/interior/inte
 import type { PortalFixtureSummary } from '../../../packages/worldgen/src/interior/interior.read.mjs';
 import { evaluatePortalState, stepPortalTraversal } from '../../../packages/worldgen/src/interior/interior.traverse.mjs';
 import type { PortalDoorState, PortalEvaluationState } from '../../../packages/worldgen/src/interior/interior.traverse.mjs';
-import { createPortalAudioController } from './audio.controller.js';
-import type { PortalAudioSnapshot } from './audio.controller.js';
+import { createPortalAudioController } from './audio/audio.controller.js';
+import type { PortalAudioSnapshot } from './audio/audio.controller.js';
 
 /** Resolve optional toggles to concrete HUD visibility (default: on). */
 export function resolveHudToggles(partial: HudToggles = {}): Required<HudToggles> {
@@ -478,13 +478,13 @@ if (typeof document !== 'undefined') {
   if (host) bootShell(host);
 }
 
-export { buildRuntimeStatusRows, renderStatusPanel } from './status.panel.js';
-export type { RuntimeStatusInput, StatusRow, StatusState } from './status.panel.js';
+export { buildRuntimeStatusRows, renderStatusPanel } from './ui/status.panel.js';
+export type { RuntimeStatusInput, StatusRow, StatusState } from './ui/status.panel.js';
 export { zstdDecoderAvailable } from '../../../packages/worldgen/src/pack/pack.read.mjs';
 export type { PortalFixtureSummary } from '../../../packages/worldgen/src/interior/interior.read.mjs';
 export { evaluatePortalState, stepPortalTraversal } from '../../../packages/worldgen/src/interior/interior.traverse.mjs';
 export type { PortalEvaluationState } from '../../../packages/worldgen/src/interior/interior.traverse.mjs';
-export { createPortalAudioController } from './audio.controller.js';
-export type { PortalAudioSnapshot } from './audio.controller.js';
+export { createPortalAudioController } from './audio/audio.controller.js';
+export type { PortalAudioSnapshot } from './audio/audio.controller.js';
 export { loadAtlasMetadata, parseAtlasMetadata, decodeAtlasImage } from '../../../packages/renderer-webgpu/src/buildings/render.atlas.js';
 export type { AtlasMetadataSummary, LoadedAtlas } from '../../../packages/renderer-webgpu/src/buildings/render.atlas.js';

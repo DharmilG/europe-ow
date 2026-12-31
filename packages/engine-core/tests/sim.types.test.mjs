@@ -5,7 +5,7 @@ import {
   INITIAL_ORIGIN_EPOCH,
   createInitialSimState,
   nextOriginEpoch,
-} from './sim.types.mjs';
+} from '../src/sim.types.mjs';
 
 test('ABI version is pinned at 1 for the first WASM build', () => {
   assert.equal(ABI_VERSION, 1);

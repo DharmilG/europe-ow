@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRuntimeStatusRows } from './status.panel.ts';
+import { buildRuntimeStatusRows } from '../src/ui/status.panel.ts';
 
 const base = {
   probe: null,

@@ -6,10 +6,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
-import { ABI_VERSION } from './sim.types.mjs';
+import { ABI_VERSION } from '../src/sim.types.mjs';
 
 const execFileAsync = promisify(execFile);
-const srcDir = dirname(fileURLToPath(import.meta.url));
+const srcDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'src');
 
 test('ABI source contract: extern "C" export wired to kAbiVersion', async () => {
   const header = await readFile(join(srcDir, 'sim.abi.h'), 'utf8');
