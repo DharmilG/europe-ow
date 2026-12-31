@@ -2,13 +2,13 @@
 // response to drag/wheel/reset, coalesced to at most one per animation
 // frame — no free-running RAF loop.
 import {
-  DEFAULT_PAN_STEP,
   normalizeOrbit,
   orbitFromDrag,
   orbitFromWheel,
   panOrbitRelative,
   panOrbitTarget,
   resetOrbit,
+  resolveCameraKeyAction,
 } from './render.camera.js';
 import type { CameraOrbit } from './render.camera.js';
 
@@ -115,23 +115,15 @@ export function attachBuildingOrbitControls(
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (destroyed) return;
-    if (event.key === 'r' || event.key === 'R' || event.key === '0') {
-      event.preventDefault();
-      reset();
-    } else if (event.key === 'w' || event.key === 'W' || event.key === 'ArrowUp') {
-      event.preventDefault();
-      panRelative(0, DEFAULT_PAN_STEP);
-    } else if (event.key === 's' || event.key === 'S' || event.key === 'ArrowDown') {
-      event.preventDefault();
-      panRelative(0, -DEFAULT_PAN_STEP);
-    } else if (event.key === 'a' || event.key === 'A' || event.key === 'ArrowLeft') {
-      event.preventDefault();
-      panRelative(-DEFAULT_PAN_STEP, 0);
-    } else if (event.key === 'd' || event.key === 'D' || event.key === 'ArrowRight') {
-      event.preventDefault();
-      panRelative(DEFAULT_PAN_STEP, 0);
-    }
+    const action = resolveCameraKeyAction(event.key, event.target as { tagName?: string; isContentEditable?: boolean } | null);
+    if (!action) return;
+    event.preventDefault();
+    if (action.type === 'reset') reset();
+    else panRelative(action.right, action.forward);
   };
+
+  const keyTarget: Pick<EventTarget, 'addEventListener' | 'removeEventListener'> =
+    typeof window !== 'undefined' ? window : canvas;
 
   canvas.addEventListener('pointerdown', onPointerDown);
   canvas.addEventListener('pointermove', onPointerMove);
@@ -139,7 +131,7 @@ export function attachBuildingOrbitControls(
   canvas.addEventListener('pointercancel', endDrag);
   canvas.addEventListener('wheel', onWheel, { passive: false });
   canvas.addEventListener('dblclick', onDoubleClick);
-  canvas.addEventListener('keydown', onKeyDown);
+  keyTarget.addEventListener('keydown', onKeyDown as EventListener);
 
   return {
     getOrbit: () => ({ ...current }),
@@ -158,7 +150,7 @@ export function attachBuildingOrbitControls(
       canvas.removeEventListener('pointercancel', endDrag);
       canvas.removeEventListener('wheel', onWheel);
       canvas.removeEventListener('dblclick', onDoubleClick);
-      canvas.removeEventListener('keydown', onKeyDown);
+      keyTarget.removeEventListener('keydown', onKeyDown as EventListener);
     },
     get redrawCount() {
       return redrawCount;

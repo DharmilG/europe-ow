@@ -27,6 +27,26 @@ const toRad = (deg: number) => (deg * Math.PI) / 180;
 const DRAG_DEG_PER_PIXEL = 0.25;
 const WHEEL_ZOOM_PER_DELTA = 0.001;
 
+export type CameraKeyAction =
+  | { type: 'reset' }
+  | { type: 'pan'; right: number; forward: number }
+  | null;
+
+export function resolveCameraKeyAction(
+  key: string,
+  target?: { tagName?: string; isContentEditable?: boolean } | null,
+): CameraKeyAction {
+  if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
+    return null;
+  }
+  if (key === 'r' || key === 'R' || key === '0') return { type: 'reset' };
+  if (key === 'w' || key === 'W' || key === 'ArrowUp') return { type: 'pan', right: 0, forward: DEFAULT_PAN_STEP };
+  if (key === 's' || key === 'S' || key === 'ArrowDown') return { type: 'pan', right: 0, forward: -DEFAULT_PAN_STEP };
+  if (key === 'a' || key === 'A' || key === 'ArrowLeft') return { type: 'pan', right: -DEFAULT_PAN_STEP, forward: 0 };
+  if (key === 'd' || key === 'D' || key === 'ArrowRight') return { type: 'pan', right: DEFAULT_PAN_STEP, forward: 0 };
+  return null;
+}
+
 export function resetOrbit(): CameraOrbit {
   return { ...DEFAULT_ORBIT };
 }
