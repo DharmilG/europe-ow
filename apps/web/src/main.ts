@@ -25,6 +25,7 @@ import {
   createMarketState,
   MARKET_STALL_ITEM,
 } from './ui/market.action.js';
+import { formatCameraPan, formatPortalStatusLine } from './ui/readout.format.js';
 import {
   buildBuildingMesh,
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
@@ -282,22 +283,31 @@ export async function bootPackScene(
     drawBuildingPass(device, context, pass);
     root.dataset.webgpuPass = BUILDING_PASS_NAME;
 
+    const status = document.createElement('p');
+    status.className = 'pack-scene pack-scene-ready';
+    const scenePrefix = `${mesh.buildingCount} buildings · ${mesh.vertexCount} vertices drawn via ${BUILDING_PASS_NAME} (pack ${summary.packId}, ${rangeSummary}; atlas ${atlasBinding.mode}).`;
+    const sceneHint = 'Drag to orbit · wheel to zoom · WASD/Arrows pan · double-click or R resets.';
+    const renderSceneStatus = (panText: string) => {
+      status.textContent = `${scenePrefix} ${panText}. ${sceneHint}`;
+    };
+    renderSceneStatus(formatCameraPan());
+
     let orbitControls: OrbitControlsHandle | null = null;
     if (canvas) {
       orbitControls = attachBuildingOrbitControls(canvas, (orbit) => {
         try {
           drawBuildingPass(device, context, pass, orbit);
           root.dataset.orbitRedraws = String(orbitControls?.redrawCount ?? 0);
+          root.dataset.orbitTarget = `${orbit.targetX ?? 0},${orbit.targetY ?? 0}`;
+          renderSceneStatus(formatCameraPan(orbit));
         } catch {
           root.dataset.webgpuPass = 'failed';
         }
       });
       root.dataset.orbitRedraws = '0';
+      root.dataset.orbitTarget = '0,0';
     }
 
-    const status = document.createElement('p');
-    status.className = 'pack-scene pack-scene-ready';
-    status.textContent = `${mesh.buildingCount} buildings · ${mesh.vertexCount} vertices drawn via ${BUILDING_PASS_NAME} (pack ${summary.packId}, ${rangeSummary}; atlas ${atlasBinding.mode}). Drag to orbit · wheel to zoom · double-click or R resets.`;
     root.appendChild(status);
     return {
       packId: summary.packId,
@@ -415,6 +425,8 @@ export function bootPortalAudio(
         ? `sector ${portalState.activeSectorId}`
         : `blocked (${portalState.lastReason})`;
       lastStatus = `${status} · door ${portalState.doorState}`;
+      const portalLine = root.querySelector<HTMLElement>('.portal-debug');
+      if (portalLine) portalLine.textContent = formatPortalStatusLine(portalSummary, portalState);
       renderLine(next);
     };
 
