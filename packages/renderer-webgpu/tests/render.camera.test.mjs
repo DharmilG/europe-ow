@@ -158,4 +158,10 @@ test('toggleCameraViewMode and orbitForViewMode switch POV and overview preservi
   assert.equal(overview.elevationDeg, OVERVIEW_ORBIT.elevationDeg);
   assert.equal(overview.distanceScale, OVERVIEW_ORBIT.distanceScale);
   assert.equal(overview.targetX, 6);
+
+  assert.equal(POV_ORBIT.elevationDeg, 16);
+  assert.equal(POV_ORBIT.distanceScale, 2.2);
+  const bobbed = viewProjFor(halfExtent, 320, 180, { ...pov, bobOffset: 0.25 });
+  const flat = viewProjFor(halfExtent, 320, 180, pov);
+  assert.notDeepEqual([...bobbed], [...flat]);
 });

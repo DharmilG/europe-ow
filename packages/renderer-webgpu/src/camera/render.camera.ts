@@ -7,6 +7,7 @@ export interface CameraOrbit {
   distanceScale: number;
   targetX?: number;
   targetY?: number;
+  bobOffset?: number;
 }
 
 export type CameraViewMode = 'pov' | 'overview';
@@ -19,8 +20,8 @@ export const DEFAULT_ORBIT: Readonly<CameraOrbit> = Object.freeze({
 
 export const POV_ORBIT: Readonly<CameraOrbit> = Object.freeze({
   azimuthDeg: -54,
-  elevationDeg: 10,
-  distanceScale: 1.5,
+  elevationDeg: 16,
+  distanceScale: 2.2,
 });
 
 export const OVERVIEW_ORBIT: Readonly<CameraOrbit> = Object.freeze({
@@ -148,6 +149,7 @@ export function normalizeOrbit(raw?: Partial<CameraOrbit> | null): CameraOrbit {
   const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
   const targetX = clamp(pick(raw?.targetX, 0), -TARGET_PAN_MAX, TARGET_PAN_MAX);
   const targetY = clamp(pick(raw?.targetY, 0), -TARGET_PAN_MAX, TARGET_PAN_MAX);
+  const bobOffset = clamp(pick(raw?.bobOffset, 0), -1.5, 1.5);
   return {
     azimuthDeg: pick(raw?.azimuthDeg, DEFAULT_ORBIT.azimuthDeg),
     elevationDeg: clamp(pick(raw?.elevationDeg, DEFAULT_ORBIT.elevationDeg), ELEVATION_MIN_DEG, ELEVATION_MAX_DEG),
@@ -155,6 +157,7 @@ export function normalizeOrbit(raw?: Partial<CameraOrbit> | null): CameraOrbit {
     // Omit zero offsets so default orbits keep the original 3-key shape.
     ...(targetX !== 0 ? { targetX } : {}),
     ...(targetY !== 0 ? { targetY } : {}),
+    ...(bobOffset !== 0 ? { bobOffset } : {}),
   };
 }
 
@@ -223,7 +226,8 @@ export function viewProjFor(
 ): Mat4 {
   const orbit = normalizeOrbit(rawOrbit);
   const extent = Math.max(halfExtent[0], halfExtent[1], 1);
-  const target = [orbit.targetX ?? 0, orbit.targetY ?? 0, halfExtent[2] * 0.5];
+  const bob = orbit.bobOffset ?? 0;
+  const target = [orbit.targetX ?? 0, orbit.targetY ?? 0, halfExtent[2] * 0.5 + bob];
   const distance = orbit.distanceScale * extent;
   const azimuth = toRad(orbit.azimuthDeg);
   const elevation = toRad(orbit.elevationDeg);
@@ -235,6 +239,7 @@ export function viewProjFor(
   const view = mat4LookAt(eye, target, [0, 0, 1]);
   const halfWidth = extent * 1.6;
   const halfHeight = halfWidth * (Math.max(height, 1) / Math.max(width, 1));
-  const projection = mat4Ortho(halfWidth, halfHeight, distance / 2, distance * 2);
+  // Keep near plane close enough that low POV angles never slice outer courtyard walls.
+  const projection = mat4Ortho(halfWidth, halfHeight, Math.max(1, distance * 0.1), distance * 3);
   return mat4Multiply(projection, view);
 }
