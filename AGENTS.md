@@ -17,7 +17,15 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    exercised end-to-end via the dev server (slice boot unchanged);
    and Stage 14 (maintainer 2026-12-31): region-aware sampling of the
    committed procedural atlas texture replaces the 1x1 placeholder on
-   that page (final art still gated). Beyond
+   that page (final art still gated); Stages 15–19 (2026-12-31):
+   deterministic multi-tile pack helper, pure frint traversal/muffling
+   evaluator, gesture-gated Web Audio preview + one-shot door/portal
+   preview controls below the canvas (HUD untouched), eviction budget
+   planner, streaming session step helper, and save-delta snapshot test;
+   Stage 20 (2026-12-31): source grouped into domain subfolders and tests
+   moved into mirrored `tests/` folders across packages; Stage 21
+   (2026-12-31): real-HTTP 206 multi-tile session integration test and
+   layout doc sync. Beyond
    that, real slice content stays gated until separately approved: final
    art, live traversal/audio runtime, compiled C++ core, real .pbf
    streaming.

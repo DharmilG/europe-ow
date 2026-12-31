@@ -20,7 +20,7 @@
 | `*.d.mts`                   | owning package           | TS declarations for a runtime `.mjs` module (same stem); pair must stay in sync |
 | `*.surface.wgsl` / `*.particle.wgsl` | `packages/renderer-webgpu` | WGSL shader source, bundled as text by esbuild (`*.wgsl` wildcard declared in `render.wgsl.d.ts`) |
 | `*.lint.mjs` / `run.lint.mjs` | `packages/asset-lint`  | budget checks + CLI entry              |
-| `*.test.mjs`                | owning package           | colocated node:test stubs (Step 2 interim) |
+| `*.test.mjs`                | owning package           | `node:test` suites under mirrored `tests/` folders (Stage 20 layout) |
 | `<lutId>.lut.json`          | `assets/textures`        | palette/LUT referenced by style-lock   |
 | `<atlasId>.atlas.json`      | `assets/textures`        | atlas manifest (`.png` beside it when final) |
 | `*.frpak.meta.json`         | `packs/` (gitignored)    | frpak sidecar validated by `frpak.schema.json` |
@@ -42,20 +42,27 @@ New domains must be added here first. No cross-domain role reuse
 
 ## Layout ownership
 
-- `apps/web/` — shell only; imports WASM + worker, owns `style.css`.
-- `packages/engine-core/` — all simulation; exports a flat C ABI to TS.
-- `packages/renderer-webgpu/` — GPU-side only; no DOM, no sim state.
-- `packages/worldgen/` — reads `data/`, writes `packs/` (both gitignored).
-- `packages/asset-lint/` — reads `assets/style-lock.json` (validated by
-  `schemas/style-lock.schema.json`).
+- `apps/web/` — shell only; `src/main.ts` build entry plus `src/audio/`,
+  `src/ui/`, `src/shell/`, and `tests/`. Owns `style.css`.
+- `packages/engine-core/` — all simulation (`src/`); tests under `tests/`.
+  Exports a flat C ABI to TS.
+- `packages/renderer-webgpu/` — GPU-side only; `src/shaders/`, `src/camera/`,
+  `src/buildings/`, `src/core/`, and `tests/`. No DOM, no sim state.
+- `packages/worldgen/` — `src/pack/`, `src/tile/`, `src/interior/`, and
+  mirrored `tests/pack/`, `tests/tile/`, `tests/interior/` (plus
+  `tests/save-delta.snapshot.test.mjs`). Reads `data/`, writes `packs/`
+  (both gitignored).
+- `packages/asset-lint/` — `src/` budget checks and `tests/`; reads
+  `assets/style-lock.json` (validated by `schemas/style-lock.schema.json`).
 - `slices/<name>/` — one scene per folder; `index.html` requires sign-off.
 
 ## Edge cases
 
 - A `.ts` file may have at most one role suffix; compound roles are split
   (`stream.worker.ts` + `stream.types.ts`, never `stream.all.ts`).
-- Test files use the same domain: `<domain>.<role>.test.ts` colocated in the
-  same package — still no `utils.test.ts` catch-alls.
+- Test files use the same domain: `<domain>.<role>.test.mjs` (or `.test.ts`)
+  under the package's mirrored `tests/` folder (Stage 20 layout) — still no
+  `utils.test.ts` catch-alls.
 - Generated files must live under `dist/` or `packs/` (gitignored) or carry a
   header `// generated from <source> — do not edit`.
 - The domain list applies to all languages; a C++ `wallet.sim.cpp` and a TS

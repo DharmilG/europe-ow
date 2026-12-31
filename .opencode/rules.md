@@ -34,7 +34,16 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    exercises multi-chunk 206 range fetches end-to-end via the dev server
    (slice boot itself unchanged). Stage 14 (2026-12-31) replaces the 1x1
    placeholder with region-aware sampling of the committed procedural
-   atlas texture on that page (final art still gated).
+   atlas texture on that page (final art still gated). Stages 15–19
+   (2026-12-31) add the deterministic multi-tile pack helper, pure frint
+   traversal/muffling evaluator, gesture-gated Web Audio muffling hook
+   with one-shot door/portal preview controls below the canvas (HUD
+   untouched), eviction budget planner, streaming session step helper,
+   and save-delta snapshot validation test. Stage 20 (2026-12-31) groups
+   source files into domain subfolders and moves unit tests into mirrored
+   `tests/` folders across packages. Stage 21 (2026-12-31) adds a
+   real-HTTP 206 multi-tile session integration test and aligns layout
+   docs with Stage 20.
    Still gated: final art/texture sampling, live portal traversal/audio
    runtime, C++ sim loop, real .pbf streaming (see §6).
 
