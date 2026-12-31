@@ -32,7 +32,9 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    into the building pass on that page (explicit placeholder fallback;
    no real texture sampling until final art). Stage 13 (2026-12-31)
    exercises multi-chunk 206 range fetches end-to-end via the dev server
-   (slice boot itself unchanged).
+   (slice boot itself unchanged). Stage 14 (2026-12-31) replaces the 1x1
+   placeholder with region-aware sampling of the committed procedural
+   atlas texture on that page (final art still gated).
    Still gated: final art/texture sampling, live portal traversal/audio
    runtime, C++ sim loop, real .pbf streaming (see §6).
 

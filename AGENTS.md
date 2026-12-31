@@ -14,8 +14,10 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    2026-12-31): validated atlas bound into the building pass with an
    explicit placeholder fallback (no real sampling until final art);
    Stage 13 (maintainer 2026-12-31): multi-chunk 206 range fetches
-   exercised end-to-end via the dev server (slice boot unchanged).
-   Beyond
+   exercised end-to-end via the dev server (slice boot unchanged);
+   and Stage 14 (maintainer 2026-12-31): region-aware sampling of the
+   committed procedural atlas texture replaces the 1x1 placeholder on
+   that page (final art still gated). Beyond
    that, real slice content stays gated until separately approved: final
    art, live traversal/audio runtime, compiled C++ core, real .pbf
    streaming.
