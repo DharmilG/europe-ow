@@ -171,45 +171,123 @@ export function destroyAtlasTexture(binding: AtlasTextureBinding): void {
   binding.texture.destroy();
 }
 
-export interface AtlasImageSource {
-  width: number;
-  height: number;
-}
-
 export interface LoadedAtlas {
   summary: AtlasMetadataSummary;
-  image: ImageBitmap | null;
+  image: AtlasImageData | null;
+}
+
+export type InflateImpl = (compressed: Uint8Array<ArrayBuffer>) => Promise<Uint8Array<ArrayBuffer>>;
+
+export async function inflateDeflate(compressed: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
+  const streamCtor = (globalThis as { DecompressionStream?: typeof DecompressionStream }).DecompressionStream;
+  if (typeof streamCtor !== 'function') fail('DecompressionStream unavailable in this runtime');
+  const stream = new Blob([compressed]).stream().pipeThrough(new streamCtor('deflate'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+function paeth(left: number, up: number, upLeft: number): number {
+  const p = left + up - upLeft;
+  const pa = Math.abs(p - left);
+  const pb = Math.abs(p - up);
+  const pc = Math.abs(p - upLeft);
+  if (pa <= pb && pa <= pc) return left;
+  if (pb <= pc) return up;
+  return upLeft;
+}
+
+// Minimal PNG reader: 8-bit RGBA (color type 6), non-interlaced only.
+export async function decodePngRgba(
+  bytes: Uint8Array,
+  inflateImpl: InflateImpl | null = inflateDeflate,
+): Promise<AtlasImageData> {
+  if (inflateImpl === null) fail('DecompressionStream unavailable in this runtime');
+  const signature = [137, 80, 78, 71, 13, 10, 26, 10];
+  if (bytes.length < 8 || signature.some((b, i) => bytes[i] !== b)) fail('not a PNG file');
+  let width = 0;
+  let height = 0;
+  const idatParts: Uint8Array[] = [];
+  let offset = 8;
+  let sawIend = false;
+  while (offset + 12 <= bytes.length) {
+    const length = new DataView(bytes.buffer, bytes.byteOffset + offset, 4).getUint32(0);
+    const type = String.fromCharCode(...bytes.subarray(offset + 4, offset + 8));
+    const dataStart = offset + 8;
+    if (dataStart + length + 4 > bytes.length) fail(`truncated PNG chunk ${type}`);
+    if (type === 'IHDR') {
+      const view = new DataView(bytes.buffer, bytes.byteOffset + dataStart, length);
+      width = view.getUint32(0);
+      height = view.getUint32(4);
+      const [bitDepth, colorType, compression, filterMethod, interlace] = [...bytes.subarray(dataStart + 8, dataStart + 13)];
+      if (bitDepth !== 8 || colorType !== 6 || compression !== 0 || filterMethod !== 0 || interlace !== 0) {
+        fail(`unsupported PNG format: depth=${bitDepth} type=${colorType} interlace=${interlace}`);
+      }
+    } else if (type === 'IDAT') {
+      idatParts.push(bytes.subarray(dataStart, dataStart + length));
+    } else if (type === 'IEND') {
+      sawIend = true;
+      break;
+    }
+    offset = dataStart + length + 4;
+  }
+  if (!sawIend) fail('truncated PNG: no IEND chunk');
+  if (width < 1 || height < 1) fail('PNG IHDR missing');
+
+  const compressed = new Uint8Array(idatParts.reduce((sum, p) => sum + p.length, 0));
+  let at = 0;
+  for (const part of idatParts) {
+    compressed.set(part, at);
+    at += part.length;
+  }
+  const inflated = await inflateImpl(compressed);
+  const rowBytes = width * 4;
+  const expected = height * (rowBytes + 1);
+  if (inflated.length !== expected) {
+    fail(`PNG scanline data ${inflated.length} bytes, expected ${expected}`);
+  }
+  const rgba = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const rowStart = y * (rowBytes + 1);
+    const filter = inflated[rowStart];
+    const row = inflated.subarray(rowStart + 1, rowStart + 1 + rowBytes);
+    const prevStart = (y - 1) * rowBytes;
+    for (let i = 0; i < rowBytes; i++) {
+      const left = i >= 4 ? rgba[y * rowBytes + i - 4] : 0;
+      const up = y > 0 ? rgba[prevStart + i] : 0;
+      const upLeft = y > 0 && i >= 4 ? rgba[prevStart + i - 4] : 0;
+      let predictor = 0;
+      if (filter === 1) predictor = left;
+      else if (filter === 2) predictor = up;
+      else if (filter === 3) predictor = Math.floor((left + up) / 2);
+      else if (filter === 4) predictor = paeth(left, up, upLeft);
+      else if (filter !== 0) fail(`unsupported PNG row filter ${filter}`);
+      rgba[y * rowBytes + i] = (row[i] + predictor) & 0xff;
+    }
+  }
+  return { width, height, rgba };
 }
 
 export function createAtlasTextureFromImage(
   device: GPUDevice,
   summary: AtlasMetadataSummary,
-  image: AtlasImageSource,
+  image: AtlasImageData,
 ): AtlasTextureBinding {
-  const { width, height } = image;
+  const { width, height, rgba } = image;
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
     fail(`image dimensions must be positive integers, got ${width}x${height}`);
   }
   if (width > summary.maxSize || height > summary.maxSize) {
     fail(`image ${width}x${height} exceeds atlas maxSize ${summary.maxSize}`);
   }
+  if (rgba.length !== width * height * 4) {
+    fail(`image rgba has ${rgba.length} bytes, expected ${width * height * 4}`);
+  }
   for (const region of summary.regions) {
     if (region.x + region.width > width || region.y + region.height > height) {
       fail(`region ${region.name} exceeds atlas image ${width}x${height}`);
     }
   }
-  const texture = device.createTexture({
-    size: [width, height],
-    format: 'rgba8unorm',
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
-  });
-  device.queue.copyExternalImageToTexture(
-    { source: image as ImageBitmap },
-    { texture },
-    [width, height],
-  );
   return {
-    texture,
+    texture: uploadTexture(device, width, height, rgba),
     sampler: linearSampler(device),
     mode: 'image',
     atlasId: summary.atlasId,
@@ -219,12 +297,9 @@ export function createAtlasTextureFromImage(
 export async function decodeAtlasImage(
   url: string,
   fetchImpl: typeof fetch = fetch,
-): Promise<ImageBitmap> {
-  const decode = (globalThis as { createImageBitmap?: typeof createImageBitmap }).createImageBitmap;
-  if (typeof decode !== 'function') {
-    fail('createImageBitmap unavailable in this runtime');
-  }
+  inflateImpl: InflateImpl | null = inflateDeflate,
+): Promise<AtlasImageData> {
   const response = await fetchImpl(url);
   if (!response.ok) throw new Error(`atlas image: HTTP ${response.status} fetching ${url}`);
-  return decode(await response.blob());
+  return decodePngRgba(new Uint8Array(await response.arrayBuffer()), inflateImpl);
 }

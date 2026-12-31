@@ -9,6 +9,7 @@ import {
   createPlaceholderAtlasTexture,
   destroyAtlasTexture,
   decodeAtlasImage,
+  decodePngRgba,
 } from './render.atlas.ts';
 
 globalThis.GPUTextureUsage = { TEXTURE_BINDING: 4, COPY_DST: 8 };
@@ -35,9 +36,6 @@ function fakeDevice() {
     queue: {
       writeTexture(...args) {
         writes.push({ kind: 'writeTexture', args });
-      },
-      copyExternalImageToTexture(...args) {
-        writes.push({ kind: 'copyExternalImageToTexture', args });
       },
     },
   };
@@ -136,50 +134,63 @@ test('image uploads are validated against maxSize and rgba length', () => {
   );
 });
 
-test('binds a decoded image via copyExternalImageToTexture with dimension guards', () => {
+test('binds a decoded image via writeTexture with dimension guards', () => {
   const fake = fakeDevice();
   const summary = parseAtlasMetadata(atlas());
-  const binding = createAtlasTextureFromImage(fake.device, summary, { width: 2048, height: 2048 });
+  const rgba = new Uint8Array(2048 * 2048 * 4);
+  const binding = createAtlasTextureFromImage(fake.device, summary, { width: 2048, height: 2048, rgba });
   assert.equal(binding.mode, 'image');
   assert.equal(binding.atlasId, 'retro-base');
-  const copy = fake.writes.find((w) => w.kind === 'copyExternalImageToTexture');
-  assert.deepEqual(copy.args[2], [2048, 2048]);
+  const write = fake.writes.find((w) => w.kind === 'writeTexture');
+  assert.deepEqual(write.args[3], { width: 2048, height: 2048 });
 
   assert.throws(
-    () => createAtlasTextureFromImage(fake.device, summary, { width: 4096, height: 16 }),
+    () => createAtlasTextureFromImage(fake.device, summary, { width: 4096, height: 16, rgba: new Uint8Array(16) }),
     /exceeds atlas maxSize/,
   );
   assert.throws(
-    () => createAtlasTextureFromImage(fake.device, summary, { width: 100, height: 64 }),
+    () => createAtlasTextureFromImage(fake.device, summary, { width: 100, height: 64, rgba: new Uint8Array(100 * 64 * 4) }),
     /trim-timber exceeds atlas image/,
+  );
+  assert.throws(
+    () => createAtlasTextureFromImage(fake.device, summary, { width: 128, height: 64, rgba: new Uint8Array(10) }),
+    /expected 32768/,
   );
 });
 
-test('decodeAtlasImage guards createImageBitmap and HTTP failures', async () => {
-  const fakeBitmap = { width: 2048, height: 2048 };
-  const okFetch = async () => ({ ok: true, status: 200, blob: async () => ({ kind: 'blob' }) });
-  const previous = globalThis.createImageBitmap;
-  globalThis.createImageBitmap = async () => fakeBitmap;
-  try {
-    assert.equal(await decodeAtlasImage('https://example.invalid/atlas.png', okFetch), fakeBitmap);
-  } finally {
-    if (previous === undefined) delete globalThis.createImageBitmap;
-    else globalThis.createImageBitmap = previous;
-  }
+test('decodeAtlasImage inflates the committed PNG and guards HTTP/stream failures', async () => {
+  const pngBytes = await readFile(new URL('../../../assets/textures/retro-base.png', import.meta.url));
+  const okFetch = async () => ({
+    ok: true,
+    status: 200,
+    arrayBuffer: async () => Uint8Array.from(pngBytes).buffer,
+  });
+  const image = await decodeAtlasImage('https://example.invalid/retro-base.png', okFetch);
+  assert.equal(image.width, 2048);
+  assert.equal(image.height, 2048);
+  assert.equal(image.rgba.length, 2048 * 2048 * 4);
+  const px = (x, y) => [...image.rgba.subarray((y * 2048 + x) * 4, (y * 2048 + x) * 4 + 4)];
+  assert.equal(px(8, 4)[3], 255); // inside trim-brick: opaque
+  assert.deepEqual(px(64, 10), [58, 46, 57, 255]); // timber seam column
+  assert.deepEqual(px(500, 500), [0, 0, 0, 0]); // outside regions: transparent
 
-  const missingFetch = async () => ({ ok: false, status: 404, blob: async () => ({}) });
-  globalThis.createImageBitmap = async () => fakeBitmap;
-  try {
-    await assert.rejects(
-      () => decodeAtlasImage('https://example.invalid/nope.png', missingFetch),
-      /HTTP 404/,
-    );
-  } finally {
-    delete globalThis.createImageBitmap;
-  }
+  const missingFetch = async () => ({ ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) });
   await assert.rejects(
-    () => decodeAtlasImage('https://example.invalid/atlas.png', okFetch),
-    /createImageBitmap unavailable/,
+    () => decodeAtlasImage('https://example.invalid/nope.png', missingFetch),
+    /HTTP 404/,
+  );
+  await assert.rejects(
+    () => decodeAtlasImage('https://example.invalid/retro-base.png', okFetch, null),
+    /DecompressionStream unavailable/,
+  );
+});
+
+test('decodePngRgba rejects bad signatures and truncated data', async () => {
+  await assert.rejects(() => decodePngRgba(new Uint8Array([1, 2, 3, 4])), /not a PNG/);
+  const pngBytes = await readFile(new URL('../../../assets/textures/retro-base.png', import.meta.url));
+  await assert.rejects(
+    () => decodePngRgba(Uint8Array.from(pngBytes.subarray(0, 100))),
+    /truncated/,
   );
 });
 
