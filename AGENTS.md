@@ -52,7 +52,10 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    sell prompts, and gesture-gated one-shot Web Audio cues; Stage 28
    (2027-01-01): grounded player POV default with `C`-key toggle to
    elevated overview (typing-guarded), and live in-place player avatar
-   buffer updates + `stepPlayer` sync on movement. Beyond
+   buffer updates + `stepPlayer` sync on movement; Stage 29 (2027-01-01):
+   tuned `POV_ORBIT` framing + closer ortho near plane, sinusoidal walk
+   bob while moving in `pov` mode, and subtle ambient lift + twilight
+   depth haze in `building.surface.wgsl`. Beyond
    that, real slice content stays gated until separately approved: final
    art, live traversal/audio runtime, compiled C++ core, real .pbf
    streaming.

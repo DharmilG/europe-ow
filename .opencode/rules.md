@@ -74,7 +74,11 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    gesture-gated one-shot Web Audio cues. Stage 28 (2027-01-01) boots
    courtyard mode in grounded player POV with a typing-guarded `C`-key
    toggle to overview, and wires live in-place player avatar buffer
-   updates plus `stepPlayer` sync on every movement redraw.
+   updates plus `stepPlayer` sync on every movement redraw. Stage 29
+   (2027-01-01) tunes `POV_ORBIT` framing and tightens the ortho near
+   plane, adds deterministic sinusoidal walk bob while moving in `pov`
+   mode, and adds subtle ambient lift plus twilight depth haze in
+   `building.surface.wgsl`.
    Still gated: final art/texture sampling, live portal traversal/audio
    runtime, C++ sim loop, real .pbf streaming (see §6).
 
