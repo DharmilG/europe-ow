@@ -6,6 +6,7 @@ import {
   orbitFromDrag,
   orbitFromWheel,
   panOrbitTarget,
+  panOrbitRelative,
   resetOrbit,
   DEFAULT_ORBIT,
   TARGET_PAN_MAX,
@@ -115,4 +116,24 @@ test('panOrbitTarget moves target within bounds and shifts viewProj', () => {
   const baseMat = viewProjFor(halfExtent, 320, 180, start);
   const pannedMat = viewProjFor(halfExtent, 320, 180, nudged);
   assert.notDeepEqual([...pannedMat], [...baseMat]);
+});
+
+test('panOrbitRelative moves relative to camera yaw and clamps bounds', () => {
+  const east = { azimuthDeg: 0, elevationDeg: 25, distanceScale: 4 };
+  const fwdEast = panOrbitRelative(east, 0, 5);
+  assert.ok(Math.abs((fwdEast.targetX ?? 0) + 5) < 1e-6);
+  assert.ok(Math.abs(fwdEast.targetY ?? 0) < 1e-6);
+
+  const rightEast = panOrbitRelative(east, 5, 0);
+  assert.ok(Math.abs(rightEast.targetX ?? 0) < 1e-6);
+  assert.ok(Math.abs((rightEast.targetY ?? 0) - 5) < 1e-6);
+
+  const north = { azimuthDeg: 90, elevationDeg: 25, distanceScale: 4 };
+  const fwdNorth = panOrbitRelative(north, 0, 5);
+  assert.ok(Math.abs(fwdNorth.targetX ?? 0) < 1e-6);
+  assert.ok(Math.abs((fwdNorth.targetY ?? 0) + 5) < 1e-6);
+
+  const clamped = panOrbitRelative(east, 999, 999);
+  assert.equal(clamped.targetX, -TARGET_PAN_MAX);
+  assert.equal(clamped.targetY, TARGET_PAN_MAX);
 });

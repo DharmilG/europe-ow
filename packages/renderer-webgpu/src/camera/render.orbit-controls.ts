@@ -6,6 +6,7 @@ import {
   normalizeOrbit,
   orbitFromDrag,
   orbitFromWheel,
+  panOrbitRelative,
   panOrbitTarget,
   resetOrbit,
 } from './render.camera.js';
@@ -98,6 +99,12 @@ export function attachBuildingOrbitControls(
     schedule();
   };
 
+  const panRelative = (rightStep: number, forwardStep: number) => {
+    if (destroyed) return;
+    current = panOrbitRelative(current, rightStep, forwardStep);
+    schedule();
+  };
+
   const reset = () => {
     if (destroyed) return;
     current = resetOrbit();
@@ -113,16 +120,16 @@ export function attachBuildingOrbitControls(
       reset();
     } else if (event.key === 'w' || event.key === 'W' || event.key === 'ArrowUp') {
       event.preventDefault();
-      pan(0, DEFAULT_PAN_STEP);
+      panRelative(0, DEFAULT_PAN_STEP);
     } else if (event.key === 's' || event.key === 'S' || event.key === 'ArrowDown') {
       event.preventDefault();
-      pan(0, -DEFAULT_PAN_STEP);
+      panRelative(0, -DEFAULT_PAN_STEP);
     } else if (event.key === 'a' || event.key === 'A' || event.key === 'ArrowLeft') {
       event.preventDefault();
-      pan(-DEFAULT_PAN_STEP, 0);
+      panRelative(-DEFAULT_PAN_STEP, 0);
     } else if (event.key === 'd' || event.key === 'D' || event.key === 'ArrowRight') {
       event.preventDefault();
-      pan(DEFAULT_PAN_STEP, 0);
+      panRelative(DEFAULT_PAN_STEP, 0);
     }
   };
 

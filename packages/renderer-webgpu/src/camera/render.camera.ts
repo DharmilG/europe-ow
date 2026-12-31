@@ -72,6 +72,23 @@ export function panOrbitTarget(
   });
 }
 
+// Forward in world XY points from eye toward target: [-cos(az), -sin(az)].
+export function panOrbitRelative(
+  orbit: Partial<CameraOrbit>,
+  rightStep: number,
+  forwardStep: number,
+): CameraOrbit {
+  const base = normalizeOrbit(orbit);
+  const r = Number.isFinite(rightStep) ? rightStep : 0;
+  const f = Number.isFinite(forwardStep) ? forwardStep : 0;
+  const az = toRad(base.azimuthDeg);
+  const fwdX = -Math.cos(az);
+  const fwdY = -Math.sin(az);
+  const rightX = -Math.sin(az);
+  const rightY = Math.cos(az);
+  return panOrbitTarget(base, r * rightX + f * fwdX, r * rightY + f * fwdY);
+}
+
 export function normalizeOrbit(raw?: Partial<CameraOrbit> | null): CameraOrbit {
   const pick = (value: number | undefined, fallback: number) =>
     typeof value === 'number' && Number.isFinite(value) ? value : fallback;
