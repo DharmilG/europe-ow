@@ -37,8 +37,12 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    (default boot/HUD unchanged); default slice load now opens in
    full-viewport game mode with minimap + currency HUD and a compact
    corner action bar, while diagnostics and the Status panel show under
-   `?debug=1` (or `?view=debug`), with camera-relative WASD/Arrow pan.
-   Beyond
+   `?debug=1` (or `?view=debug`), with camera-relative WASD/Arrow pan;
+   Stage 25 (2026-12-31): diegetic game mode removes the visible action
+   bar, moves minimap to bottom-left, adds an Esc menu overlay and
+   `[E]`/`[F]` buy/eat bretzel prompts, binds WASD/Arrow keys on window
+   with a typing guard, and adds an 8-building market courtyard fixture
+   while preserving `strasbourg-fix`. Beyond
    that, real slice content stays gated until separately approved: final
    art, live traversal/audio runtime, compiled C++ core, real .pbf
    streaming.

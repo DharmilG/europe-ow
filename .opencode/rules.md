@@ -58,7 +58,12 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    slice load opens in full-viewport game mode (minimap + currency HUD
    and compact corner action bar); diagnostic readouts and the Status
    panel show under `?debug=1` (or `?view=debug`), with camera-relative
-   WASD/Arrow panning.
+   WASD/Arrow panning. Stage 25 (2026-12-31) makes default game mode
+   diegetic: removes the visible action bar in `mode-game`, moves the
+   minimap to bottom-left, adds an `Esc` pause/menu overlay and
+   `[E]`/`[F]` buy/eat bretzel prompts, binds WASD/Arrow keys on `window`
+   with a typing guard, and adds an 8-building market courtyard fixture
+   alongside `strasbourg-fix`.
    Still gated: final art/texture sampling, live portal traversal/audio
    runtime, C++ sim loop, real .pbf streaming (see §6).
 
