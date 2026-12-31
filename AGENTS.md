@@ -64,10 +64,17 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    bounds with aligned roofs/awnings, Alsatian procedural atlas regions
    (`plaster-cream`, `roof-terracotta`, `plaza-cobble`,
    `awning-striped`), transparent-texel alpha guard in WGSL, and open
-   market-lane POV spawn `(4, -5)` at azimuth `-145`. Beyond
-   that, real slice content stays gated until separately approved: final
-   art, live traversal/audio runtime, compiled C++ core, real .pbf
-   streaming.
+   market-lane POV spawn `(4, -5)` at azimuth `-145`; Stage 32
+   (2027-01-01): validates the preferred west-lane spawn `(-42, -16)`
+   against all eight exact decoded AABBs and courtyard bounds, maps
+   minimap markers in world coordinates, synchronizes collision-resolved
+   camera targets, adds clamped pointer pitch and four-frame input-only
+   yaw/pitch settling (Q/E outside stall reach, J/L also available),
+   excludes the avatar from POV draws, and caps the central kiosk with
+   a procedural terracotta roof. Beyond that, real slice content stays
+   gated until separately approved: stall facade/signage identity,
+   final art/LUT approval, live traversal/audio runtime, em++ WASM sim
+   loop, and live multi-tile .pbf streaming.
 2. **No numeric folder prefixes** (`01-`, `02-` … are banned). Folders use
    explicit role names only.
 3. **File naming — explicit role suffixes, no monolithic dumps:**

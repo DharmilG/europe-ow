@@ -89,8 +89,22 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    `awning-striped`), guards transparent atlas texels in
    `building.surface.wgsl`, and moves POV spawn to `(4, -5)` facing
    azimuth `-145` down the open plaza lane.
-   Still gated: final art/texture sampling, live portal traversal/audio
-   runtime, C++ sim loop, real .pbf streaming (see §6).
+   Stage 32 (2027-01-01) validates the preferred west-lane spawn
+   `(-42, -16)` against all eight exact decoded AABBs and courtyard
+   bounds, maps minimap markers in world coordinates, synchronizes
+   collision-resolved camera targets, adds clamped pointer pitch and
+   four-frame input-only yaw/pitch settling (Q/E outside stall reach,
+   J/L also available), excludes the avatar from POV draws, and caps
+   the central kiosk with a procedural terracotta roof.
+   Stage 32 visual smoke check used headless Edge SwiftShader because
+   the connected browser access host was unavailable. Stage 31 and
+   Stage 32 captures show the clear west lane and roofed central kiosk;
+   E/W/C input changed the camera target and view, with HTTP 206 and
+   the 5-running / 4-pending status retained. GPU fallback reports
+   3-running / 6-pending. No final art or runtime milestone is approved.
+   Still gated: stall facade/signage identity, final art/LUT approval,
+   live portal traversal/audio runtime, em++ WASM sim loop, and live
+   multi-tile .pbf streaming (see §6).
 
 ## 1. Architecture
 
