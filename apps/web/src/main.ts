@@ -48,7 +48,9 @@ import {
   BUILDING_PASS_NAME,
   createBuildingPass,
   drawBuildingPass,
+  updatePlayerMarkerVertices,
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-pass.js';
+import { createPlayerState, stepPlayer } from './shell/player.entity.js';
 import { attachBuildingOrbitControls } from '../../../packages/renderer-webgpu/src/camera/render.orbit-controls.js';
 import type { OrbitControlsHandle } from '../../../packages/renderer-webgpu/src/camera/render.orbit-controls.js';
 import {
@@ -283,9 +285,11 @@ export async function bootPackScene(
       : manifest;
     root.dataset.sceneSource = options.useCourtyard ? 'courtyard-8' : 'strasbourg-fix';
     const rawMesh = buildBuildingMesh(sceneManifest, options.atlas?.summary);
+    const baseWithPlaza = options.useCourtyard ? withPlazaGroundQuad(rawMesh, 12) : rawMesh;
+    const avatarBaseVertex = baseWithPlaza.vertexCount;
     const mesh = options.useCourtyard
-      ? withPlayerMarker(withPlazaGroundQuad(rawMesh, 12), 0, 0)
-      : rawMesh;
+      ? withPlayerMarker(baseWithPlaza, 0, 0)
+      : baseWithPlaza;
     root.dataset.packScene = 'ready';
 
     const gpu = (globalThis.navigator as unknown as { gpu?: GPU } | undefined)?.gpu;
@@ -329,26 +333,46 @@ export async function bootPackScene(
     const status = document.createElement('p');
     status.className = 'pack-scene pack-scene-ready';
     const scenePrefix = `${mesh.buildingCount} buildings · ${mesh.vertexCount} vertices drawn via ${BUILDING_PASS_NAME} (pack ${summary.packId}, ${rangeSummary}; atlas ${atlasBinding.mode}).`;
-    const sceneHint = 'Drag to orbit · wheel to zoom · WASD/Arrows pan · double-click or R resets.';
-    const renderSceneStatus = (panText: string) => {
-      status.textContent = `${scenePrefix} ${panText}. ${sceneHint}`;
+    const sceneHint = 'Drag to orbit · wheel to zoom · WASD/Arrows pan · C toggle POV/overview · double-click or R resets.';
+    const renderSceneStatus = (panText: string, mode = 'overview') => {
+      status.textContent = `${scenePrefix} ${panText} · view ${mode}. ${sceneHint}`;
     };
-    renderSceneStatus(formatCameraPan());
+    const initialViewMode = options.useCourtyard ? 'pov' : 'overview';
+    root.dataset.cameraMode = initialViewMode;
+    renderSceneStatus(formatCameraPan(), initialViewMode);
 
+    let player = createPlayerState(0, 0);
     let orbitControls: OrbitControlsHandle | null = null;
     if (canvas) {
-      orbitControls = attachBuildingOrbitControls(canvas, (orbit) => {
+      orbitControls = attachBuildingOrbitControls(canvas, (orbit, viewMode) => {
         try {
+          if (options.useCourtyard) {
+            const moved = stepPlayer(player, {
+              dx: (orbit.targetX ?? 0) - player.x,
+              dy: (orbit.targetY ?? 0) - player.y,
+              bounds: 38,
+            });
+            player = moved.state;
+            updatePlayerMarkerVertices(
+              device,
+              pass,
+              avatarBaseVertex,
+              player.x,
+              player.y,
+              -mesh.halfExtentMeters[2] + 0.05,
+            );
+          }
           drawBuildingPass(device, context, pass, orbit);
           root.dataset.orbitRedraws = String(orbitControls?.redrawCount ?? 0);
-          root.dataset.orbitTarget = `${orbit.targetX ?? 0},${orbit.targetY ?? 0}`;
+          root.dataset.orbitTarget = `${player.x.toFixed(1)},${player.y.toFixed(1)}`;
+          root.dataset.cameraMode = viewMode;
           const minimap = root.querySelector<HTMLElement>('.minimap-widget');
-          if (minimap) renderMinimapMarkers(minimap, orbit.targetX ?? 0, orbit.targetY ?? 0);
-          renderSceneStatus(formatCameraPan(orbit));
+          if (minimap) renderMinimapMarkers(minimap, player.x, player.y);
+          renderSceneStatus(formatCameraPan({ targetX: player.x, targetY: player.y }), viewMode);
         } catch {
           root.dataset.webgpuPass = 'failed';
         }
-      });
+      }, { initialViewMode });
       root.dataset.orbitRedraws = '0';
       root.dataset.orbitTarget = '0,0';
     }

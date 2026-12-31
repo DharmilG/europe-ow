@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildBuildingMesh,
+  buildPlayerMarkerVertices,
   withPlazaGroundQuad,
   withPlayerMarker,
 } from '../src/buildings/render.building-mesh.ts';
@@ -149,4 +150,9 @@ test('withPlazaGroundQuad appends a centered ground quad without altering buildi
   assert.equal(withAvatar.buildingCount, base.buildingCount);
   assert.equal(withAvatar.vertexCount, withPlaza.vertexCount + 5);
   assert.equal(withAvatar.indexCount, withPlaza.indexCount + 18);
+
+  const movedVerts = buildPlayerMarkerVertices(5, -6, 0.05);
+  assert.equal(movedVerts.length, 35);
+  assert.equal(movedVerts[28], 5);
+  assert.equal(movedVerts[29], -6);
 });

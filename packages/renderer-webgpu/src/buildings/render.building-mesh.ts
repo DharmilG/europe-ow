@@ -230,6 +230,23 @@ export function withPlazaGroundQuad(mesh: BuildingMeshData, marginMeters = 12): 
   };
 }
 
+export function buildPlayerMarkerVertices(
+  x: number,
+  y: number,
+  z0: number,
+  radius = 1.2,
+  height = 3.2,
+): Float32Array<ArrayBuffer> {
+  const z1 = z0 + height;
+  return new Float32Array([
+    x - radius, y - radius, z0, 0.52, 0.80, 0.25, 1.0,
+    x + radius, y - radius, z0, 0.52, 0.80, 0.25, 1.0,
+    x + radius, y + radius, z0, 0.52, 0.80, 0.25, 1.0,
+    x - radius, y + radius, z0, 0.52, 0.80, 0.25, 1.0,
+    x,          y,          z1, 0.96, 0.98, 0.65, 1.0,
+  ]);
+}
+
 export function withPlayerMarker(
   mesh: BuildingMeshData,
   x: number,
@@ -240,14 +257,7 @@ export function withPlayerMarker(
   const base = mesh.vertexCount;
   if (base + 5 > MAX_UINT16_INDEX + 1) fail('player marker exceeds u16 index space');
   const z0 = -mesh.halfExtentMeters[2] + 0.05;
-  const z1 = z0 + height;
-  const verts = [
-    x - radius, y - radius, z0, 0.52, 0.80, 0.25, 1.0,
-    x + radius, y - radius, z0, 0.52, 0.80, 0.25, 1.0,
-    x + radius, y + radius, z0, 0.52, 0.80, 0.25, 1.0,
-    x - radius, y + radius, z0, 0.52, 0.80, 0.25, 1.0,
-    x,          y,          z1, 0.96, 0.98, 0.65, 1.0,
-  ];
+  const verts = buildPlayerMarkerVertices(x, y, z0, radius, height);
   const uvs = [0, 0, 1, 0, 1, 1, 0, 1, 0.5, 0.5];
   const idx = [
     base, base + 1, base + 4,

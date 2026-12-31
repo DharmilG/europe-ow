@@ -5,6 +5,7 @@
 // color from render.clear-pass.ts.
 import shaderCode from '../shaders/building.surface.wgsl';
 import { CLEAR_COLOR } from '../core/render.clear-pass.js';
+import { buildPlayerMarkerVertices } from './render.building-mesh.js';
 import type { BuildingMeshData } from './render.building-mesh.js';
 import { DEFAULT_ORBIT, viewProjFor } from '../camera/render.camera.js';
 import type { CameraOrbit } from '../camera/render.camera.js';
@@ -97,6 +98,18 @@ export function createBuildingPass(
     halfExtentMeters: mesh.halfExtentMeters,
     depthTexture: null,
   };
+}
+
+export function updatePlayerMarkerVertices(
+  device: GPUDevice,
+  pass: BuildingPass,
+  baseVertexCount: number,
+  x: number,
+  y: number,
+  z0: number,
+): void {
+  const verts = buildPlayerMarkerVertices(x, y, z0);
+  device.queue.writeBuffer(pass.vertexBuffer, baseVertexCount * 7 * 4, verts);
 }
 
 export function drawBuildingPass(
