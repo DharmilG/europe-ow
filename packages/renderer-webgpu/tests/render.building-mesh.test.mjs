@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   buildBuildingMesh,
   buildPlayerMarkerVertices,
+  withAlsatianCourtyardProps,
+  withCobblestonePlaza,
   withPlazaGroundQuad,
   withPlayerMarker,
 } from '../src/buildings/render.building-mesh.ts';
@@ -155,4 +157,17 @@ test('withPlazaGroundQuad appends a centered ground quad without altering buildi
   assert.equal(movedVerts.length, 35);
   assert.equal(movedVerts[28], 5);
   assert.equal(movedVerts[29], -6);
+});
+
+test('withCobblestonePlaza and withAlsatianCourtyardProps add grid tiles, pitched roofs, and stall awnings', () => {
+  const base = buildBuildingMesh(manifest());
+  const plaza = withCobblestonePlaza(base, 12, 4);
+  assert.equal(plaza.buildingCount, base.buildingCount);
+  assert.equal(plaza.vertexCount, base.vertexCount + 16 * 4);
+  assert.equal(plaza.indexCount, base.indexCount + 16 * 6);
+
+  const props = withAlsatianCourtyardProps(plaza);
+  assert.equal(props.buildingCount, base.buildingCount);
+  assert.ok(props.vertexCount > plaza.vertexCount);
+  assert.ok(props.indexCount > plaza.indexCount);
 });

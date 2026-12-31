@@ -40,7 +40,8 @@ import { buildMarketCourtyardManifest } from '../../../packages/worldgen/src/til
 import { buildCourtyardMinimapMarkers } from './ui/minimap.markers.js';
 import {
   buildBuildingMesh,
-  withPlazaGroundQuad,
+  withAlsatianCourtyardProps,
+  withCobblestonePlaza,
   withPlayerMarker,
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
 import type { FrtileManifestJson } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
@@ -285,7 +286,9 @@ export async function bootPackScene(
       : manifest;
     root.dataset.sceneSource = options.useCourtyard ? 'courtyard-8' : 'strasbourg-fix';
     const rawMesh = buildBuildingMesh(sceneManifest, options.atlas?.summary);
-    const baseWithPlaza = options.useCourtyard ? withPlazaGroundQuad(rawMesh, 12) : rawMesh;
+    const baseWithPlaza = options.useCourtyard
+      ? withAlsatianCourtyardProps(withCobblestonePlaza(rawMesh, 12, 4))
+      : rawMesh;
     const avatarBaseVertex = baseWithPlaza.vertexCount;
     const mesh = options.useCourtyard
       ? withPlayerMarker(baseWithPlaza, 0, 0)

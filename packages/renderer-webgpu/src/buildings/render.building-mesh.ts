@@ -286,3 +286,114 @@ export function withPlayerMarker(
     halfExtentMeters: mesh.halfExtentMeters,
   };
 }
+
+function appendGeometry(
+  mesh: BuildingMeshData,
+  extraVerts: number[],
+  extraUvs: number[],
+  extraIndices: number[],
+  halfExtentOverride?: [number, number, number],
+): BuildingMeshData {
+  const vertexData = new Float32Array(mesh.vertexData.length + extraVerts.length);
+  vertexData.set(mesh.vertexData);
+  vertexData.set(extraVerts, mesh.vertexData.length);
+  const uvData = new Float32Array(mesh.uvData.length + extraUvs.length);
+  uvData.set(mesh.uvData);
+  uvData.set(extraUvs, mesh.uvData.length);
+  const indexData = new Uint16Array(mesh.indexData.length + extraIndices.length);
+  indexData.set(mesh.indexData);
+  indexData.set(extraIndices, mesh.indexData.length);
+  return {
+    vertexData,
+    uvData,
+    indexData,
+    indexCount: indexData.length,
+    vertexCount: vertexData.length / FLOATS_PER_VERTEX,
+    buildingCount: mesh.buildingCount,
+    halfExtentMeters: halfExtentOverride ?? mesh.halfExtentMeters,
+  };
+}
+
+export function withCobblestonePlaza(
+  mesh: BuildingMeshData,
+  marginMeters = 12,
+  grid = 4,
+): BuildingMeshData {
+  const cells = Math.max(1, Math.min(12, Math.floor(grid)));
+  const margin = Number.isFinite(marginMeters) && marginMeters >= 0 ? marginMeters : 12;
+  const rx = mesh.halfExtentMeters[0] + margin;
+  const ry = mesh.halfExtentMeters[1] + margin;
+  const z = -mesh.halfExtentMeters[2];
+  const stepX = (rx * 2) / cells;
+  const stepY = (ry * 2) / cells;
+
+  const verts: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  let base = mesh.vertexCount;
+  if (base + cells * cells * 4 > MAX_UINT16_INDEX + 1) fail('cobblestone plaza exceeds u16 index space');
+
+  for (let gx = 0; gx < cells; gx++) {
+    for (let gy = 0; gy < cells; gy++) {
+      const x0 = -rx + gx * stepX;
+      const y0 = -ry + gy * stepY;
+      const x1 = x0 + stepX;
+      const y1 = y0 + stepY;
+      const warm = (gx + gy) % 2 === 0;
+      const r = warm ? 0.50 : 0.41;
+      const g = warm ? 0.48 : 0.41;
+      const b = warm ? 0.44 : 0.43;
+      verts.push(
+        x0, y0, z, r, g, b, 1.0,
+        x1, y0, z, r, g, b, 1.0,
+        x1, y1, z, r, g, b, 1.0,
+        x0, y1, z, r, g, b, 1.0,
+      );
+      uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
+      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      base += 4;
+    }
+  }
+  return appendGeometry(mesh, verts, uvs, indices, [rx, ry, mesh.halfExtentMeters[2]]);
+}
+
+export function withAlsatianCourtyardProps(mesh: BuildingMeshData): BuildingMeshData {
+  const z0 = -mesh.halfExtentMeters[2];
+  const verts: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  let base = mesh.vertexCount;
+
+  const pushPitchedCap = (cx: number, cy: number, w: number, d: number, zBase: number, peak: number, rgb: [number, number, number]) => {
+    const hw = w * 0.5;
+    const hd = d * 0.5;
+    const [r, g, b] = rgb;
+    verts.push(
+      cx - hw, cy - hd, zBase, r * 0.8, g * 0.8, b * 0.8, 1.0,
+      cx + hw, cy - hd, zBase, r * 0.8, g * 0.8, b * 0.8, 1.0,
+      cx + hw, cy + hd, zBase, r * 0.8, g * 0.8, b * 0.8, 1.0,
+      cx - hw, cy + hd, zBase, r * 0.8, g * 0.8, b * 0.8, 1.0,
+      cx,      cy - hd, zBase + peak, r, g, b, 1.0,
+      cx,      cy + hd, zBase + peak, r, g, b, 1.0,
+    );
+    uvs.push(0, 0, 1, 0, 1, 1, 0, 1, 0.5, 0, 0.5, 1);
+    indices.push(
+      base, base + 1, base + 4,
+      base + 2, base + 3, base + 5,
+      base, base + 4, base + 5, base, base + 5, base + 3,
+      base + 1, base + 2, base + 5, base + 1, base + 5, base + 4,
+    );
+    base += 6;
+  };
+
+  // Striped market stall awnings (Bretzel, Bakery, Wine) + central terracotta lantern kiosk.
+  pushPitchedCap(6, -2, 8, 5, z0 + 3.4, 2.0, [0.85, 0.28, 0.24]);
+  pushPitchedCap(-10, -4, 7, 5, z0 + 4.2, 1.8, [0.88, 0.68, 0.28]);
+  pushPitchedCap(16, 10, 7, 5, z0 + 4.2, 1.8, [0.58, 0.20, 0.26]);
+  pushPitchedCap(-18, 16, 14, 10, z0 + 12.8, 4.2, [0.76, 0.34, 0.22]);
+  pushPitchedCap(0, 24, 18, 9, z0 + 11.2, 3.8, [0.72, 0.31, 0.21]);
+  pushPitchedCap(0, 0, 2.4, 2.4, z0 + 1.6, 2.2, [0.82, 0.72, 0.56]);
+
+  if (base > MAX_UINT16_INDEX + 1) fail('courtyard props exceed u16 index space');
+  return appendGeometry(mesh, verts, uvs, indices);
+}
