@@ -88,3 +88,42 @@ test('decodes u16 uv into a parallel normalized uv buffer; absent uv is zero', (
   badUv.buildings[0].vertices[0].uv = [0, 70000];
   assert.throws(() => buildBuildingMesh(badUv), /u16x2/);
 });
+
+const ATLAS_REMAP = {
+  maxSize: 2048,
+  regions: [
+    { name: 'trim-brick', x: 0, y: 0, width: 64, height: 64 },
+    { name: 'trim-timber', x: 64, y: 0, width: 64, height: 64 },
+  ],
+};
+
+test('remaps uv into atlas regions by mat_flags material class', () => {
+  const withFlags = manifest();
+  const [[v0, v1, v2]] = [withFlags.buildings[0].vertices];
+  // masonry(1) at uv (1,0) -> brick rect right edge
+  v0.mat_flags = 0x39;
+  v0.uv = [65535, 0];
+  // roof(3) at uv (0,1) -> timber rect bottom-left
+  v1.mat_flags = 0x3b;
+  v1.uv = [0, 65535];
+  // timber(2) at uv (0,0) -> timber rect origin
+  v2.mat_flags = 0x32;
+  v2.uv = [0, 0];
+
+  const mesh = buildBuildingMesh(withFlags, ATLAS_REMAP);
+  const brickW = 64 / 2048;
+  const timberX = 64 / 2048;
+  assert.ok(Math.abs(mesh.uvData[0] - brickW) < 1e-9, `brick u=${mesh.uvData[0]}`);
+  assert.equal(mesh.uvData[1], 0);
+  assert.equal(mesh.uvData[2], timberX);
+  assert.ok(Math.abs(mesh.uvData[3] - brickW) < 1e-9, `timber v=${mesh.uvData[3]}`);
+  assert.equal(mesh.uvData[4], timberX);
+  assert.equal(mesh.uvData[5], 0);
+
+  // Without an atlas spec, uv passes through normalized but unmapped.
+  const plain = buildBuildingMesh(withFlags);
+  assert.equal(plain.uvData[0], 1);
+
+  const missingRegion = { maxSize: 2048, regions: [ATLAS_REMAP.regions[0]] };
+  assert.throws(() => buildBuildingMesh(withFlags, missingRegion), /atlas region missing: trim-timber/);
+});

@@ -36,11 +36,56 @@ export interface BuildingMeshData {
 const FLOATS_PER_VERTEX = 7;
 const MAX_UINT16_INDEX = 65535;
 
+export interface AtlasRegionRect {
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface AtlasRemapSpec {
+  maxSize: number;
+  regions: AtlasRegionRect[];
+}
+
+// mat_flags class (bits 0-2) → atlas region; roofs sample timber planks.
+const REGION_BY_CLASS: Readonly<Record<number, string>> = {
+  1: 'trim-brick',
+  2: 'trim-timber',
+  3: 'trim-timber',
+};
+const FALLBACK_REGION = 'trim-brick';
+
 function fail(message: string): never {
   throw new Error(`building mesh: ${message}`);
 }
 
-export function buildBuildingMesh(manifest: FrtileManifestJson): BuildingMeshData {
+interface NormalizedRect { nx: number; ny: number; nw: number; nh: number }
+
+function resolveRegionRects(atlas: AtlasRemapSpec): Map<string, NormalizedRect> {
+  if (!Number.isInteger(atlas.maxSize) || atlas.maxSize <= 0) {
+    fail(`atlas maxSize must be a positive integer, got ${atlas.maxSize}`);
+  }
+  const rects = new Map<string, NormalizedRect>();
+  for (const region of atlas.regions) {
+    rects.set(region.name, {
+      nx: region.x / atlas.maxSize,
+      ny: region.y / atlas.maxSize,
+      nw: region.width / atlas.maxSize,
+      nh: region.height / atlas.maxSize,
+    });
+  }
+  for (const required of new Set([...Object.values(REGION_BY_CLASS), FALLBACK_REGION])) {
+    if (!rects.has(required)) fail(`atlas region missing: ${required}`);
+  }
+  return rects;
+}
+
+export function buildBuildingMesh(
+  manifest: FrtileManifestJson,
+  atlas?: AtlasRemapSpec,
+): BuildingMeshData {
   if (manifest?.magic !== 'FRTL') fail(`bad magic ${JSON.stringify(manifest?.magic)}, expected FRTL`);
   if (manifest.version !== 1) fail(`unsupported manifest version ${manifest.version}`);
   const pos = manifest.vertexLayout?.pos;
@@ -53,6 +98,7 @@ export function buildBuildingMesh(manifest: FrtileManifestJson): BuildingMeshDat
   const scale = pos.scale;
   const bias = pos.bias ?? [0, 0, 0];
   if (bias.length !== 3) fail('pos.bias must have 3 components');
+  const regionRects = atlas ? resolveRegionRects(atlas) : null;
 
   const vertices: number[] = [];
   const uvs: number[] = [];
@@ -83,15 +129,27 @@ export function buildBuildingMesh(manifest: FrtileManifestJson): BuildingMeshDat
         if (meters > max[axis]) max[axis] = meters;
       }
       vertices.push(ao[0] / 255, ao[1] / 255, ao[2] / 255, ao[3] / 255);
+      let u = 0;
+      let v = 0;
       if (vertex.uv !== undefined) {
         if (!Array.isArray(vertex.uv) || vertex.uv.length !== 2
-          || !vertex.uv.every((v) => Number.isInteger(v) && v >= 0 && v <= 65535)) {
+          || !vertex.uv.every((val) => Number.isInteger(val) && val >= 0 && val <= 65535)) {
           fail(`building ${building.id}: vertex uv must be u16x2`);
         }
-        uvs.push(vertex.uv[0] / 65535, vertex.uv[1] / 65535);
-      } else {
-        uvs.push(0, 0);
+        u = vertex.uv[0] / 65535;
+        v = vertex.uv[1] / 65535;
       }
+      if (regionRects) {
+        const flags = vertex.mat_flags ?? 0;
+        if (!Number.isInteger(flags) || flags < 0 || flags > 255) {
+          fail(`building ${building.id}: vertex mat_flags must be u8`);
+        }
+        const regionName = REGION_BY_CLASS[flags & 0x07] ?? FALLBACK_REGION;
+        const rect = regionRects.get(regionName)!;
+        u = rect.nx + u * rect.nw;
+        v = rect.ny + v * rect.nh;
+      }
+      uvs.push(u, v);
     }
     for (const local of building.indices ?? []) {
       const global = base + local;

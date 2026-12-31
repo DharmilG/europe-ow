@@ -170,3 +170,61 @@ export function createAtlasTexture(
 export function destroyAtlasTexture(binding: AtlasTextureBinding): void {
   binding.texture.destroy();
 }
+
+export interface AtlasImageSource {
+  width: number;
+  height: number;
+}
+
+export interface LoadedAtlas {
+  summary: AtlasMetadataSummary;
+  image: ImageBitmap | null;
+}
+
+export function createAtlasTextureFromImage(
+  device: GPUDevice,
+  summary: AtlasMetadataSummary,
+  image: AtlasImageSource,
+): AtlasTextureBinding {
+  const { width, height } = image;
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
+    fail(`image dimensions must be positive integers, got ${width}x${height}`);
+  }
+  if (width > summary.maxSize || height > summary.maxSize) {
+    fail(`image ${width}x${height} exceeds atlas maxSize ${summary.maxSize}`);
+  }
+  for (const region of summary.regions) {
+    if (region.x + region.width > width || region.y + region.height > height) {
+      fail(`region ${region.name} exceeds atlas image ${width}x${height}`);
+    }
+  }
+  const texture = device.createTexture({
+    size: [width, height],
+    format: 'rgba8unorm',
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  });
+  device.queue.copyExternalImageToTexture(
+    { source: image as ImageBitmap },
+    { texture },
+    [width, height],
+  );
+  return {
+    texture,
+    sampler: linearSampler(device),
+    mode: 'image',
+    atlasId: summary.atlasId,
+  };
+}
+
+export async function decodeAtlasImage(
+  url: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ImageBitmap> {
+  const decode = (globalThis as { createImageBitmap?: typeof createImageBitmap }).createImageBitmap;
+  if (typeof decode !== 'function') {
+    fail('createImageBitmap unavailable in this runtime');
+  }
+  const response = await fetchImpl(url);
+  if (!response.ok) throw new Error(`atlas image: HTTP ${response.status} fetching ${url}`);
+  return decode(await response.blob());
+}

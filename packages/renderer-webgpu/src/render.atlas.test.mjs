@@ -1,11 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import {
   parseAtlasMetadata,
   loadAtlasMetadata,
   createAtlasTexture,
+  createAtlasTextureFromImage,
   createPlaceholderAtlasTexture,
   destroyAtlasTexture,
+  decodeAtlasImage,
 } from './render.atlas.ts';
 
 globalThis.GPUTextureUsage = { TEXTURE_BINDING: 4, COPY_DST: 8 };
@@ -32,6 +35,9 @@ function fakeDevice() {
     queue: {
       writeTexture(...args) {
         writes.push({ kind: 'writeTexture', args });
+      },
+      copyExternalImageToTexture(...args) {
+        writes.push({ kind: 'copyExternalImageToTexture', args });
       },
     },
   };
@@ -128,4 +134,64 @@ test('image uploads are validated against maxSize and rgba length', () => {
     () => createAtlasTexture(fake.device, summary, { width: 4, height: 4, rgba: new Uint8Array(10) }),
     /expected 64/,
   );
+});
+
+test('binds a decoded image via copyExternalImageToTexture with dimension guards', () => {
+  const fake = fakeDevice();
+  const summary = parseAtlasMetadata(atlas());
+  const binding = createAtlasTextureFromImage(fake.device, summary, { width: 2048, height: 2048 });
+  assert.equal(binding.mode, 'image');
+  assert.equal(binding.atlasId, 'retro-base');
+  const copy = fake.writes.find((w) => w.kind === 'copyExternalImageToTexture');
+  assert.deepEqual(copy.args[2], [2048, 2048]);
+
+  assert.throws(
+    () => createAtlasTextureFromImage(fake.device, summary, { width: 4096, height: 16 }),
+    /exceeds atlas maxSize/,
+  );
+  assert.throws(
+    () => createAtlasTextureFromImage(fake.device, summary, { width: 100, height: 64 }),
+    /trim-timber exceeds atlas image/,
+  );
+});
+
+test('decodeAtlasImage guards createImageBitmap and HTTP failures', async () => {
+  const fakeBitmap = { width: 2048, height: 2048 };
+  const okFetch = async () => ({ ok: true, status: 200, blob: async () => ({ kind: 'blob' }) });
+  const previous = globalThis.createImageBitmap;
+  globalThis.createImageBitmap = async () => fakeBitmap;
+  try {
+    assert.equal(await decodeAtlasImage('https://example.invalid/atlas.png', okFetch), fakeBitmap);
+  } finally {
+    if (previous === undefined) delete globalThis.createImageBitmap;
+    else globalThis.createImageBitmap = previous;
+  }
+
+  const missingFetch = async () => ({ ok: false, status: 404, blob: async () => ({}) });
+  globalThis.createImageBitmap = async () => fakeBitmap;
+  try {
+    await assert.rejects(
+      () => decodeAtlasImage('https://example.invalid/nope.png', missingFetch),
+      /HTTP 404/,
+    );
+  } finally {
+    delete globalThis.createImageBitmap;
+  }
+  await assert.rejects(
+    () => decodeAtlasImage('https://example.invalid/atlas.png', okFetch),
+    /createImageBitmap unavailable/,
+  );
+});
+
+test('committed retro-base.png is a PNG matching the atlas metadata', async () => {
+  const png = await readFile(new URL('../../../assets/textures/retro-base.png', import.meta.url));
+  assert.deepEqual([...png.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.equal(png.toString('ascii', 12, 16), 'IHDR');
+  const width = png.readUInt32BE(16);
+  const height = png.readUInt32BE(20);
+  const summary = parseAtlasMetadata(atlas());
+  assert.equal(width, summary.maxSize);
+  assert.equal(height, summary.maxSize);
+  assert.equal(png[24], 8);
+  assert.equal(png[25], 6);
 });
