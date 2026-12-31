@@ -11,9 +11,9 @@ import {
   createClearPass,
   drawClearPass,
 } from '../../../packages/renderer-webgpu/src/render.clear-pass.js';
-import { parsePackManifest, zstdDecoderAvailable } from '../../../packages/worldgen/src/pack.read.mjs';
-import { fetchPlannedChunks } from '../../../packages/worldgen/src/pack.fetch.mjs';
-import type { PackManifestSummary } from '../../../packages/worldgen/src/pack.read.mjs';
+import { parsePackManifest, zstdDecoderAvailable } from '../../../packages/worldgen/src/pack/pack.read.mjs';
+import { fetchPlannedChunks } from '../../../packages/worldgen/src/pack/pack.fetch.mjs';
+import type { PackManifestSummary } from '../../../packages/worldgen/src/pack/pack.read.mjs';
 import { buildRuntimeStatusRows, renderStatusPanel } from './status.panel.js';
 import {
   buildBuildingMesh,
@@ -34,11 +34,11 @@ import {
   loadAtlasMetadata,
 } from '../../../packages/renderer-webgpu/src/render.atlas.js';
 import type { AtlasImageData, AtlasTextureMode, LoadedAtlas } from '../../../packages/renderer-webgpu/src/render.atlas.js';
-import { STRASBOURG_PORTAL_FIXTURE } from '../../../packages/worldgen/src/interior.fixture.mjs';
-import { parsePortalFixture } from '../../../packages/worldgen/src/interior.read.mjs';
-import type { PortalFixtureSummary } from '../../../packages/worldgen/src/interior.read.mjs';
-import { evaluatePortalState, stepPortalTraversal } from '../../../packages/worldgen/src/interior.traverse.mjs';
-import type { PortalDoorState, PortalEvaluationState } from '../../../packages/worldgen/src/interior.traverse.mjs';
+import { STRASBOURG_PORTAL_FIXTURE } from '../../../packages/worldgen/src/interior/interior.fixture.mjs';
+import { parsePortalFixture } from '../../../packages/worldgen/src/interior/interior.read.mjs';
+import type { PortalFixtureSummary } from '../../../packages/worldgen/src/interior/interior.read.mjs';
+import { evaluatePortalState, stepPortalTraversal } from '../../../packages/worldgen/src/interior/interior.traverse.mjs';
+import type { PortalDoorState, PortalEvaluationState } from '../../../packages/worldgen/src/interior/interior.traverse.mjs';
 import { createPortalAudioController } from './audio.controller.js';
 import type { PortalAudioSnapshot } from './audio.controller.js';
 
@@ -480,10 +480,10 @@ if (typeof document !== 'undefined') {
 
 export { buildRuntimeStatusRows, renderStatusPanel } from './status.panel.js';
 export type { RuntimeStatusInput, StatusRow, StatusState } from './status.panel.js';
-export { zstdDecoderAvailable } from '../../../packages/worldgen/src/pack.read.mjs';
-export type { PortalFixtureSummary } from '../../../packages/worldgen/src/interior.read.mjs';
-export { evaluatePortalState, stepPortalTraversal } from '../../../packages/worldgen/src/interior.traverse.mjs';
-export type { PortalEvaluationState } from '../../../packages/worldgen/src/interior.traverse.mjs';
+export { zstdDecoderAvailable } from '../../../packages/worldgen/src/pack/pack.read.mjs';
+export type { PortalFixtureSummary } from '../../../packages/worldgen/src/interior/interior.read.mjs';
+export { evaluatePortalState, stepPortalTraversal } from '../../../packages/worldgen/src/interior/interior.traverse.mjs';
+export type { PortalEvaluationState } from '../../../packages/worldgen/src/interior/interior.traverse.mjs';
 export { createPortalAudioController } from './audio.controller.js';
 export type { PortalAudioSnapshot } from './audio.controller.js';
 export { loadAtlasMetadata, parseAtlasMetadata, decodeAtlasImage } from '../../../packages/renderer-webgpu/src/render.atlas.js';

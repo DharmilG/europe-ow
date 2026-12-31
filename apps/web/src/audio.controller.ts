@@ -1,4 +1,4 @@
-import type { PortalAudioMuffling } from '../../../packages/worldgen/src/interior.traverse.mjs';
+import type { PortalAudioMuffling } from '../../../packages/worldgen/src/interior/interior.traverse.mjs';
 
 export type AudioControllerState = 'idle' | 'ready' | 'unavailable';
 

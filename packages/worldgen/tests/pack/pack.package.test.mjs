@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import { join } from 'node:path';
 import { rm } from 'node:fs/promises';
 import os from 'os';
-import * as packPackage from './pack.package.mjs';
+import * as packPackage from '../../src/pack/pack.package.mjs';
 
 const fixedUtc = '2026-12-29T00:00:00Z';
 

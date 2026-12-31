@@ -4,8 +4,8 @@ import {
   buildSyntheticMultiTilePack,
   multiTileChunkId,
   MULTI_TILE_MANIFEST_CHUNK_ID,
-} from './tile.multi.fixture.mjs';
-import { fetchPlannedChunks } from './pack.fetch.mjs';
+} from '../../src/tile/tile.multi.fixture.mjs';
+import { fetchPlannedChunks } from '../../src/pack/pack.fetch.mjs';
 
 function rangeAwareServer(bytes) {
   const calls = [];

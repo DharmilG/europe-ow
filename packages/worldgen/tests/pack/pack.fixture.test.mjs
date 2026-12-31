@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fnv1a64Hex } from './pack.types.mjs';
+import { fnv1a64Hex } from '../../src/pack/pack.types.mjs';
 import {
   buildSyntheticPack,
   DEFAULT_FIXTURE_SPECS,
   FIXTURE_CHUNK_ENTRY_BYTES,
   FIXTURE_HEADER_BYTES,
-} from './pack.fixture.mjs';
+} from '../../src/pack/pack.fixture.mjs';
 
 test('synthetic pack layout: header + table, then contiguous payloads', () => {
   const pack = buildSyntheticPack(DEFAULT_FIXTURE_SPECS);

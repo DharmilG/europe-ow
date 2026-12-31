@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fnv1a64, fnv1a64Hex, isValidChunkId } from './pack.types.mjs';
+import { fnv1a64, fnv1a64Hex, isValidChunkId } from '../../src/pack/pack.types.mjs';
 
 test('FNV-1a 64 canonical test vectors', () => {
   assert.equal(fnv1a64Hex(''), 'cbf29ce484222325');

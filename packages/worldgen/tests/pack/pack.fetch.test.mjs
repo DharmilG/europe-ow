@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPack } from './pack.package.mjs';
-import { parsePackManifest } from './pack.read.mjs';
-import { planChunkRanges } from './pack.plan.mjs';
-import { fetchPlannedChunks, slicePlannedChunks } from './pack.fetch.mjs';
+import { buildPack } from '../../src/pack/pack.package.mjs';
+import { parsePackManifest } from '../../src/pack/pack.read.mjs';
+import { planChunkRanges } from '../../src/pack/pack.plan.mjs';
+import { fetchPlannedChunks, slicePlannedChunks } from '../../src/pack/pack.fetch.mjs';
 
 const PAYLOADS = {
   'tile:a': Buffer.from('alpha-'.repeat(120)),

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSyntheticMultiTilePack } from './tile.multi.fixture.mjs';
-import { createPackSessionState, stepPackSession } from './pack.session.mjs';
+import { buildSyntheticMultiTilePack } from '../../src/tile/tile.multi.fixture.mjs';
+import { createPackSessionState, stepPackSession } from '../../src/pack/pack.session.mjs';
 
 function rangeAwareServer(bytes) {
   const calls = [];

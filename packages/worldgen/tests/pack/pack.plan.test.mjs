@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildStrasbourgFixturePack } from './tile.pipeline.mjs';
-import { parsePackManifest } from './pack.read.mjs';
-import { planChunkRanges, rangeHeaderValue } from './pack.plan.mjs';
+import { buildStrasbourgFixturePack } from '../../src/tile/tile.pipeline.mjs';
+import { parsePackManifest } from '../../src/pack/pack.read.mjs';
+import { planChunkRanges, rangeHeaderValue } from '../../src/pack/pack.plan.mjs';
 
 const syntheticSummary = () => ({
   packId: 'synthetic-multi',

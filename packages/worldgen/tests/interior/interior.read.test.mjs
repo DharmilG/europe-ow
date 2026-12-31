@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STRASBOURG_PORTAL_FIXTURE } from './interior.fixture.mjs';
-import { parsePortalFixture } from './interior.read.mjs';
+import { STRASBOURG_PORTAL_FIXTURE } from '../../src/interior/interior.fixture.mjs';
+import { parsePortalFixture } from '../../src/interior/interior.read.mjs';
 
 const fixture = () => structuredClone(STRASBOURG_PORTAL_FIXTURE);
 

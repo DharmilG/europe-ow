@@ -4,17 +4,17 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
-import { STRASBOURG_FIXTURE_GEOJSON } from './tile.fixture.mjs';
-import { parseBuildings } from './tile.parse.mjs';
+import { STRASBOURG_FIXTURE_GEOJSON } from '../../src/tile/tile.fixture.mjs';
+import { parseBuildings } from '../../src/tile/tile.parse.mjs';
 import {
   buildTileManifest,
   ecefFromLonLatHeight,
   MAT_FLAGS_GROUND,
   MAT_FLAGS_ROOF,
   QUANTIZATION_SCALE_METERS,
-} from './tile.quantize.mjs';
+} from '../../src/tile/tile.quantize.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 
 test('ECEF of the fixture origin has Earth-radius magnitude', () => {
   const [x, y, z] = ecefFromLonLatHeight(48.585, 7.752);

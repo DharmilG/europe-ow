@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSyntheticMultiTilePack } from './tile.multi.fixture.mjs';
-import { planChunkEviction } from './pack.budget.mjs';
+import { buildSyntheticMultiTilePack } from '../../src/tile/tile.multi.fixture.mjs';
+import { planChunkEviction } from '../../src/pack/pack.budget.mjs';
 
 test('evicts oldest unpinned chunks deterministically to satisfy maxResidentChunks', () => {
   const { summary } = buildSyntheticMultiTilePack({ tileCount: 4 });

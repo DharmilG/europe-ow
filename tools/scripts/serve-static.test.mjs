@@ -4,9 +4,9 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createStaticServer, parseRangeHeader } from './serve-static.mjs';
-import { buildPack } from '../../packages/worldgen/src/pack.package.mjs';
-import { parsePackManifest } from '../../packages/worldgen/src/pack.read.mjs';
-import { fetchPlannedChunks } from '../../packages/worldgen/src/pack.fetch.mjs';
+import { buildPack } from '../../packages/worldgen/src/pack/pack.package.mjs';
+import { parsePackManifest } from '../../packages/worldgen/src/pack/pack.read.mjs';
+import { fetchPlannedChunks } from '../../packages/worldgen/src/pack/pack.fetch.mjs';
 
 const PAYLOADS = {
   'tile:a': Buffer.from('alpha-'.repeat(120)),

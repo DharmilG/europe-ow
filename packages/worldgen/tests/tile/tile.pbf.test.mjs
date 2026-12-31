@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSyntheticPbf, makeSingleBuildingPbf, SYNTHETIC_PBF_BBOX } from './tile.pbf.fixture.mjs';
-import { parseOsmPbf, readPbfBlobs } from './tile.pbf.mjs';
+import { buildSyntheticPbf, makeSingleBuildingPbf, SYNTHETIC_PBF_BBOX } from '../../src/tile/tile.pbf.fixture.mjs';
+import { parseOsmPbf, readPbfBlobs } from '../../src/tile/tile.pbf.mjs';
 
 const close = (a, b) => Math.abs(a - b) < 1e-9;
 

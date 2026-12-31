@@ -4,9 +4,9 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
-import { STRASBOURG_PORTAL_FIXTURE } from './interior.fixture.mjs';
+import { STRASBOURG_PORTAL_FIXTURE } from '../../src/interior/interior.fixture.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 
 test('portal fixture validates against frint.schema.json (ajv)', async () => {
   const schema = JSON.parse(await readFile(join(root, 'schemas', 'frint.schema.json'), 'utf8'));

@@ -21,8 +21,8 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { buildSyntheticPack, DEFAULT_FIXTURE_SPECS } from '../../packages/worldgen/src/pack.fixture.mjs';
-import { fnv1a64Hex } from '../../packages/worldgen/src/pack.types.mjs';
+import { buildSyntheticPack, DEFAULT_FIXTURE_SPECS } from '../../packages/worldgen/src/pack/pack.fixture.mjs';
+import { fnv1a64Hex } from '../../packages/worldgen/src/pack/pack.types.mjs';
 import { ABI_VERSION, createInitialSimState } from '../../packages/engine-core/src/sim.types.mjs';
 import { PLANNED_PASSES, isValidPassName } from '../../packages/renderer-webgpu/src/render.types.mjs';
 import { probeWebGpu, fallbackMessage } from '../../packages/renderer-webgpu/src/render.device.mjs';
@@ -31,26 +31,26 @@ import {
   getPassDescriptor,
   validatePassRegistry,
 } from '../../packages/renderer-webgpu/src/render.passes.mjs';
-import { STRASBOURG_FIXTURE_GEOJSON } from '../../packages/worldgen/src/tile.fixture.mjs';
+import { STRASBOURG_FIXTURE_GEOJSON } from '../../packages/worldgen/src/tile/tile.fixture.mjs';
 import {
   buildStrasbourgFixturePack,
   writeStrasbourgFixturePack,
   TILE_MANIFEST_CHUNK_ID,
   BUILDINGS_PBF_CHUNK_ID,
-} from '../../packages/worldgen/src/tile.pipeline.mjs';
-import { buildSyntheticPbf } from '../../packages/worldgen/src/tile.pbf.fixture.mjs';
-import { parseOsmPbf } from '../../packages/worldgen/src/tile.pbf.mjs';
+} from '../../packages/worldgen/src/tile/tile.pipeline.mjs';
+import { buildSyntheticPbf } from '../../packages/worldgen/src/tile/tile.pbf.fixture.mjs';
+import { parseOsmPbf } from '../../packages/worldgen/src/tile/tile.pbf.mjs';
 import {
   parsePackHeader,
   readChunkPayload,
   verifyPackPayloads,
   buildPack,
   hasZstdSupport,
-} from '../../packages/worldgen/src/pack.package.mjs';
-import { STRASBOURG_PORTAL_FIXTURE } from '../../packages/worldgen/src/interior.fixture.mjs';
-import { parsePackManifest } from '../../packages/worldgen/src/pack.read.mjs';
-import { parsePortalFixture } from '../../packages/worldgen/src/interior.read.mjs';
-import { planChunkRanges, rangeHeaderValue } from '../../packages/worldgen/src/pack.plan.mjs';
+} from '../../packages/worldgen/src/pack/pack.package.mjs';
+import { STRASBOURG_PORTAL_FIXTURE } from '../../packages/worldgen/src/interior/interior.fixture.mjs';
+import { parsePackManifest } from '../../packages/worldgen/src/pack/pack.read.mjs';
+import { parsePortalFixture } from '../../packages/worldgen/src/interior/interior.read.mjs';
+import { planChunkRanges, rangeHeaderValue } from '../../packages/worldgen/src/pack/pack.plan.mjs';
 import {
   checkStyleLock,
   findMissingLuts,

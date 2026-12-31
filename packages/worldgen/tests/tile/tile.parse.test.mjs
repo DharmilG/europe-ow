@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STRASBOURG_FIXTURE_GEOJSON } from './tile.fixture.mjs';
-import { parseBuildings } from './tile.parse.mjs';
+import { STRASBOURG_FIXTURE_GEOJSON } from '../../src/tile/tile.fixture.mjs';
+import { parseBuildings } from '../../src/tile/tile.parse.mjs';
 
 test('parses the inline Strasbourg fixture', () => {
   const { origin, buildings } = parseBuildings(STRASBOURG_FIXTURE_GEOJSON);

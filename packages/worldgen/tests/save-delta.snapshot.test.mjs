@@ -4,11 +4,11 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
-import { STRASBOURG_PORTAL_FIXTURE } from './interior.fixture.mjs';
-import { parsePortalFixture } from './interior.read.mjs';
-import { evaluatePortalState, stepPortalTraversal } from './interior.traverse.mjs';
-import { buildSyntheticMultiTilePack } from './tile.multi.fixture.mjs';
-import { stepPackSession } from './pack.session.mjs';
+import { STRASBOURG_PORTAL_FIXTURE } from '../src/interior/interior.fixture.mjs';
+import { parsePortalFixture } from '../src/interior/interior.read.mjs';
+import { evaluatePortalState, stepPortalTraversal } from '../src/interior/interior.traverse.mjs';
+import { buildSyntheticMultiTilePack } from '../src/tile/tile.multi.fixture.mjs';
+import { stepPackSession } from '../src/pack/pack.session.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 

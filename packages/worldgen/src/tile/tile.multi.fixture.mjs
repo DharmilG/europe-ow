@@ -1,5 +1,5 @@
-import { buildPack } from './pack.package.mjs';
-import { parsePackManifest } from './pack.read.mjs';
+import { buildPack } from '../pack/pack.package.mjs';
+import { parsePackManifest } from '../pack/pack.read.mjs';
 
 export const MULTI_TILE_PACK_ID = 'multi-tile-test';
 export const MULTI_TILE_MANIFEST_CHUNK_ID = 'multi-tile:manifest';

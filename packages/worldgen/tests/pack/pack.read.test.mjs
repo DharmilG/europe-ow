@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildStrasbourgFixturePack } from './tile.pipeline.mjs';
-import { STRASBOURG_FIXTURE_GEOJSON } from './tile.fixture.mjs';
-import { parsePackManifest, extractChunkPayload, zstdDecoderAvailable } from './pack.read.mjs';
-import { buildPack } from './pack.package.mjs';
+import { buildStrasbourgFixturePack } from '../../src/tile/tile.pipeline.mjs';
+import { STRASBOURG_FIXTURE_GEOJSON } from '../../src/tile/tile.fixture.mjs';
+import { parsePackManifest, extractChunkPayload, zstdDecoderAvailable } from '../../src/pack/pack.read.mjs';
+import { buildPack } from '../../src/pack/pack.package.mjs';
 
 const sidecar = () =>
   structuredClone(

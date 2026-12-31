@@ -10,9 +10,9 @@ import {
   TILE_MANIFEST_CHUNK_ID,
   BUILDINGS_GEOJSON_CHUNK_ID,
   BUILDINGS_PBF_CHUNK_ID,
-} from './tile.pipeline.mjs';
-import { buildSyntheticPbf } from './tile.pbf.fixture.mjs';
-import { parsePackHeader, readChunkPayload } from './pack.package.mjs';
+} from '../../src/tile/tile.pipeline.mjs';
+import { buildSyntheticPbf } from '../../src/tile/tile.pbf.fixture.mjs';
+import { parsePackHeader, readChunkPayload } from '../../src/pack/pack.package.mjs';
 
 const CREATED = '2026-12-28T00:00:00Z';
 

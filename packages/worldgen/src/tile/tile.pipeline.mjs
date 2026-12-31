@@ -2,7 +2,7 @@ import { STRASBOURG_FIXTURE_GEOJSON } from './tile.fixture.mjs';
 import { parseBuildings } from './tile.parse.mjs';
 import { parseOsmPbf } from './tile.pbf.mjs';
 import { buildTileManifest } from './tile.quantize.mjs';
-import { buildPack, writePackFiles } from './pack.package.mjs';
+import { buildPack, writePackFiles } from '../pack/pack.package.mjs';
 
 export const FIXTURE_PACK_ID = 'strasbourg-fix';
 

@@ -15,7 +15,7 @@
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseHeaderBbox, parseOsmPbf, readPbfBlobs } from '../../packages/worldgen/src/tile.pbf.mjs';
+import { parseHeaderBbox, parseOsmPbf, readPbfBlobs } from '../../packages/worldgen/src/tile/tile.pbf.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const REQUESTED_BBOX = { minLon: 7.7, minLat: 48.55, maxLon: 7.82, maxLat: 48.63 };

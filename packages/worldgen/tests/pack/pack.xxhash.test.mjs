@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { xxh64, xxh64Hex } from './pack.xxhash.mjs';
+import { xxh64, xxh64Hex } from '../../src/pack/pack.xxhash.mjs';
 
 const VECTORS = [
   ['empty', new Uint8Array(0), 0n, 'ef46db3751d8e999'],
