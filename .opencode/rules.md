@@ -43,7 +43,10 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    source files into domain subfolders and moves unit tests into mirrored
    `tests/` folders across packages. Stage 21 (2026-12-31) adds a
    real-HTTP 206 multi-tile session integration test and aligns layout
-   docs with Stage 20.
+   docs with Stage 20. Stage 22 (2026-12-31) adds a deterministic
+   multi-tile manifest session helper, an opt-in save-delta snapshot
+   preview control below the canvas (default `strasbourg-fix` boot and
+   HUD untouched), and a non-blocking release-readiness check.
    Still gated: final art/texture sampling, live portal traversal/audio
    runtime, C++ sim loop, real .pbf streaming (see §6).
 

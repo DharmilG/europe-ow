@@ -25,7 +25,10 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    Stage 20 (2026-12-31): source grouped into domain subfolders and tests
    moved into mirrored `tests/` folders across packages; Stage 21
    (2026-12-31): real-HTTP 206 multi-tile session integration test and
-   layout doc sync. Beyond
+   layout doc sync; Stage 22 (2026-12-31): deterministic multi-tile
+   manifest session helper, opt-in save-delta snapshot preview control
+   (default boot/HUD unchanged), and non-blocking release-readiness
+   check. Beyond
    that, real slice content stays gated until separately approved: final
    art, live traversal/audio runtime, compiled C++ core, real .pbf
    streaming.
