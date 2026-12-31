@@ -10,7 +10,10 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    Stage 10 (maintainer 2026-12-31): bounded multi-tile range-planning
    contract + atlas-metadata status (no texture sampling yet); Stage 11
    (maintainer 2026-12-31): that planner wired into the page's pack fetch
-   (validated 206 ranges / safe 200 fallback). Beyond
+   (validated 206 ranges / safe 200 fallback); and Stage 12 (maintainer
+   2026-12-31): validated atlas bound into the building pass with an
+   explicit placeholder fallback (no real sampling until final art).
+   Beyond
    that, real slice content stays gated until separately approved: final
    art, live traversal/audio runtime, compiled C++ core, real .pbf
    streaming.

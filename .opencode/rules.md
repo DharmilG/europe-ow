@@ -28,6 +28,9 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    contract (worldgen-side) and atlas-metadata status on that page.
    Stage 11 (2026-12-31) additionally approves wiring that planner into
    the page's pack fetch (validated 206 ranges, safe 200 fallback).
+   Stage 12 (2026-12-31) approves binding the validated atlas metadata
+   into the building pass on that page (explicit placeholder fallback;
+   no real texture sampling until final art).
    Still gated: final art/texture sampling, live portal traversal/audio
    runtime, C++ sim loop, real .pbf streaming (see §6).
 
