@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+// Deterministic retro-base atlas texture: paints the regions declared in
+// assets/textures/retro-base.atlas.json (brick courses, timber planks) in
+// the retro-base LUT palette tones. Outside regions stays transparent.
+import { deflateSync } from 'node:zlib';
+import { readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const atlas = JSON.parse(
+  await readFile(join(root, 'assets', 'textures', 'retro-base.atlas.json'), 'utf8'),
+);
+const SIZE = atlas.maxSize;
+if (!Number.isInteger(SIZE) || SIZE <= 0) throw new Error(`atlas maxSize invalid: ${SIZE}`);
+
+const CRC_TABLE = (() => {
+  const table = new Int32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c;
+  }
+  return table;
+})();
+
+function crc32(buffer) {
+  let crc = 0xffffffff;
+  for (const byte of buffer) crc = CRC_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function chunk(type, data) {
+  const out = Buffer.alloc(12 + data.length);
+  out.writeUInt32BE(data.length, 0);
+  out.write(type, 4, 'ascii');
+  data.copy(out, 8);
+  out.writeUInt32BE(crc32(out.subarray(4, 8 + data.length)), 8 + data.length);
+  return out;
+}
+
+const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const BRICK_A = hex('#a97c50');
+const BRICK_B = hex('#8f6844');
+const BRICK_DARK = hex('#6b4f3a');
+const MORTAR = hex('#d9c9a8');
+const TIMBER_A = hex('#6b4f3a');
+const TIMBER_B = hex('#7d5a40');
+const TIMBER_SEAM = hex('#3a2e39');
+
+const pixels = new Uint8Array(SIZE * SIZE * 4); // transparent black outside regions
+function setPx(x, y, [r, g, b]) {
+  const i = (y * SIZE + x) * 4;
+  pixels[i] = r;
+  pixels[i + 1] = g;
+  pixels[i + 2] = b;
+  pixels[i + 3] = 255;
+}
+
+function hash2(x, y) {
+  let h = (x * 374761393 + y * 668265263) | 0;
+  h = (h ^ (h >> 13)) | 0;
+  h = Math.imul(h, 1274126177);
+  return ((h ^ (h >> 16)) >>> 0) / 4294967295;
+}
+
+function paintBrick(region) {
+  const courseH = 8;
+  const brickW = 16;
+  for (let y = region.y; y < region.y + region.height; y++) {
+    const row = Math.floor((y - region.y) / courseH);
+    const inMortarRow = (y - region.y) % courseH === courseH - 1;
+    const offset = row % 2 === 0 ? 0 : brickW / 2;
+    for (let x = region.x; x < region.x + region.width; x++) {
+      const brickIndex = Math.floor((x - region.x + offset) / brickW);
+      const inJoint = (x - region.x + offset) % brickW === 0;
+      if (inMortarRow || inJoint) {
+        setPx(x, y, MORTAR);
+      } else {
+        const shade = hash2(brickIndex * 7 + 1, row * 13 + 5);
+        setPx(x, y, shade < 0.18 ? BRICK_DARK : brickIndex % 2 === 0 ? BRICK_A : BRICK_B);
+      }
+    }
+  }
+}
+
+function paintTimber(region) {
+  const plankW = 8;
+  for (let y = region.y; y < region.y + region.height; y++) {
+    for (let x = region.x; x < region.x + region.width; x++) {
+      const plank = Math.floor((x - region.x) / plankW);
+      const inSeam = (x - region.x) % plankW === 0;
+      if (inSeam) {
+        setPx(x, y, TIMBER_SEAM);
+      } else {
+        const grain = hash2(plank * 31 + 3, y * 3 + (x % plankW) * 101);
+        setPx(x, y, grain < 0.08 ? TIMBER_SEAM : plank % 2 === 0 ? TIMBER_A : TIMBER_B);
+      }
+    }
+  }
+}
+
+const painters = new Map([
+  ['trim-brick', paintBrick],
+  ['trim-timber', paintTimber],
+]);
+for (const region of atlas.regions) {
+  const paint = painters.get(region.name);
+  if (!paint) throw new Error(`no painter for atlas region: ${region.name}`);
+  paint(region);
+}
+
+const stride = SIZE * 4 + 1;
+const raw = Buffer.alloc(stride * SIZE);
+for (let y = 0; y < SIZE; y++) {
+  raw[y * stride] = 0; // filter: none
+  Buffer.from(pixels.buffer, y * SIZE * 4, SIZE * 4).copy(raw, y * stride + 1);
+}
+
+const ihdr = Buffer.alloc(13);
+ihdr.writeUInt32BE(SIZE, 0);
+ihdr.writeUInt32BE(SIZE, 4);
+ihdr[8] = 8; // bit depth
+ihdr[9] = 6; // color type RGBA
+
+const png = Buffer.concat([
+  Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+  chunk('IHDR', ihdr),
+  chunk('IDAT', deflateSync(raw, { level: 9 })),
+  chunk('IEND', Buffer.alloc(0)),
+]);
+
+const outPath = join(root, 'assets', 'textures', `${atlas.id}.png`);
+await writeFile(outPath, png);
+console.log(`wrote ${outPath}: ${SIZE}x${SIZE} RGBA PNG, ${png.length} bytes`);
