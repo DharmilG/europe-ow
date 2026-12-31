@@ -36,6 +36,7 @@ import {
 import { resolveViewMode } from './shell/view.mode.js';
 import type { SliceViewMode } from './shell/view.mode.js';
 import { buildMarketCourtyardManifest } from '../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
+import { buildCourtyardMinimapMarkers } from './ui/minimap.markers.js';
 import {
   buildBuildingMesh,
   withPlazaGroundQuad,
@@ -99,6 +100,7 @@ export function bootShell(
     const minimap = document.createElement('div');
     minimap.className = 'minimap-widget';
     minimap.setAttribute('aria-label', 'Minimap');
+    renderMinimapMarkers(minimap, 0, 0);
     root.appendChild(minimap);
   }
   if (hud.currency && options.wallet) {
@@ -227,6 +229,20 @@ export async function loadPackBinary(url: string, expectedBytes: number): Promis
  * (building.surface.wgsl|failed). Never throws; every failure appends
  * exactly one explanatory line so the host page stays self-describing.
  */
+function renderMinimapMarkers(container: HTMLElement, targetX: number, targetY: number): void {
+  const snapshot = buildCourtyardMinimapMarkers(targetX, targetY);
+  container.replaceChildren();
+  for (const marker of snapshot.markers) {
+    const dot = document.createElement('span');
+    dot.className = `minimap-dot minimap-dot-${marker.kind}`;
+    dot.title = marker.label;
+    dot.style.left = `${marker.nx * 100}%`;
+    dot.style.top = `${marker.ny * 100}%`;
+    container.appendChild(dot);
+  }
+  container.dataset.nearStall = String(snapshot.nearBretzelStall);
+}
+
 export async function bootPackScene(
   root: HTMLElement,
   options: {
@@ -322,6 +338,8 @@ export async function bootPackScene(
           drawBuildingPass(device, context, pass, orbit);
           root.dataset.orbitRedraws = String(orbitControls?.redrawCount ?? 0);
           root.dataset.orbitTarget = `${orbit.targetX ?? 0},${orbit.targetY ?? 0}`;
+          const minimap = root.querySelector<HTMLElement>('.minimap-widget');
+          if (minimap) renderMinimapMarkers(minimap, orbit.targetX ?? 0, orbit.targetY ?? 0);
           renderSceneStatus(formatCameraPan(orbit));
         } catch {
           root.dataset.webgpuPass = 'failed';
