@@ -5,7 +5,11 @@
   "maxSize": 2048,
   "regions": [
     { "name": "trim-brick", "x": 0, "y": 0, "width": 64, "height": 64 },
-    { "name": "trim-timber", "x": 64, "y": 0, "width": 64, "height": 64 }
+    { "name": "trim-timber", "x": 64, "y": 0, "width": 64, "height": 64 },
+    { "name": "plaster-cream", "x": 128, "y": 0, "width": 64, "height": 64 },
+    { "name": "roof-terracotta", "x": 192, "y": 0, "width": 64, "height": 64 },
+    { "name": "plaza-cobble", "x": 256, "y": 0, "width": 64, "height": 64 },
+    { "name": "awning-striped", "x": 320, "y": 0, "width": 64, "height": 64 }
   ],
   "note": "Starter atlas manifest (Step 3): two regions proving the asset-lint field contract. status stays \"placeholder\" until real art lands; the final .png atlas sits next to this file and regions must fit within maxSize and style-lock texel budgets."
 }

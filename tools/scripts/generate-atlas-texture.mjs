@@ -100,9 +100,64 @@ function paintTimber(region) {
   }
 }
 
+function paintPlaster(region) {
+  const a = hex('#efe2c6');
+  const b = hex('#e3d1ac');
+  for (let y = region.y; y < region.y + region.height; y++) {
+    for (let x = region.x; x < region.x + region.width; x++) {
+      setPx(x, y, hash2(x * 3, y * 5) < 0.35 ? b : a);
+    }
+  }
+}
+
+function paintTerracotta(region) {
+  const a = hex('#b8563a');
+  const b = hex('#9c442c');
+  const seam = hex('#5c2618');
+  for (let y = region.y; y < region.y + region.height; y++) {
+    const row = Math.floor((y - region.y) / 8);
+    const inRow = (y - region.y) % 8 === 7;
+    const off = (row % 2) * 4;
+    for (let x = region.x; x < region.x + region.width; x++) {
+      const col = (x - region.x + off) % 8;
+      setPx(x, y, inRow || col === 0 ? seam : hash2(x, row * 17) < 0.45 ? b : a);
+    }
+  }
+}
+
+function paintCobble(region) {
+  const a = hex('#8b8378');
+  const b = hex('#76726c');
+  const joint = hex('#4a4642');
+  for (let y = region.y; y < region.y + region.height; y++) {
+    const row = Math.floor((y - region.y) / 8);
+    const inY = (y - region.y) % 8 === 0;
+    const off = (row % 2) * 6;
+    for (let x = region.x; x < region.x + region.width; x++) {
+      const inX = (x - region.x + off) % 12 === 0;
+      setPx(x, y, inX || inY ? joint : hash2(x >> 2, y >> 2) < 0.5 ? a : b);
+    }
+  }
+}
+
+function paintAwning(region) {
+  const red = hex('#c9483b');
+  const cream = hex('#f2e6cf');
+  for (let y = region.y; y < region.y + region.height; y++) {
+    for (let x = region.x; x < region.x + region.width; x++) {
+      const stripe = Math.floor((x - region.x) / 8) % 2 === 0;
+      setPx(x, y, stripe ? red : cream);
+    }
+  }
+}
+
 const painters = new Map([
   ['trim-brick', paintBrick],
   ['trim-timber', paintTimber],
+  ['plaster-cream', paintPlaster],
+  ['roof-terracotta', paintTerracotta],
+  ['plaza-cobble', paintCobble],
+  ['awning-striped', paintAwning],
 ]);
 for (const region of atlas.regions) {
   const paint = painters.get(region.name);
