@@ -79,12 +79,40 @@ export function eatMarketItem(state: MarketState): { ok: boolean; state: MarketS
   };
 }
 
+export function sellMarketItem(
+  state: MarketState,
+  item: MarketItem = MARKET_STALL_ITEM,
+): { ok: boolean; state: MarketState } {
+  if (state.inventoryCount < 1) {
+    return { ok: false, state: { ...state, lastReason: 'none-held' } };
+  }
+  const credit = Math.round(item.priceMinorUnits * 0.7);
+  const tx: MarketTransaction = {
+    amountMinorUnits: credit,
+    reason: 'sale',
+    itemRef: item.itemRef,
+  };
+  return {
+    ok: true,
+    state: {
+      balanceMinorUnits: state.balanceMinorUnits + credit,
+      currency: state.currency,
+      inventoryCount: state.inventoryCount - 1,
+      transactions: [...state.transactions, tx],
+      lastReason: 'sale',
+    },
+  };
+}
+
 export function formatMarketPrompt(
   state: MarketState,
   item: MarketItem = MARKET_STALL_ITEM,
+  options: { nearStall?: boolean } = {},
 ): string {
+  if (options.nearStall === false) return '';
   if (state.inventoryCount > 0) {
-    return `[F] Eat ${item.label} (${state.inventoryCount})`;
+    const sellPrice = `${(Math.round(item.priceMinorUnits * 0.7) / 100).toFixed(2)} ${state.currency}`;
+    return `[F] Eat ${item.label} (${state.inventoryCount}) · [Q] Sell (${sellPrice})`;
   }
   const price = `${(item.priceMinorUnits / 100).toFixed(2)} ${state.currency}`;
   if (state.balanceMinorUnits >= item.priceMinorUnits) {

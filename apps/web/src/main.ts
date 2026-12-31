@@ -26,6 +26,7 @@ import {
   eatMarketItem,
   formatMarketPrompt,
   MARKET_STALL_ITEM,
+  sellMarketItem,
 } from './ui/market.action.js';
 import { formatCameraPan, formatPortalStatusLine } from './ui/readout.format.js';
 import {
@@ -40,6 +41,7 @@ import { buildCourtyardMinimapMarkers } from './ui/minimap.markers.js';
 import {
   buildBuildingMesh,
   withPlazaGroundQuad,
+  withPlayerMarker,
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
 import type { FrtileManifestJson } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
 import {
@@ -281,7 +283,9 @@ export async function bootPackScene(
       : manifest;
     root.dataset.sceneSource = options.useCourtyard ? 'courtyard-8' : 'strasbourg-fix';
     const rawMesh = buildBuildingMesh(sceneManifest, options.atlas?.summary);
-    const mesh = options.useCourtyard ? withPlazaGroundQuad(rawMesh, 12) : rawMesh;
+    const mesh = options.useCourtyard
+      ? withPlayerMarker(withPlazaGroundQuad(rawMesh, 12), 0, 0)
+      : rawMesh;
     root.dataset.packScene = 'ready';
 
     const gpu = (globalThis.navigator as unknown as { gpu?: GPU } | undefined)?.gpu;
@@ -525,9 +529,15 @@ export function bootSnapshotPreview(
   root.dataset.marketLastReason = market.lastReason;
   root.dataset.marketInventory = String(market.inventoryCount);
 
+  const isNearStall = () => (root.querySelector<HTMLElement>('.minimap-widget')?.dataset.nearStall ?? 'true') === 'true';
   const prompt = document.createElement('p');
   prompt.className = 'stall-prompt';
-  prompt.textContent = formatMarketPrompt(market, MARKET_STALL_ITEM);
+  const syncPrompt = () => {
+    const text = formatMarketPrompt(market, MARKET_STALL_ITEM, { nearStall: isNearStall() });
+    prompt.textContent = text;
+    prompt.hidden = text === '';
+  };
+  syncPrompt();
 
   const controls = document.createElement('div');
   controls.className = 'snapshot-preview-controls';
@@ -565,7 +575,7 @@ export function bootSnapshotPreview(
   const syncMarketUi = () => {
     root.dataset.marketLastReason = market.lastReason;
     root.dataset.marketInventory = String(market.inventoryCount);
-    prompt.textContent = formatMarketPrompt(market, MARKET_STALL_ITEM);
+    syncPrompt();
     const currencyWidget = root.querySelector<HTMLElement>('.currency-widget');
     if (currencyWidget) {
       currencyWidget.textContent = formatCurrency({
@@ -577,12 +587,20 @@ export function bootSnapshotPreview(
   };
 
   const triggerBuy = () => {
+    if (!isNearStall()) return;
     market = buyMarketItem(market, MARKET_STALL_ITEM).state;
     syncMarketUi();
   };
 
   const triggerEat = () => {
+    if (!isNearStall()) return;
     market = eatMarketItem(market).state;
+    syncMarketUi();
+  };
+
+  const triggerSell = () => {
+    if (!isNearStall()) return;
+    market = sellMarketItem(market, MARKET_STALL_ITEM).state;
     syncMarketUi();
   };
 
@@ -601,6 +619,9 @@ export function bootSnapshotPreview(
       } else if (event.key === 'f' || event.key === 'F') {
         event.preventDefault();
         triggerEat();
+      } else if (event.key === 'q' || event.key === 'Q') {
+        event.preventDefault();
+        triggerSell();
       }
     });
   }

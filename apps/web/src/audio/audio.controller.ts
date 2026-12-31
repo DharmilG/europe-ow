@@ -17,11 +17,29 @@ export interface BiquadFilterNodeLike {
   connect(target: unknown): unknown;
 }
 
+export type AudioCueKind = 'step' | 'near-stall' | 'buy' | 'sell' | 'eat';
+
+const CUE_FREQ_HZ: Readonly<Record<AudioCueKind, number>> = {
+  step: 140,
+  'near-stall': 520,
+  buy: 660,
+  sell: 780,
+  eat: 440,
+};
+
 export interface AudioContextLike {
   state: string;
+  currentTime?: number;
   destination: unknown;
   createGain(): GainNodeLike;
   createBiquadFilter(): BiquadFilterNodeLike;
+  createOscillator?: () => {
+    type: OscillatorType;
+    frequency: AudioParamLike;
+    connect(target: unknown): unknown;
+    start(when?: number): void;
+    stop(when?: number): void;
+  };
   resume(): Promise<void>;
 }
 
@@ -130,5 +148,23 @@ export function createPortalAudioController(
     };
   }
 
-  return { unlock, applyMuffling, getState };
+  function playCue(kind: AudioCueKind): boolean {
+    if (state !== 'ready' || muted || !ctx || !filterNode || !ctx.createOscillator) {
+      return false;
+    }
+    try {
+      const osc = ctx.createOscillator();
+      osc.type = kind === 'step' ? 'triangle' : 'sine';
+      osc.frequency.value = CUE_FREQ_HZ[kind];
+      osc.connect(filterNode);
+      const now = ctx.currentTime ?? 0;
+      osc.start(now);
+      osc.stop(now + 0.08);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  return { unlock, applyMuffling, playCue, getState };
 }

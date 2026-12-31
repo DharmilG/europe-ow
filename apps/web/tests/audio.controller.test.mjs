@@ -101,3 +101,24 @@ test('applyMuffling updates unlocked gain and cutoff without leaving muted state
   assert.equal(fake.gainParam.value, 0.1585);
   assert.equal(fake.freqParam.value, mufflingDbToCutoffHz(16));
 });
+
+test('playCue stays silent until unlocked and triggers short one-shot oscillator', async () => {
+  const fake = fakeContext();
+  const played = [];
+  fake.context.currentTime = 1;
+  fake.context.createOscillator = () => ({
+    type: 'sine',
+    frequency: { value: 0 },
+    connect: () => {},
+    start: (t) => played.push(['start', t]),
+    stop: (t) => played.push(['stop', t]),
+  });
+  const ctrl = createPortalAudioController(
+    { zoneIds: ['hall'], mufflingDb: 16, effectiveDb: 16, gain: 0.1585, occlusion: 'solid' },
+    { createContext: () => fake.context },
+  );
+  assert.equal(ctrl.playCue('buy'), false);
+  await ctrl.unlock();
+  assert.equal(ctrl.playCue('buy'), true);
+  assert.equal(played.length, 2);
+});
