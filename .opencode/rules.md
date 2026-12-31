@@ -83,6 +83,12 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    (`viewProjForMode`), adds a 4×4 cobblestone plaza grid with pitched
    terracotta roofs, stall awnings, and a central lantern pedestal, and
    adds flat-shaded sun/hemisphere lighting with twilight horizon fog.
+   Stage 31 (2027-01-01) aligns all courtyard roofs and stall awnings to
+   audited building bounds, expands `retro-base` with Alsatian regions
+   (`plaster-cream`, `roof-terracotta`, `plaza-cobble`,
+   `awning-striped`), guards transparent atlas texels in
+   `building.surface.wgsl`, and moves POV spawn to `(4, -5)` facing
+   azimuth `-145` down the open plaza lane.
    Still gated: final art/texture sampling, live portal traversal/audio
    runtime, C++ sim loop, real .pbf streaming (see §6).
 

@@ -60,7 +60,11 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    height), 4×4 cobblestone plaza grid, pitched terracotta roofs +
    colored stall awnings + central lantern pedestal, and flat-shaded
    sun/hemisphere lighting with twilight horizon fog in
-   `building.surface.wgsl`. Beyond
+   `building.surface.wgsl`; Stage 31 (2027-01-01): audited courtyard
+   bounds with aligned roofs/awnings, Alsatian procedural atlas regions
+   (`plaster-cream`, `roof-terracotta`, `plaza-cobble`,
+   `awning-striped`), transparent-texel alpha guard in WGSL, and open
+   market-lane POV spawn `(4, -5)` at azimuth `-145`. Beyond
    that, real slice content stays gated until separately approved: final
    art, live traversal/audio runtime, compiled C++ core, real .pbf
    streaming.
