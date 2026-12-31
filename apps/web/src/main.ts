@@ -11,7 +11,8 @@ import {
   createClearPass,
   drawClearPass,
 } from '../../../packages/renderer-webgpu/src/render.clear-pass.js';
-import { parsePackManifest, extractChunkPayload, zstdDecoderAvailable } from '../../../packages/worldgen/src/pack.read.mjs';
+import { parsePackManifest, zstdDecoderAvailable } from '../../../packages/worldgen/src/pack.read.mjs';
+import { fetchPlannedChunks } from '../../../packages/worldgen/src/pack.fetch.mjs';
 import type { PackManifestSummary } from '../../../packages/worldgen/src/pack.read.mjs';
 import { buildRuntimeStatusRows, renderStatusPanel } from './status.panel.js';
 import {
@@ -160,6 +161,8 @@ export interface PackSceneResult {
   drew: boolean;
   zstdDecoded: boolean;
   orbitControls: OrbitControlsHandle | null;
+  rangeCount: number;
+  rangeStatus: string;
 }
 
 /** Fetch the .frpak binary and verify it matches the sidecar byteLength. */
@@ -191,13 +194,23 @@ export async function bootPackScene(
   const canvas = options.canvas ?? root.querySelector<HTMLCanvasElement>('canvas');
   try {
     const summary = await loadPackManifest(options.manifestUrl);
-    const bytes = await loadPackBinary(options.binaryUrl, summary.byteLength);
     const manifestChunk = summary.chunks.find((c) => c.id === TILE_MANIFEST_CHUNK_ID);
     if (!manifestChunk) {
       throw new Error(`pack has no ${TILE_MANIFEST_CHUNK_ID} chunk`);
     }
+    const fetched = await fetchPlannedChunks({
+      url: options.binaryUrl,
+      summary,
+      chunkIds: [TILE_MANIFEST_CHUNK_ID],
+    });
+    const manifestPayload = fetched.chunks.get(TILE_MANIFEST_CHUNK_ID);
+    if (!manifestPayload) throw new Error('range fetch returned no tile-manifest payload');
+    const rangeStatus = fetched.requests.map((r) => r.status).join(',');
+    root.dataset.packRanges = String(fetched.plan.ranges.length);
+    root.dataset.packRangeStatus = rangeStatus;
+    const rangeSummary = `${fetched.plan.ranges.length} bounded range request(s) (HTTP ${rangeStatus})`;
     const manifest = JSON.parse(
-      new TextDecoder().decode(extractChunkPayload(bytes, manifestChunk)),
+      new TextDecoder().decode(manifestPayload),
     ) as FrtileManifestJson;
     const zstdDecoded = manifestChunk.codec === 'zstd';
     const mesh = buildBuildingMesh(manifest);
@@ -211,7 +224,7 @@ export async function bootPackScene(
       const status = document.createElement('p');
       status.className = 'pack-scene pack-scene-skipped';
       status.textContent =
-        `Pack loaded (${mesh.buildingCount} buildings, ${mesh.vertexCount} vertices) — GPU unavailable, footprint draw skipped.`;
+        `Pack loaded (${mesh.buildingCount} buildings, ${mesh.vertexCount} vertices) via ${rangeSummary} — GPU unavailable, footprint draw skipped.`;
       root.appendChild(status);
       return {
         packId: summary.packId,
@@ -220,6 +233,8 @@ export async function bootPackScene(
         drew: false,
         zstdDecoded,
         orbitControls: null,
+        rangeCount: fetched.plan.ranges.length,
+        rangeStatus,
       };
     }
 
@@ -247,7 +262,7 @@ export async function bootPackScene(
 
     const status = document.createElement('p');
     status.className = 'pack-scene pack-scene-ready';
-    status.textContent = `${mesh.buildingCount} buildings · ${mesh.vertexCount} vertices drawn via ${BUILDING_PASS_NAME} (pack ${summary.packId}). Drag to orbit · wheel to zoom · double-click or R resets.`;
+    status.textContent = `${mesh.buildingCount} buildings · ${mesh.vertexCount} vertices drawn via ${BUILDING_PASS_NAME} (pack ${summary.packId}, ${rangeSummary}). Drag to orbit · wheel to zoom · double-click or R resets.`;
     root.appendChild(status);
     return {
       packId: summary.packId,
@@ -256,6 +271,8 @@ export async function bootPackScene(
       drew: true,
       zstdDecoded,
       orbitControls,
+      rangeCount: fetched.plan.ranges.length,
+      rangeStatus,
     };
   } catch (error) {
     root.dataset.packScene = 'failed';

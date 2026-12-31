@@ -58,6 +58,8 @@
       // draw the quantized building footprints once via
       // building.surface.wgsl. Sets data-pack-scene and, on success,
       // data-webgpu-pass. Graceful fallback on GPU or pack failure.
+      // Stage 11: the chunk is fetched via the bounded range planner
+      // (data-pack-ranges / data-pack-range-status report the plan).
       const scene = await bootPackScene(host, {
         canvas,
         probe: gpuProbe,
