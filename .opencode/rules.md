@@ -67,6 +67,11 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    courtyard mesh and a subtle plaza ground quad into the default WebGPU
    pass (preserving the `strasbourg-fix` HTTP 206 fetch) and renders
    courtyard stall/player markers inside the bottom-left minimap.
+   Stage 27 (2026-12-31) diversifies courtyard building heights (1–5
+   levels) with a warm-stone plaza quad, adds a deterministic player
+   entity with circle-vs-AABB collision and avatar marker, gates
+   `[E]`/`[F]`/`[Q]` buy/eat/sell prompts to stall proximity, and adds
+   gesture-gated one-shot Web Audio cues.
    Still gated: final art/texture sampling, live portal traversal/audio
    runtime, C++ sim loop, real .pbf streaming (see §6).
 

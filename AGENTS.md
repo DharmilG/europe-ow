@@ -45,7 +45,11 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    while preserving `strasbourg-fix`; Stage 26 (2026-12-31): wires the
    8-building courtyard mesh + plaza ground quad into the default
    WebGPU pass (`strasbourg-fix` still fetched over HTTP 206) and adds
-   courtyard stall/player markers on the bottom-left minimap. Beyond
+   courtyard stall/player markers on the bottom-left minimap; Stage 27
+   (2026-12-31): distinct 1–5 level courtyard heights and warm-stone
+   plaza quad, deterministic player entity with circle-vs-AABB collision
+   and pyramid avatar marker, proximity-gated `[E]`/`[F]`/`[Q]` buy/eat/
+   sell prompts, and gesture-gated one-shot Web Audio cues. Beyond
    that, real slice content stays gated until separately approved: final
    art, live traversal/audio runtime, compiled C++ core, real .pbf
    streaming.
