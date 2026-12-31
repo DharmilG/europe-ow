@@ -21,6 +21,11 @@ import {
   validateSaveDeltaShape,
 } from './ui/snapshot.preview.js';
 import {
+  buyMarketItem,
+  createMarketState,
+  MARKET_STALL_ITEM,
+} from './ui/market.action.js';
+import {
   buildBuildingMesh,
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
 import type { FrtileManifestJson } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
@@ -449,13 +454,29 @@ export function bootSnapshotPreview(
   options: {
     packSummary: PackManifestSummary | null;
     portalSummary: PortalFixtureSummary | null;
+    initialBalanceMinorUnits?: number;
+    currency?: string;
     autoInspect?: boolean;
   },
 ): void {
+  let market = createMarketState(
+    options.initialBalanceMinorUnits ?? 2350,
+    options.currency ?? 'EUR',
+  );
+
   const line = document.createElement('p');
   line.className = 'snapshot-debug';
   line.textContent = 'snapshot idle (opt-in)';
   root.dataset.snapshotState = 'idle';
+  root.dataset.marketLastReason = market.lastReason;
+
+  const controls = document.createElement('div');
+  controls.className = 'snapshot-preview-controls';
+
+  const buyButton = document.createElement('button');
+  buyButton.type = 'button';
+  buyButton.className = 'market-buy-button';
+  buyButton.textContent = `Buy ${MARKET_STALL_ITEM.label} (${formatCurrency({ balanceMinorUnits: MARKET_STALL_ITEM.priceMinorUnits, currency: market.currency })})`;
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -466,18 +487,39 @@ export function bootSnapshotPreview(
     const packId = options.packSummary?.packId ?? 'strasbourg-fix';
     const snapshot = buildPreviewSaveDelta({
       packId,
+      deltaIndex: Math.max(1, market.transactions.length),
       interiorId: options.portalSummary?.interiorId ?? null,
       sectorId: root.dataset.portalSector ?? options.portalSummary?.sectors[0]?.id ?? null,
+      balanceMinorUnits: market.balanceMinorUnits,
+      currency: market.currency,
+      transactions: market.transactions,
     });
     const validation = validateSaveDeltaShape(snapshot);
     root.dataset.snapshotState = validation.valid ? 'valid' : 'invalid';
     root.dataset.snapshotPack = packId;
-    line.textContent = formatSnapshotReadout(snapshot, validation);
+    const reasonNote = market.lastReason !== 'none' ? ` · wallet ${market.lastReason}` : '';
+    line.textContent = `${formatSnapshotReadout(snapshot, validation)}${reasonNote}`;
   };
 
+  buyButton.addEventListener('click', () => {
+    const result = buyMarketItem(market, MARKET_STALL_ITEM);
+    market = result.state;
+    root.dataset.marketLastReason = market.lastReason;
+    const currencyWidget = root.querySelector<HTMLElement>('.currency-widget');
+    if (currencyWidget) {
+      currencyWidget.textContent = formatCurrency({
+        balanceMinorUnits: market.balanceMinorUnits,
+        currency: market.currency,
+      });
+    }
+    inspect();
+  });
+
   button.addEventListener('click', inspect);
+  controls.appendChild(buyButton);
+  controls.appendChild(button);
   root.appendChild(line);
-  root.appendChild(button);
+  root.appendChild(controls);
   if (options.autoInspect) inspect();
 }
 
@@ -525,5 +567,6 @@ export type { PortalEvaluationState } from '../../../packages/worldgen/src/inter
 export { createPortalAudioController } from './audio/audio.controller.js';
 export type { PortalAudioSnapshot } from './audio/audio.controller.js';
 export { buildPreviewSaveDelta, formatSnapshotReadout, validateSaveDeltaShape } from './ui/snapshot.preview.js';
+export { buyMarketItem, createMarketState, MARKET_STALL_ITEM } from './ui/market.action.js';
 export { loadAtlasMetadata, parseAtlasMetadata, decodeAtlasImage } from '../../../packages/renderer-webgpu/src/buildings/render.atlas.js';
 export type { AtlasMetadataSummary, LoadedAtlas } from '../../../packages/renderer-webgpu/src/buildings/render.atlas.js';

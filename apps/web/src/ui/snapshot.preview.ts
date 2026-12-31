@@ -39,6 +39,7 @@ export function buildPreviewSaveDelta(options: {
   sectorId?: string | null;
   balanceMinorUnits?: number;
   currency?: string;
+  transactions?: Array<{ amountMinorUnits: number; reason: string; itemRef?: string }>;
 }): SaveDeltaPreviewSnapshot {
   return {
     version: 1,
@@ -52,6 +53,9 @@ export function buildPreviewSaveDelta(options: {
     wallet: {
       balanceMinorUnits: options.balanceMinorUnits ?? 2350,
       currency: options.currency ?? 'EUR',
+      ...(options.transactions && options.transactions.length > 0
+        ? { transactions: options.transactions }
+        : {}),
     },
     hudToggles: { minimap: true, currency: true },
     unlockedPacks: [options.packId],
