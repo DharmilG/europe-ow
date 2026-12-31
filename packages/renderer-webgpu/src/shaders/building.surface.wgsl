@@ -31,7 +31,7 @@ fn vs_main(
 fn fs_main(out: VSOut) -> @location(0) vec4<f32> {
     let texel = textureSample(atlasTex, atlasSampler, out.uv);
     // Transparent space outside packed atlas regions falls back to white so props never crush black.
-    let albedo = mix(vec3<f32>(1.0), texel.rgb, texel.a);
+    let albedo = mix(vec3<f32>(1.0), texel.rgb, select(texel.a, 0.0, out.uv.x < 0.0));
     let n = normalize(cross(dpdx(out.worldPos), dpdy(out.worldPos)));
     let sunDir = normalize(vec3<f32>(0.45, -0.55, 0.70));
     let ndotl = max(abs(dot(n, sunDir)), 0.25);

@@ -23,6 +23,7 @@ export interface BuildingPass {
   bindGroup: GPUBindGroup;
   atlas: AtlasTextureBinding;
   indexCount: number;
+  povIndexCount: number;
   halfExtentMeters: [number, number, number];
   depthTexture: GPUTexture | null;
 }
@@ -95,6 +96,7 @@ export function createBuildingPass(
     bindGroup,
     atlas,
     indexCount: mesh.indexCount,
+    povIndexCount: mesh.povIndexCount ?? mesh.indexCount,
     halfExtentMeters: mesh.halfExtentMeters,
     depthTexture: null,
   };
@@ -156,7 +158,7 @@ export function drawBuildingPass(
   renderPass.setVertexBuffer(0, pass.vertexBuffer);
   renderPass.setVertexBuffer(1, pass.uvBuffer);
   renderPass.setIndexBuffer(pass.indexBuffer, 'uint16');
-  renderPass.drawIndexed(pass.indexCount);
+  renderPass.drawIndexed(viewMode === 'pov' ? pass.povIndexCount : pass.indexCount);
   renderPass.end();
   device.queue.submit([encoder.finish()]);
 }

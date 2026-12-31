@@ -28,6 +28,8 @@ export interface BuildingMeshData {
   uvData: Float32Array<ArrayBuffer>;
   indexData: Uint16Array<ArrayBuffer>;
   indexCount: number;
+  /** Index count before the optional third-person avatar is appended. */
+  povIndexCount?: number;
   vertexCount: number;
   buildingCount: number;
   halfExtentMeters: [number, number, number];
@@ -258,8 +260,8 @@ export function withPlayerMarker(
   if (base + 5 > MAX_UINT16_INDEX + 1) fail('player marker exceeds u16 index space');
   const z0 = -mesh.halfExtentMeters[2] + 0.05;
   const verts = buildPlayerMarkerVertices(x, y, z0, radius, height);
-  // Keep vertex-colored prop UVs inside a painted corner outside transparent atlas space.
-  const uvs = [0.002, 0.002, 0.01, 0.002, 0.01, 0.01, 0.002, 0.01, 0.006, 0.006];
+  // Negative UVs explicitly mark vertex-colored geometry in the shader.
+  const uvs = Array(10).fill(-1);
   const idx = [
     base, base + 1, base + 4,
     base + 1, base + 2, base + 4,
@@ -282,6 +284,7 @@ export function withPlayerMarker(
     uvData,
     indexData,
     indexCount: indexData.length,
+    povIndexCount: mesh.indexCount,
     vertexCount: base + 5,
     buildingCount: mesh.buildingCount,
     halfExtentMeters: mesh.halfExtentMeters,
@@ -408,6 +411,7 @@ export function withAlsatianCourtyardProps(mesh: BuildingMeshData): BuildingMesh
   pushPitchedCap(-79.15, -30.35, 25.7, 88.5, z0 + 16.0, 5.2, [1.0, 0.92, 0.86]);             // West Arcade (terracotta)
   pushPitchedCap(11.0, 69.0, 118.0, 33.2, z0 + 12.8, 4.8, [1.0, 0.92, 0.86]);                // North Townhouse (terracotta)
   pushPitchedCap(-25.75, -63.5, 59.1, 44.2, z0 + 9.6, 4.2, [1.0, 0.92, 0.86]);               // House A (terracotta)
+  pushPitchedCap(-3.625, 19.25, 44.25, 33.25, z0 + 3.25, 3.0, [1.0, 0.92, 0.86]);              // Fixture Kiosk (terracotta)
   pushPitchedCap(62.5, -52.5, 59.0, 66.2, z0 + 6.4, 3.8, [1.0, 0.92, 0.86]);                 // House B (terracotta)
   pushPitchedCap(22.0, -5.0, 3.2, 3.2, z0 + 1.8, 2.6, [0.98, 0.92, 0.78], 0.064, 0.092);     // Plaza lantern pedestal (plaster)
 

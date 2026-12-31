@@ -152,6 +152,8 @@ test('withPlazaGroundQuad appends a centered ground quad without altering buildi
   assert.equal(withAvatar.buildingCount, base.buildingCount);
   assert.equal(withAvatar.vertexCount, withPlaza.vertexCount + 5);
   assert.equal(withAvatar.indexCount, withPlaza.indexCount + 18);
+  assert.equal(withAvatar.povIndexCount, withPlaza.indexCount);
+  assert.deepEqual([...withAvatar.uvData.slice(-10)], Array(10).fill(-1));
 
   const movedVerts = buildPlayerMarkerVertices(5, -6, 0.05);
   assert.equal(movedVerts.length, 35);
