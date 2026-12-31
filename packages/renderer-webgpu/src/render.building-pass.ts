@@ -8,15 +8,19 @@ import { CLEAR_COLOR } from './render.clear-pass.js';
 import type { BuildingMeshData } from './render.building-mesh.js';
 import { DEFAULT_ORBIT, viewProjFor } from './render.camera.js';
 import type { CameraOrbit } from './render.camera.js';
+import { createPlaceholderAtlasTexture } from './render.atlas.js';
+import type { AtlasTextureBinding } from './render.atlas.js';
 
 export const BUILDING_PASS_NAME = 'building.surface.wgsl';
 
 export interface BuildingPass {
   pipeline: GPURenderPipeline;
   vertexBuffer: GPUBuffer;
+  uvBuffer: GPUBuffer;
   indexBuffer: GPUBuffer;
   uniformBuffer: GPUBuffer;
   bindGroup: GPUBindGroup;
+  atlas: AtlasTextureBinding;
   indexCount: number;
   halfExtentMeters: [number, number, number];
   depthTexture: GPUTexture | null;
@@ -26,7 +30,9 @@ export function createBuildingPass(
   device: GPUDevice,
   format: GPUTextureFormat,
   mesh: BuildingMeshData,
+  atlasBinding?: AtlasTextureBinding,
 ): BuildingPass {
+  const atlas = atlasBinding ?? createPlaceholderAtlasTexture(device);
   const module = device.createShaderModule({ code: shaderCode, label: 'building.surface' });
   const pipeline = device.createRenderPipeline({
     label: 'building.surface pass',
@@ -34,13 +40,19 @@ export function createBuildingPass(
     vertex: {
       module,
       entryPoint: 'vs_main',
-      buffers: [{
-        arrayStride: 7 * 4,
-        attributes: [
-          { shaderLocation: 0, offset: 0, format: 'float32x3' },
-          { shaderLocation: 1, offset: 12, format: 'float32x4' },
-        ],
-      }],
+      buffers: [
+        {
+          arrayStride: 7 * 4,
+          attributes: [
+            { shaderLocation: 0, offset: 0, format: 'float32x3' },
+            { shaderLocation: 1, offset: 12, format: 'float32x4' },
+          ],
+        },
+        {
+          arrayStride: 2 * 4,
+          attributes: [{ shaderLocation: 2, offset: 0, format: 'float32x2' }],
+        },
+      ],
     },
     fragment: { module, entryPoint: 'fs_main', targets: [{ format }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
@@ -51,6 +63,11 @@ export function createBuildingPass(
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
   });
   device.queue.writeBuffer(vertexBuffer, 0, mesh.vertexData);
+  const uvBuffer = device.createBuffer({
+    size: Math.ceil(mesh.uvData.byteLength / 4) * 4,
+    usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+  });
+  device.queue.writeBuffer(uvBuffer, 0, mesh.uvData);
   const indexBuffer = device.createBuffer({
     size: Math.ceil(mesh.indexData.byteLength / 4) * 4,
     usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
@@ -62,14 +79,20 @@ export function createBuildingPass(
   });
   const bindGroup = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
-    entries: [{ binding: 0, resource: { buffer: uniformBuffer } }],
+    entries: [
+      { binding: 0, resource: { buffer: uniformBuffer } },
+      { binding: 1, resource: atlas.texture.createView() },
+      { binding: 2, resource: atlas.sampler },
+    ],
   });
   return {
     pipeline,
     vertexBuffer,
+    uvBuffer,
     indexBuffer,
     uniformBuffer,
     bindGroup,
+    atlas,
     indexCount: mesh.indexCount,
     halfExtentMeters: mesh.halfExtentMeters,
     depthTexture: null,
@@ -111,6 +134,7 @@ export function drawBuildingPass(
   renderPass.setPipeline(pass.pipeline);
   renderPass.setBindGroup(0, pass.bindGroup);
   renderPass.setVertexBuffer(0, pass.vertexBuffer);
+  renderPass.setVertexBuffer(1, pass.uvBuffer);
   renderPass.setIndexBuffer(pass.indexBuffer, 'uint16');
   renderPass.drawIndexed(pass.indexCount);
   renderPass.end();

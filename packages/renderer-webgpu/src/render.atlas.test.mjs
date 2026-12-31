@@ -1,6 +1,42 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAtlasMetadata, loadAtlasMetadata } from './render.atlas.ts';
+import {
+  parseAtlasMetadata,
+  loadAtlasMetadata,
+  createAtlasTexture,
+  createPlaceholderAtlasTexture,
+  destroyAtlasTexture,
+} from './render.atlas.ts';
+
+globalThis.GPUTextureUsage = { TEXTURE_BINDING: 4, COPY_DST: 8 };
+
+function fakeDevice() {
+  const writes = [];
+  let destroyed = 0;
+  const device = {
+    createTexture(desc) {
+      writes.push({ kind: 'createTexture', desc });
+      return {
+        width: desc.size[0],
+        height: desc.size[1],
+        createView: () => ({ kind: 'view' }),
+        destroy() {
+          destroyed++;
+        },
+      };
+    },
+    createSampler(desc) {
+      writes.push({ kind: 'createSampler', desc });
+      return { kind: 'sampler' };
+    },
+    queue: {
+      writeTexture(...args) {
+        writes.push({ kind: 'writeTexture', args });
+      },
+    },
+  };
+  return { device, writes, get destroyed() { return destroyed; } };
+}
 
 const atlas = () => ({
   id: 'retro-base',
@@ -55,5 +91,41 @@ test('loadAtlasMetadata fetches and validates through an injected fetch', async 
   await assert.rejects(
     () => loadAtlasMetadata('https://example.invalid/nope.json', missingFetch),
     /HTTP 404/,
+  );
+});
+
+test('placeholder fallback uploads a 1x1 white texel without fabricating art', () => {
+  const fake = fakeDevice();
+  const binding = createPlaceholderAtlasTexture(fake.device);
+  assert.equal(binding.mode, 'placeholder-fallback');
+  assert.equal(binding.atlasId, 'placeholder-fallback');
+  const write = fake.writes.find((w) => w.kind === 'writeTexture');
+  assert.deepEqual([...write.args[1]], [255, 255, 255, 255]);
+  assert.deepEqual(write.args[3], { width: 1, height: 1 });
+
+  const summary = parseAtlasMetadata(atlas());
+  const bound = createAtlasTexture(fake.device, summary);
+  assert.equal(bound.mode, 'placeholder-fallback');
+  assert.equal(bound.atlasId, 'retro-base');
+
+  destroyAtlasTexture(bound);
+  assert.equal(fake.destroyed, 1);
+});
+
+test('image uploads are validated against maxSize and rgba length', () => {
+  const fake = fakeDevice();
+  const summary = parseAtlasMetadata(atlas());
+  const rgba = new Uint8Array(4 * 4 * 4);
+  const binding = createAtlasTexture(fake.device, summary, { width: 4, height: 4, rgba });
+  assert.equal(binding.mode, 'image');
+  assert.equal(binding.atlasId, 'retro-base');
+
+  assert.throws(
+    () => createAtlasTexture(fake.device, summary, { width: 4096, height: 4, rgba: new Uint8Array(10) }),
+    /exceeds atlas maxSize/,
+  );
+  assert.throws(
+    () => createAtlasTexture(fake.device, summary, { width: 4, height: 4, rgba: new Uint8Array(10) }),
+    /expected 64/,
   );
 });

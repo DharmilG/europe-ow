@@ -70,3 +70,21 @@ test('rejects malformed manifests loudly', () => {
   delete badColor.buildings[0].vertices[0].color_ao;
   assert.throws(() => buildBuildingMesh(badColor), /color_ao/);
 });
+
+test('decodes u16 uv into a parallel normalized uv buffer; absent uv is zero', () => {
+  const withUv = manifest();
+  withUv.buildings[0].vertices[0].uv = [0, 65535];
+  withUv.buildings[0].vertices[1].uv = [32768, 16384];
+  const mesh = buildBuildingMesh(withUv);
+  assert.equal(mesh.uvData.length, mesh.vertexCount * 2);
+  assert.equal(mesh.uvData[0], 0);
+  assert.equal(mesh.uvData[1], 1);
+  assert.ok(Math.abs(mesh.uvData[2] - 32768 / 65535) < 1e-6);
+  // Vertices without uv (building 2) decode to (0, 0).
+  assert.equal(mesh.uvData[8], 0);
+  assert.equal(mesh.uvData[9], 0);
+
+  const badUv = manifest();
+  badUv.buildings[0].vertices[0].uv = [0, 70000];
+  assert.throws(() => buildBuildingMesh(badUv), /u16x2/);
+});

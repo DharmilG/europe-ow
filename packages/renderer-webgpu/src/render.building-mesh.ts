@@ -24,6 +24,8 @@ export interface FrtileManifestJson {
 
 export interface BuildingMeshData {
   vertexData: Float32Array<ArrayBuffer>;
+  /** Parallel to vertexData: stride-2 f32 uv (u16/65535, 0 when absent). */
+  uvData: Float32Array<ArrayBuffer>;
   indexData: Uint16Array<ArrayBuffer>;
   indexCount: number;
   vertexCount: number;
@@ -53,6 +55,7 @@ export function buildBuildingMesh(manifest: FrtileManifestJson): BuildingMeshDat
   if (bias.length !== 3) fail('pos.bias must have 3 components');
 
   const vertices: number[] = [];
+  const uvs: number[] = [];
   const indices: number[] = [];
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
@@ -80,6 +83,15 @@ export function buildBuildingMesh(manifest: FrtileManifestJson): BuildingMeshDat
         if (meters > max[axis]) max[axis] = meters;
       }
       vertices.push(ao[0] / 255, ao[1] / 255, ao[2] / 255, ao[3] / 255);
+      if (vertex.uv !== undefined) {
+        if (!Array.isArray(vertex.uv) || vertex.uv.length !== 2
+          || !vertex.uv.every((v) => Number.isInteger(v) && v >= 0 && v <= 65535)) {
+          fail(`building ${building.id}: vertex uv must be u16x2`);
+        }
+        uvs.push(vertex.uv[0] / 65535, vertex.uv[1] / 65535);
+      } else {
+        uvs.push(0, 0);
+      }
     }
     for (const local of building.indices ?? []) {
       const global = base + local;
@@ -110,6 +122,7 @@ export function buildBuildingMesh(manifest: FrtileManifestJson): BuildingMeshDat
 
   return {
     vertexData: new Float32Array(vertices),
+    uvData: new Float32Array(uvs),
     indexData: new Uint16Array(indices),
     indexCount: indices.length,
     vertexCount,

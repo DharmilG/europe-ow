@@ -33,6 +33,10 @@ test('building descriptor carries the footprint-pass entry points', async () => 
   assert.match(wgsl, /@fragment\s+fn fs_main/);
   assert.match(wgsl, /@group\(0\) @binding\(0\) var<uniform> uniforms: Uniforms/);
   assert.match(wgsl, /viewProj: mat4x4<f32>/);
+  assert.match(wgsl, /@group\(0\) @binding\(1\) var atlasTex: texture_2d<f32>/);
+  assert.match(wgsl, /@group\(0\) @binding\(2\) var atlasSampler: sampler/);
+  assert.match(wgsl, /textureSample\(atlasTex, atlasSampler, out\.uv\)/);
+  assert.match(wgsl, /@location\(2\) uv: vec2<f32>/);
 });
 
 test('validatePassDescriptor rejects stage/name mismatches', () => {

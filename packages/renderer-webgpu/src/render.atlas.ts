@@ -1,3 +1,4 @@
+/// <reference types="@webgpu/types" />
 // Atlas metadata contract for assets/textures/<id>.atlas.json. Mirrors the
 // asset-lint checkAtlasEntry rules so runtime and lint agree; real texture
 // sampling lands later, this only validates + summarizes the manifest.
@@ -82,4 +83,90 @@ export async function loadAtlasMetadata(
   const response = await fetchImpl(url);
   if (!response.ok) throw new Error(`atlas metadata: HTTP ${response.status} fetching ${url}`);
   return parseAtlasMetadata((await response.json()) as unknown, expectedId);
+}
+
+export type AtlasTextureMode = 'image' | 'placeholder-fallback';
+
+export interface AtlasTextureBinding {
+  texture: GPUTexture;
+  sampler: GPUSampler;
+  mode: AtlasTextureMode;
+  atlasId: string;
+}
+
+export interface AtlasImageData {
+  width: number;
+  height: number;
+  rgba: Uint8Array<ArrayBuffer>;
+}
+
+function uploadTexture(
+  device: GPUDevice,
+  width: number,
+  height: number,
+  rgba: Uint8Array<ArrayBuffer>,
+): GPUTexture {
+  const texture = device.createTexture({
+    size: [width, height],
+    format: 'rgba8unorm',
+    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
+  });
+  device.queue.writeTexture(
+    { texture, origin: [0, 0] },
+    rgba,
+    { bytesPerRow: width * 4, rowsPerImage: height },
+    { width, height },
+  );
+  return texture;
+}
+
+function linearSampler(device: GPUDevice): GPUSampler {
+  return device.createSampler({
+    magFilter: 'linear',
+    minFilter: 'linear',
+    addressModeU: 'clamp-to-edge',
+    addressModeV: 'clamp-to-edge',
+  });
+}
+
+// White 1x1 fallback multiplies to identity — sampling stays wired without
+// pretending placeholder metadata is final art.
+export function createPlaceholderAtlasTexture(device: GPUDevice): AtlasTextureBinding {
+  return {
+    texture: uploadTexture(device, 1, 1, new Uint8Array([255, 255, 255, 255])),
+    sampler: linearSampler(device),
+    mode: 'placeholder-fallback',
+    atlasId: 'placeholder-fallback',
+  };
+}
+
+export function createAtlasTexture(
+  device: GPUDevice,
+  summary: AtlasMetadataSummary,
+  image?: AtlasImageData,
+): AtlasTextureBinding {
+  if (!image) {
+    const fallback = createPlaceholderAtlasTexture(device);
+    return { ...fallback, atlasId: summary.atlasId };
+  }
+  const { width, height, rgba } = image;
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
+    fail(`image dimensions must be positive integers, got ${width}x${height}`);
+  }
+  if (width > summary.maxSize || height > summary.maxSize) {
+    fail(`image ${width}x${height} exceeds atlas maxSize ${summary.maxSize}`);
+  }
+  if (rgba.length !== width * height * 4) {
+    fail(`image rgba has ${rgba.length} bytes, expected ${width * height * 4}`);
+  }
+  return {
+    texture: uploadTexture(device, width, height, rgba),
+    sampler: linearSampler(device),
+    mode: 'image',
+    atlasId: summary.atlasId,
+  };
+}
+
+export function destroyAtlasTexture(binding: AtlasTextureBinding): void {
+  binding.texture.destroy();
 }
