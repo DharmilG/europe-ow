@@ -109,6 +109,30 @@ test('falls back to a validated full-pack 200 and slices locally', async () => {
   assert.deepEqual(Buffer.from(result.chunks.get('tile:c')), PAYLOADS['tile:c']);
 });
 
+test('bridges chunk gaps into a single request when mergeGapBytes allows', async () => {
+  const { binary, summary } = multiTilePack();
+  const server = rangeAwareServer(binary);
+
+  const result = await fetchPlannedChunks({
+    url: 'https://example.invalid/rangefetch01.frpak',
+    summary,
+    chunkIds: ['tile:a', 'tile:b', 'tile:c'],
+    options: { mergeGapBytes: 10_000_000 },
+    fetchImpl: server.fetchImpl,
+  });
+
+  assert.equal(result.plan.ranges.length, 1);
+  assert.equal(server.calls.length, 1);
+  assert.deepEqual(result.requests.map((r) => r.status), [206]);
+  const first = summary.chunks[0];
+  const last = summary.chunks[2];
+  assert.equal(
+    server.calls[0].header,
+    `bytes=${first.offset}-${last.offset + last.sizeCompressed - 1}`,
+  );
+  assert.deepEqual(Buffer.from(result.chunks.get('tile:b')), PAYLOADS['tile:b']);
+});
+
 test('rejects mismatched 206 responses, truncation, and HTTP errors', async () => {
   const { binary, summary } = multiTilePack();
   const url = 'https://example.invalid/rangefetch01.frpak';
