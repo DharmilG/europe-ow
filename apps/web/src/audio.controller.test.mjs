@@ -79,3 +79,25 @@ test('degrades cleanly when AudioContext is unavailable or throws', async () => 
   assert.equal(brokenState.state, 'unavailable');
   assert.equal(brokenState.muted, true);
 });
+
+test('applyMuffling updates unlocked gain and cutoff without leaving muted state', async () => {
+  const fake = fakeContext();
+  const ctrl = createPortalAudioController(
+    { zoneIds: ['hall'], mufflingDb: 16, effectiveDb: 16, gain: 0.1585, occlusion: 'solid' },
+    { createContext: () => fake.context },
+  );
+
+  const stillMuted = ctrl.applyMuffling({ zoneIds: ['hall'], mufflingDb: 16, effectiveDb: 0, gain: 1, occlusion: 'solid' });
+  assert.equal(stillMuted.muted, true);
+  assert.equal(stillMuted.gain, 1);
+  assert.equal(stillMuted.cutoffHz, 20000);
+
+  await ctrl.unlock();
+  assert.equal(fake.gainParam.value, 1);
+  assert.equal(fake.freqParam.value, 20000);
+
+  const closed = ctrl.applyMuffling({ zoneIds: ['hall'], mufflingDb: 16, effectiveDb: 16, gain: 0.1585, occlusion: 'solid' });
+  assert.equal(closed.gain, 0.1585);
+  assert.equal(fake.gainParam.value, 0.1585);
+  assert.equal(fake.freqParam.value, mufflingDbToCutoffHz(16));
+});

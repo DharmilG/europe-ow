@@ -37,8 +37,8 @@ import type { AtlasImageData, AtlasTextureMode, LoadedAtlas } from '../../../pac
 import { STRASBOURG_PORTAL_FIXTURE } from '../../../packages/worldgen/src/interior.fixture.mjs';
 import { parsePortalFixture } from '../../../packages/worldgen/src/interior.read.mjs';
 import type { PortalFixtureSummary } from '../../../packages/worldgen/src/interior.read.mjs';
-import { evaluatePortalState } from '../../../packages/worldgen/src/interior.traverse.mjs';
-import type { PortalEvaluationState } from '../../../packages/worldgen/src/interior.traverse.mjs';
+import { evaluatePortalState, stepPortalTraversal } from '../../../packages/worldgen/src/interior.traverse.mjs';
+import type { PortalDoorState, PortalEvaluationState } from '../../../packages/worldgen/src/interior.traverse.mjs';
 import { createPortalAudioController } from './audio.controller.js';
 import type { PortalAudioSnapshot } from './audio.controller.js';
 
@@ -356,12 +356,24 @@ export function bootPortalAudio(
   if (!portalSummary) return null;
   const portalState = evaluatePortalState(portalSummary);
   const controller = createPortalAudioController(portalState.audio);
+  const firstPortal = portalSummary.portals[0] ?? null;
+  let activeSectorId = portalState.activeSectorId;
+  let doorState: PortalDoorState = firstPortal?.doorState ?? 'open';
   const initial = controller.getState();
   writeAudioAttributes(root, initial);
+  root.dataset.portalDoorState = doorState;
 
+  let lastStatus = firstPortal ? `sector ${activeSectorId} · door ${doorState}` : `sector ${activeSectorId}`;
   const line = document.createElement('p');
   line.className = 'audio-debug';
-  line.textContent = formatAudioSummary(initial);
+  const renderLine = (snapshot: PortalAudioSnapshot) => {
+    line.textContent = `${formatAudioSummary(snapshot)} · ${lastStatus}`;
+  };
+  renderLine(controller.getState());
+
+  const controls = document.createElement('div');
+  controls.className = 'portal-audio-preview';
+
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'audio-unlock';
@@ -369,12 +381,65 @@ export function bootPortalAudio(
   button.addEventListener('click', () => {
     void controller.unlock().then((next) => {
       writeAudioAttributes(root, next);
-      line.textContent = formatAudioSummary(next);
+      renderLine(next);
       button.disabled = next.state === 'ready' || next.state === 'unavailable';
     });
   });
+  controls.appendChild(button);
+
+  if (firstPortal) {
+    const syncPreview = (result: ReturnType<typeof stepPortalTraversal>) => {
+      const next = controller.applyMuffling(result.audio);
+      writeAudioAttributes(root, next);
+      root.dataset.portalSector = activeSectorId;
+      root.dataset.portalDoorState = doorState;
+      root.dataset.portalMufflingDb = String(result.audio.effectiveDb);
+      root.dataset.portalGain = String(result.audio.gain);
+      const status = result.allowed ? `sector ${activeSectorId}` : `blocked (${result.reason})`;
+      lastStatus = `${status} · door ${doorState}`;
+      renderLine(next);
+    };
+
+    const doorSelect = document.createElement('select');
+    doorSelect.className = 'portal-door-select';
+    doorSelect.setAttribute('aria-label', 'Door state preview');
+    for (const value of ['open', 'animated', 'closed'] as const) {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = value;
+      option.selected = value === doorState;
+      doorSelect.appendChild(option);
+    }
+    doorSelect.addEventListener('change', () => {
+      doorState = doorSelect.value as PortalDoorState;
+      const result = stepPortalTraversal(portalSummary, {
+        fromSectorId: activeSectorId,
+        portalId: firstPortal.id,
+        doorState,
+      });
+      syncPreview(result);
+    });
+
+    const stepButton = document.createElement('button');
+    stepButton.type = 'button';
+    stepButton.className = 'portal-step-button';
+    stepButton.textContent = 'Traverse portal';
+    stepButton.addEventListener('click', () => {
+      const result = stepPortalTraversal(portalSummary, {
+        fromSectorId: activeSectorId,
+        portalId: firstPortal.id,
+        doorState,
+      });
+      if (result.allowed) activeSectorId = result.toSectorId;
+      syncPreview(result);
+    });
+
+    controls.appendChild(doorSelect);
+    controls.appendChild(stepButton);
+  }
+
   root.appendChild(line);
-  root.appendChild(button);
+  root.appendChild(controls);
   return initial;
 }
 
@@ -417,7 +482,7 @@ export { buildRuntimeStatusRows, renderStatusPanel } from './status.panel.js';
 export type { RuntimeStatusInput, StatusRow, StatusState } from './status.panel.js';
 export { zstdDecoderAvailable } from '../../../packages/worldgen/src/pack.read.mjs';
 export type { PortalFixtureSummary } from '../../../packages/worldgen/src/interior.read.mjs';
-export { evaluatePortalState } from '../../../packages/worldgen/src/interior.traverse.mjs';
+export { evaluatePortalState, stepPortalTraversal } from '../../../packages/worldgen/src/interior.traverse.mjs';
 export type { PortalEvaluationState } from '../../../packages/worldgen/src/interior.traverse.mjs';
 export { createPortalAudioController } from './audio.controller.js';
 export type { PortalAudioSnapshot } from './audio.controller.js';
