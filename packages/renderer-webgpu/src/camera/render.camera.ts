@@ -62,6 +62,7 @@ const WHEEL_ZOOM_PER_DELTA = 0.001;
 export type CameraKeyAction =
   | { type: 'reset' }
   | { type: 'toggle-camera' }
+  | { type: 'yaw'; deltaDeg: number }
   | { type: 'pan'; right: number; forward: number }
   | null;
 
@@ -78,6 +79,8 @@ export function resolveCameraKeyAction(
   if (key === 's' || key === 'S' || key === 'ArrowDown') return { type: 'pan', right: 0, forward: -DEFAULT_PAN_STEP };
   if (key === 'a' || key === 'A' || key === 'ArrowLeft') return { type: 'pan', right: -DEFAULT_PAN_STEP, forward: 0 };
   if (key === 'd' || key === 'D' || key === 'ArrowRight') return { type: 'pan', right: DEFAULT_PAN_STEP, forward: 0 };
+  if (key === 'j' || key === 'J') return { type: 'yaw', deltaDeg: -12 };
+  if (key === 'l' || key === 'L') return { type: 'yaw', deltaDeg: 12 };
   return null;
 }
 
@@ -95,9 +98,9 @@ export function orbitFromDrag(
   const dx = Number.isFinite(deltaXPixels) ? deltaXPixels : 0;
   const dy = Number.isFinite(deltaYPixels) ? deltaYPixels : 0;
   return normalizeOrbit({
+    ...base,
     azimuthDeg: base.azimuthDeg + dx * DRAG_DEG_PER_PIXEL,
     elevationDeg: base.elevationDeg - dy * DRAG_DEG_PER_PIXEL,
-    distanceScale: base.distanceScale,
   });
 }
 
@@ -105,8 +108,7 @@ export function orbitFromWheel(orbit: Partial<CameraOrbit>, deltaY: number): Cam
   const base = normalizeOrbit(orbit);
   const dy = Number.isFinite(deltaY) ? deltaY : 0;
   return normalizeOrbit({
-    azimuthDeg: base.azimuthDeg,
-    elevationDeg: base.elevationDeg,
+    ...base,
     distanceScale: base.distanceScale * Math.exp(dy * WHEEL_ZOOM_PER_DELTA),
   });
 }

@@ -81,6 +81,14 @@ test('orbitFromDrag moves azimuth/elevation and clamps', () => {
   const wildUp = orbitFromDrag(start, 0, -100000);
   assert.equal(wildUp.elevationDeg, 85);
   assert.deepEqual(orbitFromDrag(start, Number.NaN, Number.POSITIVE_INFINITY), start);
+
+  const panned = { ...start, targetX: -42, targetY: -16 };
+  const draggedPanned = orbitFromDrag(panned, 20, -8);
+  assert.equal(draggedPanned.targetX, -42);
+  assert.equal(draggedPanned.targetY, -16);
+  const wheeledPanned = orbitFromWheel(panned, 100);
+  assert.equal(wheeledPanned.targetX, -42);
+  assert.equal(wheeledPanned.targetY, -16);
 });
 
 test('orbitFromWheel zooms distanceScale symmetrically and clamps', () => {

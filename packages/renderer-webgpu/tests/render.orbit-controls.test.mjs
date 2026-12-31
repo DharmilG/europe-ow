@@ -14,6 +14,8 @@ test('resolveCameraKeyAction handles WASD/Arrows/R and ignores typing targets', 
   assert.deepEqual(resolveCameraKeyAction('r'), { type: 'reset' });
   assert.deepEqual(resolveCameraKeyAction('c'), { type: 'toggle-camera' });
   assert.deepEqual(resolveCameraKeyAction('C'), { type: 'toggle-camera' });
+  assert.deepEqual(resolveCameraKeyAction('j'), { type: 'yaw', deltaDeg: -12 });
+  assert.deepEqual(resolveCameraKeyAction('L'), { type: 'yaw', deltaDeg: 12 });
   assert.equal(resolveCameraKeyAction('c', { tagName: 'INPUT' }), null);
   assert.equal(resolveCameraKeyAction('w', { tagName: 'INPUT' }), null);
   assert.equal(resolveCameraKeyAction('d', { tagName: 'SELECT' }), null);

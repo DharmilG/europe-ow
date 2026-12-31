@@ -136,7 +136,10 @@ export function attachBuildingOrbitControls(
     event.preventDefault();
     if (action.type === 'reset') reset();
     else if (action.type === 'toggle-camera') toggleViewMode();
-    else panRelative(action.right, action.forward);
+    else if (action.type === 'yaw') {
+      current = normalizeOrbit({ ...current, azimuthDeg: current.azimuthDeg + action.deltaDeg });
+      schedule();
+    } else panRelative(action.right, action.forward);
   };
 
   const keyTarget: Pick<EventTarget, 'addEventListener' | 'removeEventListener'> =
