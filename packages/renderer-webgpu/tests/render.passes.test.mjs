@@ -6,8 +6,8 @@ import {
   getPassDescriptor,
   validatePassDescriptor,
   validatePassRegistry,
-} from './render.passes.mjs';
-import { PLANNED_PASSES } from './render.types.mjs';
+} from '../src/core/render.passes.mjs';
+import { PLANNED_PASSES } from '../src/core/render.types.mjs';
 
 test('registry matches the planned pass list and validates clean', () => {
   assert.deepEqual(
@@ -28,7 +28,7 @@ test('building descriptor carries the footprint-pass entry points', async () => 
   const building = getPassDescriptor('building.surface.wgsl');
   assert.equal(building.stage, 'surface');
   assert.deepEqual(building.entryPoints, { vertex: 'vs_main', fragment: 'fs_main' });
-  const wgsl = await readFile(new URL('./building.surface.wgsl', import.meta.url), 'utf8');
+  const wgsl = await readFile(new URL('../src/shaders/building.surface.wgsl', import.meta.url), 'utf8');
   assert.match(wgsl, /@vertex\s+fn vs_main/);
   assert.match(wgsl, /@fragment\s+fn fs_main/);
   assert.match(wgsl, /@group\(0\) @binding\(0\) var<uniform> uniforms: Uniforms/);
@@ -52,7 +52,7 @@ test('validatePassDescriptor rejects stage/name mismatches', () => {
 });
 
 test('world.surface.wgsl source matches the registry contract', async () => {
-  const wgsl = await readFile(new URL('./world.surface.wgsl', import.meta.url), 'utf8');
+  const wgsl = await readFile(new URL('../src/shaders/world.surface.wgsl', import.meta.url), 'utf8');
   assert.match(wgsl, /@vertex\s+fn vs_main/);
   assert.match(wgsl, /@fragment\s+fn fs_main/);
   // Clear color written in the shader (syncs with CLEAR_COLOR in

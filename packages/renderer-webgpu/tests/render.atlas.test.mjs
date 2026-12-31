@@ -10,7 +10,7 @@ import {
   destroyAtlasTexture,
   decodeAtlasImage,
   decodePngRgba,
-} from './render.atlas.ts';
+} from '../src/buildings/render.atlas.ts';
 
 globalThis.GPUTextureUsage = { TEXTURE_BINDING: 4, COPY_DST: 8 };
 

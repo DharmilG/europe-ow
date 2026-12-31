@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PLANNED_PASSES, WGSL_PASS_PATTERN, isValidPassName } from './render.types.mjs';
+import { PLANNED_PASSES, WGSL_PASS_PATTERN, isValidPassName } from '../src/core/render.types.mjs';
 
 test('planned passes all satisfy the naming pattern', () => {
   for (const pass of PLANNED_PASSES) assert.match(pass, WGSL_PASS_PATTERN);

@@ -24,13 +24,13 @@ import { fileURLToPath } from 'node:url';
 import { buildSyntheticPack, DEFAULT_FIXTURE_SPECS } from '../../packages/worldgen/src/pack/pack.fixture.mjs';
 import { fnv1a64Hex } from '../../packages/worldgen/src/pack/pack.types.mjs';
 import { ABI_VERSION, createInitialSimState } from '../../packages/engine-core/src/sim.types.mjs';
-import { PLANNED_PASSES, isValidPassName } from '../../packages/renderer-webgpu/src/render.types.mjs';
-import { probeWebGpu, fallbackMessage } from '../../packages/renderer-webgpu/src/render.device.mjs';
+import { PLANNED_PASSES, isValidPassName } from '../../packages/renderer-webgpu/src/core/render.types.mjs';
+import { probeWebGpu, fallbackMessage } from '../../packages/renderer-webgpu/src/core/render.device.mjs';
 import {
   PASS_DESCRIPTORS,
   getPassDescriptor,
   validatePassRegistry,
-} from '../../packages/renderer-webgpu/src/render.passes.mjs';
+} from '../../packages/renderer-webgpu/src/core/render.passes.mjs';
 import { STRASBOURG_FIXTURE_GEOJSON } from '../../packages/worldgen/src/tile/tile.fixture.mjs';
 import {
   buildStrasbourgFixturePack,
@@ -141,7 +141,7 @@ check('initial sim state shape', () => {
 console.log('renderer-webgpu passes:');
 {
   const capabilityText = await readFile(
-    join(root, 'packages', 'renderer-webgpu', 'src', 'render.capability.ts'), 'utf8');
+    join(root, 'packages', 'renderer-webgpu', 'src', 'core', 'render.capability.ts'), 'utf8');
   const tsPasses = [...capabilityText.matchAll(/'([a-z]+\.[a-z]+\.wgsl)'/g)].map((m) => m[1]).sort();
   const jsPasses = [...PLANNED_PASSES].sort();
   try {
@@ -192,13 +192,13 @@ try {
   assert(getPassDescriptor('world.surface.wgsl')?.entryPoints.vertex === 'vs_main', 'world entry points');
 
   const srcDir = join(root, 'packages', 'renderer-webgpu', 'src');
-  const wgsl = await readFile(join(srcDir, 'world.surface.wgsl'), 'utf8');
+  const wgsl = await readFile(join(srcDir, 'shaders', 'world.surface.wgsl'), 'utf8');
   assert(/@vertex\s+fn vs_main/.test(wgsl) && /@fragment\s+fn fs_main/.test(wgsl), 'WGSL entry points');
   assert(wgsl.includes('vec4<f32>(0.10, 0.13, 0.20, 1.0)'), 'WGSL clear color literal');
   assert(!wgsl.includes('@binding'), 'clear pass must have no bindings');
 
-  const clearPassTs = await readFile(join(srcDir, 'render.clear-pass.ts'), 'utf8');
-  assert(clearPassTs.includes("from './world.surface.wgsl'"), 'clear-pass imports the WGSL source');
+  const clearPassTs = await readFile(join(srcDir, 'core', 'render.clear-pass.ts'), 'utf8');
+  assert(clearPassTs.includes("from '../shaders/world.surface.wgsl'"), 'clear-pass imports the WGSL source');
   assert(
     clearPassTs.includes("entryPoint: 'vs_main'") && clearPassTs.includes("entryPoint: 'fs_main'"),
     'clear-pass entry points match WGSL',
@@ -208,13 +208,13 @@ try {
     'CLEAR_COLOR sync with WGSL fragment',
   );
 
-  const deviceDts = await readFile(join(srcDir, 'render.device.d.mts'), 'utf8');
+  const deviceDts = await readFile(join(srcDir, 'core', 'render.device.d.mts'), 'utf8');
   assert(
     deviceDts.includes('export declare function probeWebGpu')
       && deviceDts.includes('DEFAULT_PROBE_TIMEOUT_MS'),
     'render.device.d.mts declarations present',
   );
-  const passesDts = await readFile(join(srcDir, 'render.passes.d.mts'), 'utf8');
+  const passesDts = await readFile(join(srcDir, 'core', 'render.passes.d.mts'), 'utf8');
   assert(
     passesDts.includes('PASS_DESCRIPTORS') && passesDts.includes('validatePassRegistry'),
     'render.passes.d.mts declarations present',

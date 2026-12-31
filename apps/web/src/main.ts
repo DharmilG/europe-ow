@@ -4,36 +4,36 @@
 // index.html (gate closed); it boots against any host page that provides
 // an element with id="app" when the slice gate is eventually lifted.
 import type { HudToggles, WalletView } from './shell.types.js';
-import { probeWebGpu, fallbackMessage } from '../../../packages/renderer-webgpu/src/render.device.mjs';
-import type { DeviceProbeResult } from '../../../packages/renderer-webgpu/src/render.device.mjs';
+import { probeWebGpu, fallbackMessage } from '../../../packages/renderer-webgpu/src/core/render.device.mjs';
+import type { DeviceProbeResult } from '../../../packages/renderer-webgpu/src/core/render.device.mjs';
 import {
   CLEAR_PASS_NAME,
   createClearPass,
   drawClearPass,
-} from '../../../packages/renderer-webgpu/src/render.clear-pass.js';
+} from '../../../packages/renderer-webgpu/src/core/render.clear-pass.js';
 import { parsePackManifest, zstdDecoderAvailable } from '../../../packages/worldgen/src/pack/pack.read.mjs';
 import { fetchPlannedChunks } from '../../../packages/worldgen/src/pack/pack.fetch.mjs';
 import type { PackManifestSummary } from '../../../packages/worldgen/src/pack/pack.read.mjs';
 import { buildRuntimeStatusRows, renderStatusPanel } from './status.panel.js';
 import {
   buildBuildingMesh,
-} from '../../../packages/renderer-webgpu/src/render.building-mesh.js';
-import type { FrtileManifestJson } from '../../../packages/renderer-webgpu/src/render.building-mesh.js';
+} from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
+import type { FrtileManifestJson } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
 import {
   BUILDING_PASS_NAME,
   createBuildingPass,
   drawBuildingPass,
-} from '../../../packages/renderer-webgpu/src/render.building-pass.js';
-import { attachBuildingOrbitControls } from '../../../packages/renderer-webgpu/src/render.orbit-controls.js';
-import type { OrbitControlsHandle } from '../../../packages/renderer-webgpu/src/render.orbit-controls.js';
+} from '../../../packages/renderer-webgpu/src/buildings/render.building-pass.js';
+import { attachBuildingOrbitControls } from '../../../packages/renderer-webgpu/src/camera/render.orbit-controls.js';
+import type { OrbitControlsHandle } from '../../../packages/renderer-webgpu/src/camera/render.orbit-controls.js';
 import {
   createAtlasTexture,
   createAtlasTextureFromImage,
   createPlaceholderAtlasTexture,
   decodeAtlasImage,
   loadAtlasMetadata,
-} from '../../../packages/renderer-webgpu/src/render.atlas.js';
-import type { AtlasImageData, AtlasTextureMode, LoadedAtlas } from '../../../packages/renderer-webgpu/src/render.atlas.js';
+} from '../../../packages/renderer-webgpu/src/buildings/render.atlas.js';
+import type { AtlasImageData, AtlasTextureMode, LoadedAtlas } from '../../../packages/renderer-webgpu/src/buildings/render.atlas.js';
 import { STRASBOURG_PORTAL_FIXTURE } from '../../../packages/worldgen/src/interior/interior.fixture.mjs';
 import { parsePortalFixture } from '../../../packages/worldgen/src/interior/interior.read.mjs';
 import type { PortalFixtureSummary } from '../../../packages/worldgen/src/interior/interior.read.mjs';
@@ -486,5 +486,5 @@ export { evaluatePortalState, stepPortalTraversal } from '../../../packages/worl
 export type { PortalEvaluationState } from '../../../packages/worldgen/src/interior/interior.traverse.mjs';
 export { createPortalAudioController } from './audio.controller.js';
 export type { PortalAudioSnapshot } from './audio.controller.js';
-export { loadAtlasMetadata, parseAtlasMetadata, decodeAtlasImage } from '../../../packages/renderer-webgpu/src/render.atlas.js';
-export type { AtlasMetadataSummary, LoadedAtlas } from '../../../packages/renderer-webgpu/src/render.atlas.js';
+export { loadAtlasMetadata, parseAtlasMetadata, decodeAtlasImage } from '../../../packages/renderer-webgpu/src/buildings/render.atlas.js';
+export type { AtlasMetadataSummary, LoadedAtlas } from '../../../packages/renderer-webgpu/src/buildings/render.atlas.js';

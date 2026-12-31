@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBuildingMesh } from './render.building-mesh.ts';
+import { buildBuildingMesh } from '../src/buildings/render.building-mesh.ts';
 
 const manifest = () => ({
   magic: 'FRTL',

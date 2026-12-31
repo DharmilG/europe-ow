@@ -5,7 +5,7 @@
 // geometry. Shader source is bundled as text by esbuild (see
 // apps/web/build.mjs); CLEAR_COLOR must match the WGSL fragment return
 // (asserted by render.passes.test.mjs / check-fixture-pack.mjs).
-import shaderCode from './world.surface.wgsl';
+import shaderCode from '../shaders/world.surface.wgsl';
 
 /** Clear color — must match `fs_main` in world.surface.wgsl. */
 export const CLEAR_COLOR: GPUColorDict = { r: 0.1, g: 0.13, b: 0.2, a: 1 };

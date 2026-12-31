@@ -3,11 +3,11 @@
 // frtile mesh into vertex/index buffers, drives it with one viewProj
 // uniform, and draws single-shot (no render loop) on top of the clear
 // color from render.clear-pass.ts.
-import shaderCode from './building.surface.wgsl';
-import { CLEAR_COLOR } from './render.clear-pass.js';
+import shaderCode from '../shaders/building.surface.wgsl';
+import { CLEAR_COLOR } from '../core/render.clear-pass.js';
 import type { BuildingMeshData } from './render.building-mesh.js';
-import { DEFAULT_ORBIT, viewProjFor } from './render.camera.js';
-import type { CameraOrbit } from './render.camera.js';
+import { DEFAULT_ORBIT, viewProjFor } from '../camera/render.camera.js';
+import type { CameraOrbit } from '../camera/render.camera.js';
 import { createPlaceholderAtlasTexture } from './render.atlas.js';
 import type { AtlasTextureBinding } from './render.atlas.js';
 

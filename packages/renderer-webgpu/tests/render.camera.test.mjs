@@ -7,7 +7,7 @@ import {
   orbitFromWheel,
   resetOrbit,
   DEFAULT_ORBIT,
-} from './render.camera.ts';
+} from '../src/camera/render.camera.ts';
 
 const halfExtent = [55, 40, 16];
 

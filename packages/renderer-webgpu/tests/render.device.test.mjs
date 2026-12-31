@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { probeWebGpu, fallbackMessage } from './render.device.mjs';
+import { probeWebGpu, fallbackMessage } from '../src/core/render.device.mjs';
 
 const fakeDevice = { label: 'fake-device' };
 const fakeGpuReady = {
