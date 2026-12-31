@@ -31,7 +31,10 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    check; Stage 23 (2026-12-31): stateful portal preview session synced
    with Web Audio gain/cutoff, bounded WASD/Arrow camera target pan, and
    deterministic market-stall purchase wired to the opt-in save-delta
-   snapshot preview (default boot/HUD unchanged). Beyond
+   snapshot preview (default boot/HUD unchanged); Stage 24 (2026-12-31):
+   live portal/pan status line readouts, browser-safe opt-in multi-tile
+   session step preview, and save-delta transition validation tests
+   (default boot/HUD unchanged). Beyond
    that, real slice content stays gated until separately approved: final
    art, live traversal/audio runtime, compiled C++ core, real .pbf
    streaming.

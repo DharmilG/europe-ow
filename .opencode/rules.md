@@ -51,6 +51,10 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    bounded WASD/Arrow camera target panning (RAF-coalesced, no loop),
    and adds a deterministic market-stall purchase action reflected in
    the opt-in save-delta snapshot preview (default boot/HUD unchanged).
+   Stage 24 (2026-12-31) syncs live portal and camera-pan readouts into
+   existing status lines, adds a browser-safe opt-in multi-tile session
+   step preview below the canvas, and adds save-delta transition tests
+   across purchase, portal traversal, and overdraft rejection.
    Still gated: final art/texture sampling, live portal traversal/audio
    runtime, C++ sim loop, real .pbf streaming (see §6).
 
