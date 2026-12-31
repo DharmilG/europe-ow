@@ -50,6 +50,7 @@ import {
 import { STRASBOURG_PORTAL_FIXTURE } from '../../packages/worldgen/src/interior.fixture.mjs';
 import { parsePackManifest } from '../../packages/worldgen/src/pack.read.mjs';
 import { parsePortalFixture } from '../../packages/worldgen/src/interior.read.mjs';
+import { planChunkRanges, rangeHeaderValue } from '../../packages/worldgen/src/pack.plan.mjs';
 import {
   checkStyleLock,
   findMissingLuts,
@@ -335,6 +336,14 @@ try {
   assert(summary.indexOffset === diskSidecar.index.offset, 'loader indexOffset');
   assert(summary.chunks[0].id === TILE_MANIFEST_CHUNK_ID, 'loader first chunk');
   console.log('  ok   pack-manifest loader summarizes emitted sidecar');
+
+  const rangePlan = planChunkRanges(summary, summary.chunks.map((c) => c.id));
+  assert(rangePlan.ranges.length === 1, 'contiguous fixture chunks merge into one range');
+  assert(
+    rangeHeaderValue(rangePlan.ranges[0]) === `bytes=${summary.chunks[0].offset}-${summary.indexOffset - 1}`,
+    'range header covers both chunks',
+  );
+  console.log(`  ok   bounded range plan: ${rangePlan.ranges.length} range(s), ${rangePlan.totalBytes} B`);
 } catch (e) {
   failures++;
   console.error(`  FAIL Option B fixture pack: ${e.message}`);
