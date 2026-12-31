@@ -1,6 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { viewProjFor, normalizeOrbit, DEFAULT_ORBIT } from './render.camera.ts';
+import {
+  viewProjFor,
+  normalizeOrbit,
+  orbitFromDrag,
+  orbitFromWheel,
+  resetOrbit,
+  DEFAULT_ORBIT,
+} from './render.camera.ts';
 
 const halfExtent = [55, 40, 16];
 
@@ -49,4 +56,39 @@ test('normalizeOrbit clamps degenerate and non-finite input', () => {
     distanceScale: DEFAULT_ORBIT.distanceScale,
   });
   assert.deepEqual(normalizeOrbit(null), DEFAULT_ORBIT);
+});
+
+test('orbitFromDrag moves azimuth/elevation and clamps', () => {
+  const start = resetOrbit();
+  const dragged = orbitFromDrag(start, 40, -20);
+  assert.equal(dragged.azimuthDeg, start.azimuthDeg + 10);
+  assert.equal(dragged.elevationDeg, start.elevationDeg + 5);
+  assert.equal(dragged.distanceScale, start.distanceScale);
+  // Input orbit is not mutated.
+  assert.deepEqual(start, DEFAULT_ORBIT);
+
+  const wild = orbitFromDrag(start, 100000, 100000);
+  assert.equal(wild.elevationDeg, 5);
+  const wildUp = orbitFromDrag(start, 0, -100000);
+  assert.equal(wildUp.elevationDeg, 85);
+  assert.deepEqual(orbitFromDrag(start, Number.NaN, Number.POSITIVE_INFINITY), start);
+});
+
+test('orbitFromWheel zooms distanceScale symmetrically and clamps', () => {
+  const start = resetOrbit();
+  const out = orbitFromWheel(start, 100);
+  assert.ok(out.distanceScale > start.distanceScale);
+  const backIn = orbitFromWheel(out, -100);
+  assert.ok(Math.abs(backIn.distanceScale - start.distanceScale) < 1e-9);
+  assert.equal(out.azimuthDeg, start.azimuthDeg);
+  assert.equal(orbitFromWheel(start, 100000).distanceScale, 50);
+  assert.equal(orbitFromWheel(start, -100000).distanceScale, 1.5);
+  assert.deepEqual(orbitFromWheel(start, Number.NaN), start);
+});
+
+test('resetOrbit returns a fresh copy of the default orbit', () => {
+  const reset = resetOrbit();
+  assert.deepEqual(reset, DEFAULT_ORBIT);
+  reset.azimuthDeg = 999;
+  assert.notEqual(DEFAULT_ORBIT.azimuthDeg, 999);
 });

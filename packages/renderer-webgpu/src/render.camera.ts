@@ -23,6 +23,39 @@ const DISTANCE_MAX = 50;
 
 const toRad = (deg: number) => (deg * Math.PI) / 180;
 
+const DRAG_DEG_PER_PIXEL = 0.25;
+const WHEEL_ZOOM_PER_DELTA = 0.001;
+
+export function resetOrbit(): CameraOrbit {
+  return { ...DEFAULT_ORBIT };
+}
+
+// Drag right orbits azimuth, drag up raises elevation; result is clamped.
+export function orbitFromDrag(
+  orbit: Partial<CameraOrbit>,
+  deltaXPixels: number,
+  deltaYPixels: number,
+): CameraOrbit {
+  const base = normalizeOrbit(orbit);
+  const dx = Number.isFinite(deltaXPixels) ? deltaXPixels : 0;
+  const dy = Number.isFinite(deltaYPixels) ? deltaYPixels : 0;
+  return normalizeOrbit({
+    azimuthDeg: base.azimuthDeg + dx * DRAG_DEG_PER_PIXEL,
+    elevationDeg: base.elevationDeg - dy * DRAG_DEG_PER_PIXEL,
+    distanceScale: base.distanceScale,
+  });
+}
+
+export function orbitFromWheel(orbit: Partial<CameraOrbit>, deltaY: number): CameraOrbit {
+  const base = normalizeOrbit(orbit);
+  const dy = Number.isFinite(deltaY) ? deltaY : 0;
+  return normalizeOrbit({
+    azimuthDeg: base.azimuthDeg,
+    elevationDeg: base.elevationDeg,
+    distanceScale: base.distanceScale * Math.exp(dy * WHEEL_ZOOM_PER_DELTA),
+  });
+}
+
 export function normalizeOrbit(raw?: Partial<CameraOrbit> | null): CameraOrbit {
   const pick = (value: number | undefined, fallback: number) =>
     typeof value === 'number' && Number.isFinite(value) ? value : fallback;
