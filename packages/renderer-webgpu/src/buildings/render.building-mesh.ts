@@ -258,7 +258,8 @@ export function withPlayerMarker(
   if (base + 5 > MAX_UINT16_INDEX + 1) fail('player marker exceeds u16 index space');
   const z0 = -mesh.halfExtentMeters[2] + 0.05;
   const verts = buildPlayerMarkerVertices(x, y, z0, radius, height);
-  const uvs = [0, 0, 1, 0, 1, 1, 0, 1, 0.5, 0.5];
+  // Keep vertex-colored prop UVs inside a painted corner outside transparent atlas space.
+  const uvs = [0.002, 0.002, 0.01, 0.002, 0.01, 0.01, 0.002, 0.01, 0.006, 0.006];
   const idx = [
     base, base + 1, base + 4,
     base + 1, base + 2, base + 4,
@@ -349,7 +350,7 @@ export function withCobblestonePlaza(
         x1, y1, z, r, g, b, 1.0,
         x0, y1, z, r, g, b, 1.0,
       );
-      uvs.push(0, 0, 1, 0, 1, 1, 0, 1);
+      uvs.push(0.126, 0.002, 0.155, 0.002, 0.155, 0.029, 0.126, 0.029);
       indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
       base += 4;
     }
@@ -364,19 +365,33 @@ export function withAlsatianCourtyardProps(mesh: BuildingMeshData): BuildingMesh
   const indices: number[] = [];
   let base = mesh.vertexCount;
 
-  const pushPitchedCap = (cx: number, cy: number, w: number, d: number, zBase: number, peak: number, rgb: [number, number, number]) => {
+  const pushPitchedCap = (
+    cx: number,
+    cy: number,
+    w: number,
+    d: number,
+    zBase: number,
+    peak: number,
+    rgb: [number, number, number],
+    uMin = 0.095,
+    uMax = 0.124,
+  ) => {
     const hw = w * 0.5;
     const hd = d * 0.5;
     const [r, g, b] = rgb;
+    const uMid = (uMin + uMax) * 0.5;
     verts.push(
-      cx - hw, cy - hd, zBase, r * 0.8, g * 0.8, b * 0.8, 1.0,
-      cx + hw, cy - hd, zBase, r * 0.8, g * 0.8, b * 0.8, 1.0,
-      cx + hw, cy + hd, zBase, r * 0.8, g * 0.8, b * 0.8, 1.0,
-      cx - hw, cy + hd, zBase, r * 0.8, g * 0.8, b * 0.8, 1.0,
+      cx - hw, cy - hd, zBase, r * 0.85, g * 0.85, b * 0.85, 1.0,
+      cx + hw, cy - hd, zBase, r * 0.85, g * 0.85, b * 0.85, 1.0,
+      cx + hw, cy + hd, zBase, r * 0.85, g * 0.85, b * 0.85, 1.0,
+      cx - hw, cy + hd, zBase, r * 0.85, g * 0.85, b * 0.85, 1.0,
       cx,      cy - hd, zBase + peak, r, g, b, 1.0,
       cx,      cy + hd, zBase + peak, r, g, b, 1.0,
     );
-    uvs.push(0, 0, 1, 0, 1, 1, 0, 1, 0.5, 0, 0.5, 1);
+    uvs.push(
+      uMin, 0.002, uMax, 0.002, uMax, 0.029, uMin, 0.029,
+      uMid, 0.002, uMid, 0.029,
+    );
     indices.push(
       base, base + 1, base + 4,
       base + 2, base + 3, base + 5,
@@ -386,13 +401,15 @@ export function withAlsatianCourtyardProps(mesh: BuildingMeshData): BuildingMesh
     base += 6;
   };
 
-  // Striped market stall awnings (Bretzel, Bakery, Wine) + central terracotta lantern kiosk.
-  pushPitchedCap(6, -2, 8, 5, z0 + 3.4, 2.0, [0.85, 0.28, 0.24]);
-  pushPitchedCap(-10, -4, 7, 5, z0 + 4.2, 1.8, [0.88, 0.68, 0.28]);
-  pushPitchedCap(16, 10, 7, 5, z0 + 4.2, 1.8, [0.58, 0.20, 0.26]);
-  pushPitchedCap(-18, 16, 14, 10, z0 + 12.8, 4.2, [0.76, 0.34, 0.22]);
-  pushPitchedCap(0, 24, 18, 9, z0 + 11.2, 3.8, [0.72, 0.31, 0.21]);
-  pushPitchedCap(0, 0, 2.4, 2.4, z0 + 1.6, 2.2, [0.82, 0.72, 0.56]);
+  // Audited centered courtyard bounds from STRASBOURG_MARKET_COURTYARD_GEOJSON:
+  pushPitchedCap(20.25, -31.5, 18.5, 19.8, z0 + 3.2, 2.8, [1.0, 0.92, 0.88], 0.157, 0.186); // Bretzel Stall (striped awning)
+  pushPitchedCap(-9.25, -20.5, 18.5, 19.8, z0 + 6.4, 3.0, [1.0, 0.90, 0.65], 0.157, 0.186); // Bakery Booth (striped awning)
+  pushPitchedCap(46.05, 1.6, 18.5, 20.0, z0 + 6.4, 3.0, [0.95, 0.72, 0.76], 0.157, 0.186);  // Wine Stall (striped awning)
+  pushPitchedCap(-79.15, -30.35, 25.7, 88.5, z0 + 16.0, 5.2, [1.0, 0.92, 0.86]);             // West Arcade (terracotta)
+  pushPitchedCap(11.0, 69.0, 118.0, 33.2, z0 + 12.8, 4.8, [1.0, 0.92, 0.86]);                // North Townhouse (terracotta)
+  pushPitchedCap(-25.75, -63.5, 59.1, 44.2, z0 + 9.6, 4.2, [1.0, 0.92, 0.86]);               // House A (terracotta)
+  pushPitchedCap(62.5, -52.5, 59.0, 66.2, z0 + 6.4, 3.8, [1.0, 0.92, 0.86]);                 // House B (terracotta)
+  pushPitchedCap(22.0, -5.0, 3.2, 3.2, z0 + 1.8, 2.6, [0.98, 0.92, 0.78], 0.064, 0.092);     // Plaza lantern pedestal (plaster)
 
   if (base > MAX_UINT16_INDEX + 1) fail('courtyard props exceed u16 index space');
   return appendGeometry(mesh, verts, uvs, indices);
