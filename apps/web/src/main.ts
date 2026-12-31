@@ -23,6 +23,11 @@ import {
   createBuildingPass,
   drawBuildingPass,
 } from '../../../packages/renderer-webgpu/src/render.building-pass.js';
+import { attachBuildingOrbitControls } from '../../../packages/renderer-webgpu/src/render.orbit-controls.js';
+import type { OrbitControlsHandle } from '../../../packages/renderer-webgpu/src/render.orbit-controls.js';
+import { STRASBOURG_PORTAL_FIXTURE } from '../../../packages/worldgen/src/interior.fixture.mjs';
+import { parsePortalFixture } from '../../../packages/worldgen/src/interior.read.mjs';
+import type { PortalFixtureSummary } from '../../../packages/worldgen/src/interior.read.mjs';
 
 /** Resolve optional toggles to concrete HUD visibility (default: on). */
 export function resolveHudToggles(partial: HudToggles = {}): Required<HudToggles> {
@@ -152,6 +157,7 @@ export interface PackSceneResult {
   vertexCount: number;
   drew: boolean;
   zstdDecoded: boolean;
+  orbitControls: OrbitControlsHandle | null;
 }
 
 /** Fetch the .frpak binary and verify it matches the sidecar byteLength. */
@@ -211,6 +217,7 @@ export async function bootPackScene(
         vertexCount: mesh.vertexCount,
         drew: false,
         zstdDecoded,
+        orbitControls: null,
       };
     }
 
@@ -219,11 +226,26 @@ export async function bootPackScene(
     const context = canvas?.getContext('webgpu');
     if (!context) throw new Error('webgpu canvas context unavailable');
     context.configure({ device, format, alphaMode: 'opaque' });
-    drawBuildingPass(device, context, createBuildingPass(device, format, mesh));
+    const pass = createBuildingPass(device, format, mesh);
+    drawBuildingPass(device, context, pass);
     root.dataset.webgpuPass = BUILDING_PASS_NAME;
+
+    let orbitControls: OrbitControlsHandle | null = null;
+    if (canvas) {
+      orbitControls = attachBuildingOrbitControls(canvas, (orbit) => {
+        try {
+          drawBuildingPass(device, context, pass, orbit);
+          root.dataset.orbitRedraws = String(orbitControls?.redrawCount ?? 0);
+        } catch {
+          root.dataset.webgpuPass = 'failed';
+        }
+      });
+      root.dataset.orbitRedraws = '0';
+    }
+
     const status = document.createElement('p');
     status.className = 'pack-scene pack-scene-ready';
-    status.textContent = `${mesh.buildingCount} buildings · ${mesh.vertexCount} vertices drawn via ${BUILDING_PASS_NAME} (pack ${summary.packId}).`;
+    status.textContent = `${mesh.buildingCount} buildings · ${mesh.vertexCount} vertices drawn via ${BUILDING_PASS_NAME} (pack ${summary.packId}). Drag to orbit · wheel to zoom · double-click or R resets.`;
     root.appendChild(status);
     return {
       packId: summary.packId,
@@ -231,6 +253,7 @@ export async function bootPackScene(
       vertexCount: mesh.vertexCount,
       drew: true,
       zstdDecoded,
+      orbitControls,
     };
   } catch (error) {
     root.dataset.packScene = 'failed';
@@ -238,6 +261,30 @@ export async function bootPackScene(
     note.className = 'pack-scene pack-scene-error';
     const message = error instanceof Error ? error.message : String(error);
     note.textContent = `Pack scene unavailable (${message}) — run: npm run check:fixture`;
+    root.appendChild(note);
+    return null;
+  }
+}
+
+export function loadPortalFixtureSummary(): PortalFixtureSummary {
+  return parsePortalFixture(STRASBOURG_PORTAL_FIXTURE);
+}
+
+/** One-shot read-only frint summary line; never throws. */
+export function bootPortalDebug(root: HTMLElement): PortalFixtureSummary | null {
+  try {
+    const summary = loadPortalFixtureSummary();
+    root.dataset.portalInterior = summary.interiorId;
+    const note = document.createElement('p');
+    note.className = 'portal-debug';
+    note.textContent = `frint ${summary.interiorId} · ${summary.sectorCount} sectors · ${summary.portalCount} portal(s) · ${summary.audioZoneCount} audio zone(s)${summary.graphConnected ? '' : ' · graph disconnected'} (traversal/audio pending)`;
+    root.appendChild(note);
+    return summary;
+  } catch (error) {
+    const note = document.createElement('p');
+    note.className = 'portal-debug-error';
+    const message = error instanceof Error ? error.message : String(error);
+    note.textContent = `Portal fixture unavailable (${message})`;
     root.appendChild(note);
     return null;
   }
@@ -252,3 +299,4 @@ if (typeof document !== 'undefined') {
 export { buildRuntimeStatusRows, renderStatusPanel } from './status.panel.js';
 export type { RuntimeStatusInput, StatusRow, StatusState } from './status.panel.js';
 export { zstdDecoderAvailable } from '../../../packages/worldgen/src/pack.read.mjs';
+export type { PortalFixtureSummary } from '../../../packages/worldgen/src/interior.read.mjs';

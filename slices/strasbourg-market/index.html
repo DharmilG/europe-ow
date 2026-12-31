@@ -19,7 +19,7 @@
     Then serve the repo root with any static file server and open
     /slices/strasbourg-market/index.html
   -->
-  <main id="app"><canvas id="webgpu-canvas" width="320" height="180"></canvas></main>
+  <main id="app"><canvas id="webgpu-canvas" width="320" height="180" tabindex="0" aria-label="Building footprint viewport. Drag to orbit, scroll to zoom, double-click or press R to reset."></canvas></main>
   <noscript>
     <p>Strasbourg Market smoke test needs JavaScript (WebGPU shell). Enable JS and reload.</p>
   </noscript>
@@ -36,6 +36,7 @@
       bootShellWithWebGpu,
       bootPackDebug,
       bootPackScene,
+      bootPortalDebug,
       buildRuntimeStatusRows,
       renderStatusPanel,
       zstdDecoderAvailable,
@@ -62,6 +63,11 @@
         manifestUrl: '../../packs/strasbourg-fixture/strasbourg-fix.frpak.meta.json',
         binaryUrl: '../../packs/strasbourg-fixture/strasbourg-fix.frpak',
       });
+      // Stage 9: guarded orbit input attaches inside bootPackScene on a
+      // successful draw (drag/wheel/reset, RAF-coalesced redraws only).
+      // Read-only frint summary: sector/portal counts for the panel below;
+      // live traversal and audio remain pending.
+      const portalSummary = bootPortalDebug(host);
       // Stage 8: one-shot Running vs Pending summary of actual runtime
       // state (static DOM, no render loop, not HUD surface).
       renderStatusPanel(
@@ -71,6 +77,7 @@
           pack: packSummary,
           scene,
           zstdDecoderAvailable: zstdDecoderAvailable(),
+          portal: portalSummary,
         }),
       );
     }

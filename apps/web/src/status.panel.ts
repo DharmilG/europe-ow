@@ -20,6 +20,13 @@ export interface RuntimeStatusInput {
     zstdDecoded: boolean;
   } | null;
   zstdDecoderAvailable: boolean;
+  portal: {
+    interiorId: string;
+    sectorCount: number;
+    portalCount: number;
+    audioZoneCount: number;
+    graphConnected: boolean;
+  } | null;
 }
 
 export function buildRuntimeStatusRows(input: RuntimeStatusInput): StatusRow[] {
@@ -58,7 +65,13 @@ export function buildRuntimeStatusRows(input: RuntimeStatusInput): StatusRow[] {
           : 'decoder bundled, not exercised',
     },
     { label: 'pbf streaming', state: 'pending', detail: 'real .pbf extract' },
-    { label: 'portal runtime', state: 'pending', detail: '.frint sectors/portals' },
+    input.portal
+      ? {
+          label: 'portal runtime',
+          state: 'pending' as StatusState,
+          detail: `${input.portal.interiorId} · ${input.portal.sectorCount} sectors · ${input.portal.portalCount} portal(s) · traversal pending`,
+        }
+      : { label: 'portal runtime', state: 'pending', detail: '.frint fixture unavailable' },
     { label: 'audio', state: 'pending', detail: 'ambience/SFX' },
     { label: 'final art', state: 'pending', detail: 'placeholder LUT/atlas' },
   ];
