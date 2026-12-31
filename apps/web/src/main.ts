@@ -38,6 +38,7 @@ import type { SliceViewMode } from './shell/view.mode.js';
 import { buildMarketCourtyardManifest } from '../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
 import {
   buildBuildingMesh,
+  withPlazaGroundQuad,
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
 import type { FrtileManifestJson } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
 import {
@@ -263,7 +264,8 @@ export async function bootPackScene(
       ? (buildMarketCourtyardManifest() as unknown as FrtileManifestJson)
       : manifest;
     root.dataset.sceneSource = options.useCourtyard ? 'courtyard-8' : 'strasbourg-fix';
-    const mesh = buildBuildingMesh(sceneManifest, options.atlas?.summary);
+    const rawMesh = buildBuildingMesh(sceneManifest, options.atlas?.summary);
+    const mesh = options.useCourtyard ? withPlazaGroundQuad(rawMesh, 12) : rawMesh;
     root.dataset.packScene = 'ready';
 
     const gpu = (globalThis.navigator as unknown as { gpu?: GPU } | undefined)?.gpu;

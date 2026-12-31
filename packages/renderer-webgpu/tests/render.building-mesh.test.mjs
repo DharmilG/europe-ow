@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBuildingMesh } from '../src/buildings/render.building-mesh.ts';
+import { buildBuildingMesh, withPlazaGroundQuad } from '../src/buildings/render.building-mesh.ts';
 
 const manifest = () => ({
   magic: 'FRTL',
@@ -126,4 +126,16 @@ test('remaps uv into atlas regions by mat_flags material class', () => {
 
   const missingRegion = { maxSize: 2048, regions: [ATLAS_REMAP.regions[0]] };
   assert.throws(() => buildBuildingMesh(withFlags, missingRegion), /atlas region missing: trim-timber/);
+});
+
+test('withPlazaGroundQuad appends a centered ground quad without altering buildingCount', () => {
+  const base = buildBuildingMesh(manifest());
+  const withPlaza = withPlazaGroundQuad(base, 10);
+  assert.equal(withPlaza.buildingCount, base.buildingCount);
+  assert.equal(withPlaza.vertexCount, base.vertexCount + 4);
+  assert.equal(withPlaza.indexCount, base.indexCount + 6);
+  assert.equal(withPlaza.uvData.length, withPlaza.vertexCount * 2);
+  assert.equal(withPlaza.halfExtentMeters[0], base.halfExtentMeters[0] + 10);
+  assert.equal(withPlaza.halfExtentMeters[1], base.halfExtentMeters[1] + 10);
+  assert.equal(withPlaza.halfExtentMeters[2], base.halfExtentMeters[2]);
 });

@@ -188,3 +188,44 @@ export function buildBuildingMesh(
     halfExtentMeters,
   };
 }
+
+export function withPlazaGroundQuad(mesh: BuildingMeshData, marginMeters = 12): BuildingMeshData {
+  const margin = Number.isFinite(marginMeters) && marginMeters >= 0 ? marginMeters : 12;
+  const rx = mesh.halfExtentMeters[0] + margin;
+  const ry = mesh.halfExtentMeters[1] + margin;
+  const z = -mesh.halfExtentMeters[2];
+  const base = mesh.vertexCount;
+  if (base + 4 > MAX_UINT16_INDEX + 1) fail('plaza quad exceeds u16 index space');
+
+  // Subtle dark cobblestone tint keeps buildings dominant against the clear color.
+  const quadVerts = [
+    -rx, -ry, z, 0.22, 0.25, 0.30, 1.0,
+     rx, -ry, z, 0.22, 0.25, 0.30, 1.0,
+     rx,  ry, z, 0.22, 0.25, 0.30, 1.0,
+    -rx,  ry, z, 0.22, 0.25, 0.30, 1.0,
+  ];
+  const quadUvs = [0, 0, 1, 0, 1, 1, 0, 1];
+  const quadIndices = [base, base + 1, base + 2, base, base + 2, base + 3];
+
+  const vertexData = new Float32Array(mesh.vertexData.length + quadVerts.length);
+  vertexData.set(mesh.vertexData);
+  vertexData.set(quadVerts, mesh.vertexData.length);
+
+  const uvData = new Float32Array(mesh.uvData.length + quadUvs.length);
+  uvData.set(mesh.uvData);
+  uvData.set(quadUvs, mesh.uvData.length);
+
+  const indexData = new Uint16Array(mesh.indexData.length + quadIndices.length);
+  indexData.set(mesh.indexData);
+  indexData.set(quadIndices, mesh.indexData.length);
+
+  return {
+    vertexData,
+    uvData,
+    indexData,
+    indexCount: indexData.length,
+    vertexCount: base + 4,
+    buildingCount: mesh.buildingCount,
+    halfExtentMeters: [rx, ry, mesh.halfExtentMeters[2]],
+  };
+}
