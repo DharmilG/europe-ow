@@ -9,12 +9,15 @@ export interface PortalLinkSummary {
   fromSector: string;
   toSector: string;
   doorState?: 'open' | 'closed' | 'animated';
+  oneWay?: boolean;
 }
 
 export interface PortalAudioZoneSummary {
   id: string;
   sectorIds: string[];
   mufflingDb: number;
+  occlusion?: 'none' | 'thin' | 'solid';
+  reverbPreset?: string;
 }
 
 export interface PortalFixtureSummary {

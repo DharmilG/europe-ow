@@ -80,6 +80,7 @@ export function parsePortalFixture(input) {
       fromSector: portal.fromSector,
       toSector: portal.toSector,
       ...(portal.doorState !== undefined ? { doorState: portal.doorState } : {}),
+      ...(portal.oneWay !== undefined ? { oneWay: portal.oneWay } : {}),
     };
   });
 
@@ -114,7 +115,13 @@ export function parsePortalFixture(input) {
     if (zone.reverbPreset !== undefined && typeof zone.reverbPreset !== 'string') {
       fail(`audio zone ${zone.id}: reverbPreset must be a string`);
     }
-    return { id: zone.id, sectorIds: [...zone.sectorIds], mufflingDb: zone.mufflingDb };
+    return {
+      id: zone.id,
+      sectorIds: [...zone.sectorIds],
+      mufflingDb: zone.mufflingDb,
+      ...(zone.occlusion !== undefined ? { occlusion: zone.occlusion } : {}),
+      ...(zone.reverbPreset !== undefined ? { reverbPreset: zone.reverbPreset } : {}),
+    };
   });
 
   const adjacency = new Map([...sectorIds].map((id) => [id, []]));
