@@ -63,7 +63,10 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    minimap to bottom-left, adds an `Esc` pause/menu overlay and
    `[E]`/`[F]` buy/eat bretzel prompts, binds WASD/Arrow keys on `window`
    with a typing guard, and adds an 8-building market courtyard fixture
-   alongside `strasbourg-fix`.
+   alongside `strasbourg-fix`. Stage 26 (2026-12-31) wires that 8-building
+   courtyard mesh and a subtle plaza ground quad into the default WebGPU
+   pass (preserving the `strasbourg-fix` HTTP 206 fetch) and renders
+   courtyard stall/player markers inside the bottom-left minimap.
    Still gated: final art/texture sampling, live portal traversal/audio
    runtime, C++ sim loop, real .pbf streaming (see §6).
 

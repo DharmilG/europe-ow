@@ -42,7 +42,10 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    bar, moves minimap to bottom-left, adds an Esc menu overlay and
    `[E]`/`[F]` buy/eat bretzel prompts, binds WASD/Arrow keys on window
    with a typing guard, and adds an 8-building market courtyard fixture
-   while preserving `strasbourg-fix`. Beyond
+   while preserving `strasbourg-fix`; Stage 26 (2026-12-31): wires the
+   8-building courtyard mesh + plaza ground quad into the default
+   WebGPU pass (`strasbourg-fix` still fetched over HTTP 206) and adds
+   courtyard stall/player markers on the bottom-left minimap. Beyond
    that, real slice content stays gated until separately approved: final
    art, live traversal/audio runtime, compiled C++ core, real .pbf
    streaming.
