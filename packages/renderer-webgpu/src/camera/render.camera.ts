@@ -19,7 +19,7 @@ export const DEFAULT_ORBIT: Readonly<CameraOrbit> = Object.freeze({
 });
 
 export const POV_ORBIT: Readonly<CameraOrbit> = Object.freeze({
-  azimuthDeg: -54,
+  azimuthDeg: -145,
   elevationDeg: 16,
   distanceScale: 2.2,
 });
@@ -278,9 +278,9 @@ export function viewProjForMode(
   const fwdY = -Math.sin(az);
   const eye = [tx, ty, eyeZ];
   // Gentle upward look keeps pitched roofs and awnings inside the street-level frame.
-  const target = [tx + fwdX * 20, ty + fwdY * 20, eyeZ + 2.2];
+  const target = [tx + fwdX * 28, ty + fwdY * 28, eyeZ + 1.8];
   const view = mat4LookAt(eye, target, [0, 0, 1]);
   const aspect = Math.max(width, 1) / Math.max(height, 1);
-  const projection = mat4Perspective(toRad(POV_FOV_Y_DEG), aspect, 0.25, 320);
+  const projection = mat4Perspective(toRad(POV_FOV_Y_DEG), aspect, 0.25, 420);
   return mat4Multiply(projection, view);
 }

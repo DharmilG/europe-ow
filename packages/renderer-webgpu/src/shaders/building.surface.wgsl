@@ -30,13 +30,14 @@ fn vs_main(
 @fragment
 fn fs_main(out: VSOut) -> @location(0) vec4<f32> {
     let texel = textureSample(atlasTex, atlasSampler, out.uv);
+    // Transparent space outside packed atlas regions falls back to white so props never crush black.
+    let albedo = mix(vec3<f32>(1.0), texel.rgb, texel.a);
     let n = normalize(cross(dpdx(out.worldPos), dpdy(out.worldPos)));
     let sunDir = normalize(vec3<f32>(0.45, -0.55, 0.70));
-    let ndotl = max(abs(dot(n, sunDir)), 0.15);
-    let hemi = mix(vec3<f32>(0.42, 0.46, 0.56), vec3<f32>(1.02, 0.94, 0.82), n.z * 0.5 + 0.5);
-    let shaded = out.color.rgb * out.color.a * texel.rgb * hemi * (0.58 + 0.52 * ndotl);
-    // Gentle depth haze blends far courtyard edges toward the twilight clear color.
-    let fogFactor = clamp((out.position.z - 0.65) / 0.35, 0.0, 0.48);
-    let fogColor = vec3<f32>(0.10, 0.13, 0.20);
+    let ndotl = max(abs(dot(n, sunDir)), 0.25);
+    let hemi = mix(vec3<f32>(0.58, 0.62, 0.72), vec3<f32>(1.06, 0.99, 0.90), abs(n.z) * 0.5 + 0.5);
+    let shaded = out.color.rgb * out.color.a * albedo * hemi * (0.68 + 0.42 * ndotl);
+    let fogFactor = clamp((out.position.z - 0.80) / 0.20, 0.0, 0.32);
+    let fogColor = vec3<f32>(0.18, 0.24, 0.34);
     return vec4<f32>(mix(shaded, fogColor, fogFactor), 1.0);
 }

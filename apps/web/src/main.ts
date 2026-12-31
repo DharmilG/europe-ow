@@ -331,7 +331,13 @@ export async function bootPackScene(
     root.dataset.atlasMode = atlasBinding.mode;
     const pass = createBuildingPass(device, format, mesh, atlasBinding);
     const initialViewMode = options.useCourtyard ? 'pov' : 'overview';
-    drawBuildingPass(device, context, pass, null, initialViewMode);
+    drawBuildingPass(
+      device,
+      context,
+      pass,
+      options.useCourtyard ? { azimuthDeg: -145, targetX: 4, targetY: -5 } : null,
+      initialViewMode,
+    );
     root.dataset.webgpuPass = BUILDING_PASS_NAME;
     root.dataset.cameraMode = initialViewMode;
 
@@ -344,7 +350,7 @@ export async function bootPackScene(
     };
     renderSceneStatus(formatCameraPan(), initialViewMode);
 
-    let player = createPlayerState(0, 0);
+    let player = createPlayerState(options.useCourtyard ? 4 : 0, options.useCourtyard ? -5 : 0);
     let orbitControls: OrbitControlsHandle | null = null;
     if (canvas) {
       orbitControls = attachBuildingOrbitControls(canvas, (orbit, viewMode) => {
@@ -377,9 +383,9 @@ export async function bootPackScene(
         } catch {
           root.dataset.webgpuPass = 'failed';
         }
-      }, { initialViewMode });
+      }, { initialViewMode, initialOrbit: options.useCourtyard ? { azimuthDeg: -145, targetX: 4, targetY: -5 } : null });
       root.dataset.orbitRedraws = '0';
-      root.dataset.orbitTarget = '0,0';
+      root.dataset.orbitTarget = options.useCourtyard ? '4,-5' : '0,0';
     }
 
     root.appendChild(status);
