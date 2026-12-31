@@ -37,6 +37,7 @@
       bootPackDebug,
       bootPackScene,
       bootPortalDebug,
+      bootAtlasDebug,
       buildRuntimeStatusRows,
       renderStatusPanel,
       zstdDecoderAvailable,
@@ -68,6 +69,9 @@
       // Read-only frint summary: sector/portal counts for the panel below;
       // live traversal and audio remain pending.
       const portalSummary = bootPortalDebug(host);
+      // Stage 10: atlas metadata only (regions validated at runtime);
+      // texture upload/shader sampling remains pending.
+      const atlasSummary = await bootAtlasDebug(host, '../../assets/textures/retro-base.atlas.json');
       // Stage 8: one-shot Running vs Pending summary of actual runtime
       // state (static DOM, no render loop, not HUD surface).
       renderStatusPanel(
@@ -78,6 +82,7 @@
           scene,
           zstdDecoderAvailable: zstdDecoderAvailable(),
           portal: portalSummary,
+          atlas: atlasSummary,
         }),
       );
     }

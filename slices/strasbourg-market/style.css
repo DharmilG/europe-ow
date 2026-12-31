@@ -16,6 +16,10 @@ body {
   outline-offset: 2px;
 }
 
+.atlas-debug {
+  color: #78909c;
+}
+
 .status-panel {
   margin: 12px 0 0;
   padding: 10px 12px;

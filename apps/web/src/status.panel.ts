@@ -27,6 +27,12 @@ export interface RuntimeStatusInput {
     audioZoneCount: number;
     graphConnected: boolean;
   } | null;
+  atlas?: {
+    atlasId: string;
+    regionCount: number;
+    maxSize: number;
+    status: string;
+  } | null;
 }
 
 export function buildRuntimeStatusRows(input: RuntimeStatusInput): StatusRow[] {
@@ -64,6 +70,13 @@ export function buildRuntimeStatusRows(input: RuntimeStatusInput): StatusRow[] {
           ? 'decoded pack chunks at runtime'
           : 'decoder bundled, not exercised',
     },
+    input.atlas
+      ? {
+          label: 'atlas textures',
+          state: 'pending' as StatusState,
+          detail: `${input.atlas.atlasId} · ${input.atlas.regionCount} regions · ${input.atlas.status} — sampling pending`,
+        }
+      : { label: 'atlas textures', state: 'pending', detail: 'atlas metadata unavailable' },
     { label: 'pbf streaming', state: 'pending', detail: 'real .pbf extract' },
     input.portal
       ? {

@@ -25,6 +25,8 @@ import {
 } from '../../../packages/renderer-webgpu/src/render.building-pass.js';
 import { attachBuildingOrbitControls } from '../../../packages/renderer-webgpu/src/render.orbit-controls.js';
 import type { OrbitControlsHandle } from '../../../packages/renderer-webgpu/src/render.orbit-controls.js';
+import { loadAtlasMetadata } from '../../../packages/renderer-webgpu/src/render.atlas.js';
+import type { AtlasMetadataSummary } from '../../../packages/renderer-webgpu/src/render.atlas.js';
 import { STRASBOURG_PORTAL_FIXTURE } from '../../../packages/worldgen/src/interior.fixture.mjs';
 import { parsePortalFixture } from '../../../packages/worldgen/src/interior.read.mjs';
 import type { PortalFixtureSummary } from '../../../packages/worldgen/src/interior.read.mjs';
@@ -290,6 +292,28 @@ export function bootPortalDebug(root: HTMLElement): PortalFixtureSummary | null 
   }
 }
 
+export async function bootAtlasDebug(
+  root: HTMLElement,
+  atlasUrl: string,
+): Promise<AtlasMetadataSummary | null> {
+  try {
+    const summary = await loadAtlasMetadata(atlasUrl);
+    root.dataset.atlasId = summary.atlasId;
+    const note = document.createElement('p');
+    note.className = 'atlas-debug';
+    note.textContent = `atlas ${summary.atlasId} · ${summary.maxSize}px · ${summary.regionCount} regions · ${summary.status} (texture/sampling pending)`;
+    root.appendChild(note);
+    return summary;
+  } catch (error) {
+    const note = document.createElement('p');
+    note.className = 'atlas-debug-error';
+    const message = error instanceof Error ? error.message : String(error);
+    note.textContent = `Atlas metadata unavailable (${message})`;
+    root.appendChild(note);
+    return null;
+  }
+}
+
 // Auto-boot only in a real browser host page (never under node --test).
 if (typeof document !== 'undefined') {
   const host = document.getElementById('app');
@@ -300,3 +324,5 @@ export { buildRuntimeStatusRows, renderStatusPanel } from './status.panel.js';
 export type { RuntimeStatusInput, StatusRow, StatusState } from './status.panel.js';
 export { zstdDecoderAvailable } from '../../../packages/worldgen/src/pack.read.mjs';
 export type { PortalFixtureSummary } from '../../../packages/worldgen/src/interior.read.mjs';
+export { loadAtlasMetadata, parseAtlasMetadata } from '../../../packages/renderer-webgpu/src/render.atlas.js';
+export type { AtlasMetadataSummary } from '../../../packages/renderer-webgpu/src/render.atlas.js';

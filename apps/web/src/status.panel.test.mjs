@@ -50,7 +50,24 @@ test('ready runtime keeps portal/audio pending while GPU surfaces run', () => {
       graphConnected: true,
     },
   });
-  assert.equal(rows.length, 8);
+  assert.equal(rows.length, 9);
   assert.equal(rows.filter((r) => r.state === 'running').length, 4);
   assert.equal(rows.find((r) => r.label === 'audio').state, 'pending');
+  // Atlas stays pending even in a fully-ready runtime (no sampling yet).
+  const atlasRow = rows.find((r) => r.label === 'atlas textures');
+  assert.equal(atlasRow.state, 'pending');
+  assert.match(atlasRow.detail, /metadata unavailable/);
+});
+
+test('atlas row summarizes loaded metadata while staying pending', () => {
+  const rows = buildRuntimeStatusRows({
+    ...base,
+    atlas: { atlasId: 'retro-base', regionCount: 2, maxSize: 2048, status: 'placeholder' },
+  });
+  const atlasRow = rows.find((r) => r.label === 'atlas textures');
+  assert.equal(atlasRow.state, 'pending');
+  assert.match(atlasRow.detail, /retro-base/);
+  assert.match(atlasRow.detail, /2 regions/);
+  assert.match(atlasRow.detail, /placeholder/);
+  assert.match(atlasRow.detail, /sampling pending/);
 });
