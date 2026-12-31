@@ -38,6 +38,7 @@
       bootPackScene,
       bootPortalDebug,
       bootPortalAudio,
+      bootSnapshotPreview,
       bootAtlasDebug,
       buildRuntimeStatusRows,
       renderStatusPanel,
@@ -69,6 +70,12 @@
       // Stage 17: user-gated, non-looping Web Audio muffling hook (idle/muted
       // until click; zero autoplay activity on load).
       bootPortalAudio(host, portalSummary);
+      const previewParam = new URLSearchParams(window.location.search).get('preview');
+      bootSnapshotPreview(host, {
+        packSummary,
+        portalSummary,
+        autoInspect: previewParam === 'snapshot',
+      });
       // Stage 10/12/14: atlas metadata validated + image decoded at
       // runtime; bootPackScene binds the real texture (1x1 placeholder
       // fallback only when metadata/image/device are unavailable).

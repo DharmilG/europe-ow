@@ -16,6 +16,11 @@ import { fetchPlannedChunks } from '../../../packages/worldgen/src/pack/pack.fet
 import type { PackManifestSummary } from '../../../packages/worldgen/src/pack/pack.read.mjs';
 import { buildRuntimeStatusRows, renderStatusPanel } from './ui/status.panel.js';
 import {
+  buildPreviewSaveDelta,
+  formatSnapshotReadout,
+  validateSaveDeltaShape,
+} from './ui/snapshot.preview.js';
+import {
   buildBuildingMesh,
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
 import type { FrtileManifestJson } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
@@ -443,6 +448,43 @@ export function bootPortalAudio(
   return initial;
 }
 
+export function bootSnapshotPreview(
+  root: HTMLElement,
+  options: {
+    packSummary: PackManifestSummary | null;
+    portalSummary: PortalFixtureSummary | null;
+    autoInspect?: boolean;
+  },
+): void {
+  const line = document.createElement('p');
+  line.className = 'snapshot-debug';
+  line.textContent = 'snapshot idle (opt-in)';
+  root.dataset.snapshotState = 'idle';
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'snapshot-preview-button';
+  button.textContent = 'Inspect snapshot';
+
+  const inspect = () => {
+    const packId = options.packSummary?.packId ?? 'strasbourg-fix';
+    const snapshot = buildPreviewSaveDelta({
+      packId,
+      interiorId: options.portalSummary?.interiorId ?? null,
+      sectorId: root.dataset.portalSector ?? options.portalSummary?.sectors[0]?.id ?? null,
+    });
+    const validation = validateSaveDeltaShape(snapshot);
+    root.dataset.snapshotState = validation.valid ? 'valid' : 'invalid';
+    root.dataset.snapshotPack = packId;
+    line.textContent = formatSnapshotReadout(snapshot, validation);
+  };
+
+  button.addEventListener('click', inspect);
+  root.appendChild(line);
+  root.appendChild(button);
+  if (options.autoInspect) inspect();
+}
+
 export async function bootAtlasDebug(
   root: HTMLElement,
   urls: { metadataUrl: string; imageUrl: string },
@@ -486,5 +528,6 @@ export { evaluatePortalState, stepPortalTraversal } from '../../../packages/worl
 export type { PortalEvaluationState } from '../../../packages/worldgen/src/interior/interior.traverse.mjs';
 export { createPortalAudioController } from './audio/audio.controller.js';
 export type { PortalAudioSnapshot } from './audio/audio.controller.js';
+export { buildPreviewSaveDelta, formatSnapshotReadout, validateSaveDeltaShape } from './ui/snapshot.preview.js';
 export { loadAtlasMetadata, parseAtlasMetadata, decodeAtlasImage } from '../../../packages/renderer-webgpu/src/buildings/render.atlas.js';
 export type { AtlasMetadataSummary, LoadedAtlas } from '../../../packages/renderer-webgpu/src/buildings/render.atlas.js';
