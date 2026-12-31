@@ -7,8 +7,8 @@ import shaderCode from '../shaders/building.surface.wgsl';
 import { CLEAR_COLOR } from '../core/render.clear-pass.js';
 import { buildPlayerMarkerVertices } from './render.building-mesh.js';
 import type { BuildingMeshData } from './render.building-mesh.js';
-import { DEFAULT_ORBIT, viewProjFor } from '../camera/render.camera.js';
-import type { CameraOrbit } from '../camera/render.camera.js';
+import { DEFAULT_ORBIT, viewProjForMode } from '../camera/render.camera.js';
+import type { CameraOrbit, CameraViewMode } from '../camera/render.camera.js';
 import { createPlaceholderAtlasTexture } from './render.atlas.js';
 import type { AtlasTextureBinding } from './render.atlas.js';
 
@@ -117,6 +117,7 @@ export function drawBuildingPass(
   context: GPUCanvasContext,
   pass: BuildingPass,
   orbit: Partial<CameraOrbit> | null = null,
+  viewMode: CameraViewMode = 'overview',
 ): void {
   const colorTexture = context.getCurrentTexture();
   let depth = pass.depthTexture;
@@ -129,7 +130,13 @@ export function drawBuildingPass(
     });
     pass.depthTexture = depth;
   }
-  const viewProj = viewProjFor(pass.halfExtentMeters, colorTexture.width, colorTexture.height, orbit ?? DEFAULT_ORBIT);
+  const viewProj = viewProjForMode(
+    pass.halfExtentMeters,
+    colorTexture.width,
+    colorTexture.height,
+    orbit ?? DEFAULT_ORBIT,
+    viewMode,
+  );
   device.queue.writeBuffer(pass.uniformBuffer, 0, viewProj);
 
   const encoder = device.createCommandEncoder();

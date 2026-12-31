@@ -327,8 +327,10 @@ export async function bootPackScene(
         : createPlaceholderAtlasTexture(device);
     root.dataset.atlasMode = atlasBinding.mode;
     const pass = createBuildingPass(device, format, mesh, atlasBinding);
-    drawBuildingPass(device, context, pass);
+    const initialViewMode = options.useCourtyard ? 'pov' : 'overview';
+    drawBuildingPass(device, context, pass, null, initialViewMode);
     root.dataset.webgpuPass = BUILDING_PASS_NAME;
+    root.dataset.cameraMode = initialViewMode;
 
     const status = document.createElement('p');
     status.className = 'pack-scene pack-scene-ready';
@@ -337,8 +339,6 @@ export async function bootPackScene(
     const renderSceneStatus = (panText: string, mode = 'overview') => {
       status.textContent = `${scenePrefix} ${panText} · view ${mode}. ${sceneHint}`;
     };
-    const initialViewMode = options.useCourtyard ? 'pov' : 'overview';
-    root.dataset.cameraMode = initialViewMode;
     renderSceneStatus(formatCameraPan(), initialViewMode);
 
     let player = createPlayerState(0, 0);
@@ -364,7 +364,7 @@ export async function bootPackScene(
               -mesh.halfExtentMeters[2] + 0.05,
             );
           }
-          drawBuildingPass(device, context, pass, bobOffset !== 0 ? { ...orbit, bobOffset } : orbit);
+          drawBuildingPass(device, context, pass, bobOffset !== 0 ? { ...orbit, bobOffset } : orbit, viewMode);
           root.dataset.orbitRedraws = String(orbitControls?.redrawCount ?? 0);
           root.dataset.orbitTarget = `${player.x.toFixed(1)},${player.y.toFixed(1)}`;
           root.dataset.cameraMode = viewMode;

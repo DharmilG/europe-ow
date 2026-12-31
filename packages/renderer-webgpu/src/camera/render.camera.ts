@@ -188,6 +188,18 @@ function mat4Ortho(halfWidth: number, halfHeight: number, near: number, far: num
   return m;
 }
 
+// WebGPU perspective projection (clip depth 0..1, -Z forward).
+function mat4Perspective(fovYRad: number, aspect: number, near: number, far: number): Mat4 {
+  const f = 1 / Math.tan(fovYRad * 0.5);
+  const m = new Float32Array(16);
+  m[0] = f / Math.max(aspect, 0.1);
+  m[5] = f;
+  m[10] = far / (near - far);
+  m[11] = -1;
+  m[14] = (far * near) / (near - far);
+  return m;
+}
+
 function mat4LookAt(
   eye: readonly number[],
   target: readonly number[],
@@ -241,5 +253,34 @@ export function viewProjFor(
   const halfHeight = halfWidth * (Math.max(height, 1) / Math.max(width, 1));
   // Keep near plane close enough that low POV angles never slice outer courtyard walls.
   const projection = mat4Ortho(halfWidth, halfHeight, Math.max(1, distance * 0.1), distance * 3);
+  return mat4Multiply(projection, view);
+}
+
+export const POV_EYE_HEIGHT_METERS = 1.75;
+export const POV_FOV_Y_DEG = 62;
+
+export function viewProjForMode(
+  halfExtent: readonly [number, number, number],
+  width: number,
+  height: number,
+  rawOrbit?: Partial<CameraOrbit> | null,
+  mode: CameraViewMode = 'overview',
+): Mat4 {
+  if (mode !== 'pov') return viewProjFor(halfExtent, width, height, rawOrbit);
+  const orbit = normalizeOrbit(rawOrbit);
+  const groundZ = -halfExtent[2];
+  const bob = orbit.bobOffset ?? 0;
+  const eyeZ = groundZ + POV_EYE_HEIGHT_METERS + bob;
+  const tx = orbit.targetX ?? 0;
+  const ty = orbit.targetY ?? 0;
+  const az = toRad(orbit.azimuthDeg);
+  const fwdX = -Math.cos(az);
+  const fwdY = -Math.sin(az);
+  const eye = [tx, ty, eyeZ];
+  // Gentle upward look keeps pitched roofs and awnings inside the street-level frame.
+  const target = [tx + fwdX * 20, ty + fwdY * 20, eyeZ + 2.2];
+  const view = mat4LookAt(eye, target, [0, 0, 1]);
+  const aspect = Math.max(width, 1) / Math.max(height, 1);
+  const projection = mat4Perspective(toRad(POV_FOV_Y_DEG), aspect, 0.25, 320);
   return mat4Multiply(projection, view);
 }

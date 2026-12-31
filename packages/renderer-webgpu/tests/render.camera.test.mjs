@@ -9,6 +9,8 @@ import {
   panOrbitRelative,
   orbitForViewMode,
   toggleCameraViewMode,
+  viewProjForMode,
+  POV_EYE_HEIGHT_METERS,
   POV_ORBIT,
   OVERVIEW_ORBIT,
   resetOrbit,
@@ -164,4 +166,15 @@ test('toggleCameraViewMode and orbitForViewMode switch POV and overview preservi
   const bobbed = viewProjFor(halfExtent, 320, 180, { ...pov, bobOffset: 0.25 });
   const flat = viewProjFor(halfExtent, 320, 180, pov);
   assert.notDeepEqual([...bobbed], [...flat]);
+
+  assert.equal(POV_EYE_HEIGHT_METERS, 1.75);
+  const perspPov = viewProjForMode(halfExtent, 1280, 720, pov, 'pov');
+  const orthoOverview = viewProjForMode(halfExtent, 1280, 720, pov, 'overview');
+  assert.notDeepEqual([...perspPov], [...orthoOverview]);
+  const wRowNorm = Math.hypot(perspPov[3], perspPov[7], perspPov[11]);
+  assert.ok(Math.abs(wRowNorm - 1) < 1e-6, `pov mode uses perspective projection, wRowNorm=${wRowNorm}`);
+  assert.equal(orthoOverview[3], 0);
+  assert.equal(orthoOverview[7], 0);
+  assert.equal(orthoOverview[11], 0);
+  assert.equal(orthoOverview[15], 1);
 });
