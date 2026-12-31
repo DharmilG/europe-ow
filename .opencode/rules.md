@@ -54,7 +54,11 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    Stage 24 (2026-12-31) syncs live portal and camera-pan readouts into
    existing status lines, adds a browser-safe opt-in multi-tile session
    step preview below the canvas, and adds save-delta transition tests
-   across purchase, portal traversal, and overdraft rejection.
+   across purchase, portal traversal, and overdraft rejection. Default
+   slice load opens in full-viewport game mode (minimap + currency HUD
+   and compact corner action bar); diagnostic readouts and the Status
+   panel show under `?debug=1` (or `?view=debug`), with camera-relative
+   WASD/Arrow panning.
    Still gated: final art/texture sampling, live portal traversal/audio
    runtime, C++ sim loop, real .pbf streaming (see §6).
 

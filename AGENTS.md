@@ -34,7 +34,11 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    snapshot preview (default boot/HUD unchanged); Stage 24 (2026-12-31):
    live portal/pan status line readouts, browser-safe opt-in multi-tile
    session step preview, and save-delta transition validation tests
-   (default boot/HUD unchanged). Beyond
+   (default boot/HUD unchanged); default slice load now opens in
+   full-viewport game mode with minimap + currency HUD and a compact
+   corner action bar, while diagnostics and the Status panel show under
+   `?debug=1` (or `?view=debug`), with camera-relative WASD/Arrow pan.
+   Beyond
    that, real slice content stays gated until separately approved: final
    art, live traversal/audio runtime, compiled C++ core, real .pbf
    streaming.
