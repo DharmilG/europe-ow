@@ -22,8 +22,10 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    **smoke-test host page only**. Stage 7 (2026-12-30, maintainer
    instruction) additionally approves: frpak manifest/payload fetch of the
    emitted fixture pack and the `building.surface.wgsl` footprint draw on
-   that page. Still gated there: final art, audio, C++ sim loop, real
-   .pbf streaming (see §6).
+   that page. Stage 9 (2026-12-31) adds guarded orbit input (drag/wheel/
+   reset, redraw-on-input only) and a read-only frint portal summary there.
+   Still gated: final art, live portal traversal/audio runtime, C++ sim
+   loop, real .pbf streaming (see §6).
 
 ## 1. Architecture
 
@@ -98,10 +100,11 @@ Assets must satisfy `assets/style-lock.json` (schema:
 
 - `slices/strasbourg-market/index.html` — gate **lifted as smoke-test host
   page only** (sign-off #7 addendum), extended by Stage 7 (2026-12-30) to
-  the fixture-pack fetch + `building.surface.wgsl` footprint draw. It must
-  not grow real slice content beyond that (final art, audio, C++-driven
-  state, real .pbf streaming) until the maintainer approves that milestone
-  separately.
+  the fixture-pack fetch + `building.surface.wgsl` footprint draw, and by
+  Stage 9 (2026-12-31) to guarded orbit input + read-only frint summary.
+  It must not grow real slice content beyond that (final art, live
+  traversal/audio runtime, C++-driven state, real .pbf streaming) until
+  the maintainer approves that milestone separately.
 - `schemas/*.schema.json` — changes require updating the paired `.spec.md`
   and running `tools/scripts/validate-schemas.mjs`.
 - Sign-off decisions in §0 change only with maintainer approval.

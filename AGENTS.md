@@ -5,9 +5,11 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
 1. **`slices/strasbourg-market/index.html` gate is LIFTED as a smoke-test
    host page only** (sign-off #7 addendum, maintainer 2026-12-28), extended
    by Stage 7 (maintainer 2026-12-30): fixture-pack manifest/payload fetch +
-   `building.surface.wgsl` footprint draw. Beyond that, real slice content
-   stays gated until separately approved: final art, audio, compiled C++
-   core, real .pbf streaming.
+   `building.surface.wgsl` footprint draw; and Stage 9 (maintainer
+   2026-12-31): guarded orbit input + read-only frint portal summary.
+   Beyond that, real slice content stays gated until separately approved:
+   final art, live traversal/audio runtime, compiled C++ core, real .pbf
+   streaming.
 2. **No numeric folder prefixes** (`01-`, `02-` … are banned). Folders use
    explicit role names only.
 3. **File naming — explicit role suffixes, no monolithic dumps:**
