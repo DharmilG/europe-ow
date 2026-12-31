@@ -49,7 +49,10 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    (2026-12-31): distinct 1–5 level courtyard heights and warm-stone
    plaza quad, deterministic player entity with circle-vs-AABB collision
    and pyramid avatar marker, proximity-gated `[E]`/`[F]`/`[Q]` buy/eat/
-   sell prompts, and gesture-gated one-shot Web Audio cues. Beyond
+   sell prompts, and gesture-gated one-shot Web Audio cues; Stage 28
+   (2027-01-01): grounded player POV default with `C`-key toggle to
+   elevated overview (typing-guarded), and live in-place player avatar
+   buffer updates + `stepPlayer` sync on movement. Beyond
    that, real slice content stays gated until separately approved: final
    art, live traversal/audio runtime, compiled C++ core, real .pbf
    streaming.

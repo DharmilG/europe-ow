@@ -71,7 +71,10 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    levels) with a warm-stone plaza quad, adds a deterministic player
    entity with circle-vs-AABB collision and avatar marker, gates
    `[E]`/`[F]`/`[Q]` buy/eat/sell prompts to stall proximity, and adds
-   gesture-gated one-shot Web Audio cues.
+   gesture-gated one-shot Web Audio cues. Stage 28 (2027-01-01) boots
+   courtyard mode in grounded player POV with a typing-guarded `C`-key
+   toggle to overview, and wires live in-place player avatar buffer
+   updates plus `stepPlayer` sync on every movement redraw.
    Still gated: final art/texture sampling, live portal traversal/audio
    runtime, C++ sim loop, real .pbf streaming (see §6).
 
