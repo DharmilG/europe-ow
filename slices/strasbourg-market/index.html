@@ -19,7 +19,7 @@
     Then serve the repo root with any static file server and open
     /slices/strasbourg-market/index.html
   -->
-  <main id="app"><canvas id="webgpu-canvas" width="320" height="180" tabindex="0" aria-label="Building footprint viewport. Drag to orbit, scroll to zoom, double-click or press R to reset."></canvas></main>
+  <main id="app"><canvas id="webgpu-canvas" width="1280" height="720" tabindex="0" aria-label="Building footprint viewport. Drag to orbit, scroll to zoom, WASD or Arrow keys to pan, double-click or press R to reset."></canvas><div class="action-bar" aria-label="Slice preview actions"></div></main>
   <noscript>
     <p>Strasbourg Market smoke test needs JavaScript (WebGPU shell). Enable JS and reload.</p>
   </noscript>
@@ -44,9 +44,13 @@
       buildRuntimeStatusRows,
       renderStatusPanel,
       zstdDecoderAvailable,
+      resolveViewMode,
     } from '../../dist/apps-web/main.js';
     const host = document.getElementById('app');
     if (host) {
+      const viewMode = resolveViewMode(window.location.search);
+      host.dataset.viewMode = viewMode;
+      document.body.classList.add(`mode-${viewMode}`);
       bootShell(host, { wallet: { balanceMinorUnits: 2350, currency: 'EUR' } });
       // WebGPU probe + clear pass: sets data-webgpu-state, draws one
       // clear-color frame when a device is available, else appends a

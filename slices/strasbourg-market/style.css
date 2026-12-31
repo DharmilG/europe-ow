@@ -1,9 +1,29 @@
-/* Strasbourg Market smoke-test host page (slices/strasbourg-market). */
+/* Strasbourg Market slice: full-viewport game mode by default, ?debug=1 dashboard. */
+* {
+  box-sizing: border-box;
+}
+
 body {
-  margin: 16px;
+  margin: 0;
   font-family: monospace;
   color: #cfd8e3;
   background: #141a26;
+}
+
+body.mode-game {
+  overflow: hidden;
+}
+
+body.mode-game #webgpu-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+}
+
+body.mode-debug {
+  margin: 16px;
 }
 
 #webgpu-canvas {
@@ -14,6 +34,86 @@ body {
 #webgpu-canvas:focus-visible {
   outline: 2px solid #9ccc65;
   outline-offset: 2px;
+}
+
+body.mode-game .minimap-widget {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  width: 96px;
+  height: 96px;
+  border: 1px solid #3f5175;
+  background: rgba(20, 26, 38, 0.72);
+  border-radius: 4px;
+  z-index: 10;
+  pointer-events: none;
+}
+
+body.mode-game .currency-widget {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  padding: 6px 10px;
+  border: 1px solid #3f5175;
+  background: rgba(20, 26, 38, 0.78);
+  border-radius: 4px;
+  font-weight: bold;
+  z-index: 10;
+}
+
+body.mode-game .portal-audio-preview,
+body.mode-game .snapshot-preview-controls {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+body.mode-game .action-bar {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 8px;
+  border: 1px solid #3f5175;
+  background: rgba(20, 26, 38, 0.84);
+  border-radius: 4px;
+  z-index: 10;
+}
+
+body.mode-game .webgpu-fallback,
+body.mode-game .webgpu-ready,
+body.mode-game .pack-debug,
+body.mode-game .pack-debug-error,
+body.mode-game .portal-debug,
+body.mode-game .portal-debug-error,
+body.mode-game .atlas-debug,
+body.mode-game .atlas-debug-error,
+body.mode-game .pack-scene,
+body.mode-game .audio-debug,
+body.mode-game .snapshot-debug,
+body.mode-game .multitile-debug,
+body.mode-game .status-panel {
+  display: none;
+}
+
+.action-bar button,
+.action-bar select {
+  font-family: monospace;
+  font-size: 12px;
+  color: #cfd8e3;
+  background: #1d2638;
+  border: 1px solid #3f5175;
+  border-radius: 3px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.action-bar button:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .atlas-debug {

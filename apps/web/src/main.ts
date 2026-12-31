@@ -31,6 +31,8 @@ import {
   formatMultiTilePreview,
   stepMultiTilePreview,
 } from './shell/multitile.preview.js';
+import { resolveViewMode } from './shell/view.mode.js';
+import type { SliceViewMode } from './shell/view.mode.js';
 import {
   buildBuildingMesh,
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
@@ -89,6 +91,12 @@ export function bootShell(
   const hud = resolveHudToggles(options.hud);
   root.dataset.hudMinimap = String(hud.minimap);
   root.dataset.hudCurrency = String(hud.currency);
+  if (hud.minimap && !root.querySelector('.minimap-widget')) {
+    const minimap = document.createElement('div');
+    minimap.className = 'minimap-widget';
+    minimap.setAttribute('aria-label', 'Minimap');
+    root.appendChild(minimap);
+  }
   if (hud.currency && options.wallet) {
     const widget = document.createElement('output');
     widget.className = 'currency-widget';
@@ -461,8 +469,9 @@ export function bootPortalAudio(
     controls.appendChild(stepButton);
   }
 
+  const actionBar = root.querySelector<HTMLElement>('.action-bar') ?? root;
   root.appendChild(line);
-  root.appendChild(controls);
+  actionBar.appendChild(controls);
   return initial;
 }
 
@@ -535,8 +544,9 @@ export function bootSnapshotPreview(
   button.addEventListener('click', inspect);
   controls.appendChild(buyButton);
   controls.appendChild(button);
+  const actionBar = root.querySelector<HTMLElement>('.action-bar') ?? root;
   root.appendChild(line);
-  root.appendChild(controls);
+  actionBar.appendChild(controls);
   if (options.autoInspect) inspect();
 }
 
@@ -560,8 +570,9 @@ export function bootMultiTilePreview(root: HTMLElement): void {
     root.dataset.multitileEvicted = String(state.totalEvicted);
   });
 
+  const actionBar = root.querySelector<HTMLElement>('.action-bar') ?? root;
   root.appendChild(line);
-  root.appendChild(button);
+  actionBar.appendChild(button);
 }
 
 export async function bootAtlasDebug(
@@ -610,5 +621,7 @@ export type { PortalAudioSnapshot } from './audio/audio.controller.js';
 export { buildPreviewSaveDelta, formatSnapshotReadout, validateSaveDeltaShape } from './ui/snapshot.preview.js';
 export { buyMarketItem, createMarketState, MARKET_STALL_ITEM } from './ui/market.action.js';
 export { createMultiTilePreviewState, formatMultiTilePreview, stepMultiTilePreview } from './shell/multitile.preview.js';
+export { resolveViewMode } from './shell/view.mode.js';
+export type { SliceViewMode } from './shell/view.mode.js';
 export { loadAtlasMetadata, parseAtlasMetadata, decodeAtlasImage } from '../../../packages/renderer-webgpu/src/buildings/render.atlas.js';
 export type { AtlasMetadataSummary, LoadedAtlas } from '../../../packages/renderer-webgpu/src/buildings/render.atlas.js';
