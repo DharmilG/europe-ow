@@ -25,22 +25,16 @@ export interface PlayerStepResult {
 export const DEFAULT_PLAYER_RADIUS = 0.8;
 export const DEFAULT_COURTYARD_BOUNDS = 84;
 
-export const COURTYARD_SPAWN = Object.freeze({
-  x: -42,
-  y: -16,
-  azimuthDeg: -118,
-});
-
 // Audited centered meter-space AABBs from STRASBOURG_MARKET_COURTYARD_GEOJSON.
 export const COURTYARD_COLLIDERS: ReadonlyArray<Aabb2D> = Object.freeze([
-  { minX: -55.3, maxX: 3.8, minY: -85.6, maxY: -41.4 },
-  { minX: 33.0, maxX: 92.0, minY: -85.6, maxY: -19.4 },
-  { minX: -25.8, maxX: 18.5, minY: 2.6, maxY: 35.9 },
-  { minX: 11.0, maxX: 29.5, minY: -41.4, maxY: -21.6 },
-  { minX: -18.5, maxX: 0.0, minY: -30.4, maxY: -10.6 },
-  { minX: 36.8, maxX: 55.3, minY: -8.4, maxY: 11.6 },
-  { minX: -92.0, maxX: -66.3, minY: -74.6, maxY: 13.9 },
-  { minX: -48.0, maxX: 70.0, minY: 52.4, maxY: 85.6 },
+  { minX: -55.25, maxX: 3.75, minY: -85.625, maxY: -41.375 },
+  { minX: 33, maxX: 92, minY: -85.625, maxY: -19.375 },
+  { minX: -25.75, maxX: 18.5, minY: 2.625, maxY: 35.875 },
+  { minX: 11, maxX: 29.5, minY: -41.375, maxY: -21.625 },
+  { minX: -18.5, maxX: 0, minY: -30.375, maxY: -10.625 },
+  { minX: 36.75, maxX: 55.25, minY: -8.375, maxY: 11.625 },
+  { minX: -92, maxX: -66.25, minY: -74.625, maxY: 13.875 },
+  { minX: -48, maxX: 70, minY: 52.375, maxY: 85.625 },
 ]);
 
 export function minClearanceMeters(
@@ -57,6 +51,20 @@ export function minClearanceMeters(
   }
   return minD;
 }
+
+export function findCourtyardSpawn(colliders = COURTYARD_COLLIDERS, bounds = DEFAULT_COURTYARD_BOUNDS) {
+  const clearance = (x: number, y: number) => Math.min(bounds - Math.abs(x), bounds - Math.abs(y), minClearanceMeters(x, y, colliders));
+  // Prefer the open west lane, then search deterministically if the fixture changes.
+  if (clearance(-42, -16) >= 20) return { x: -42, y: -16, azimuthDeg: -118 };
+  for (let x = -bounds; x <= bounds; x += 1) {
+    for (let y = -bounds; y <= bounds; y += 1) {
+      if (clearance(x, y) >= 20) return { x, y, azimuthDeg: -118 };
+    }
+  }
+  throw new Error('courtyard has no spawn with 20m clearance');
+}
+
+export const COURTYARD_SPAWN = Object.freeze(findCourtyardSpawn());
 
 export function createPlayerState(
   x = 0,

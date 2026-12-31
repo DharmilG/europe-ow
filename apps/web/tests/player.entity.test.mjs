@@ -5,6 +5,7 @@ import {
   COURTYARD_COLLIDERS,
   COURTYARD_SPAWN,
   createPlayerState,
+  findCourtyardSpawn,
   minClearanceMeters,
   resolveCircleAabb,
   stepPlayer,
@@ -27,6 +28,13 @@ test('stepPlayer resolves circle-vs-AABB collision, clamps bounds, and triggers 
   const inside = resolveCircleAabb(7, 0, 1, stall);
   assert.equal(inside.collided, true);
   assert.ok(inside.y === -3 || inside.y === 3 || inside.x === 3 || inside.x === 11);
+});
+
+test('spawn search rejects blocked preferred lane and impossible bounds', () => {
+  const blocked = [...COURTYARD_COLLIDERS, { minX: -43, maxX: -41, minY: -17, maxY: -15 }];
+  const spawn = findCourtyardSpawn(blocked);
+  assert.ok(minClearanceMeters(spawn.x, spawn.y, blocked) >= 20);
+  assert.throws(() => findCourtyardSpawn([], 10), /no spawn/);
 });
 
 test('COURTYARD_SPAWN sits in open plaza with >= 20 m clearance from every building', () => {
