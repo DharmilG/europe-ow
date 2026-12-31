@@ -35,6 +35,7 @@ import {
 } from './shell/multitile.preview.js';
 import { resolveViewMode } from './shell/view.mode.js';
 import type { SliceViewMode } from './shell/view.mode.js';
+import { buildMarketCourtyardManifest } from '../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
 import {
   buildBuildingMesh,
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
@@ -233,6 +234,7 @@ export async function bootPackScene(
     binaryUrl: string;
     probe?: DeviceProbeResult | null;
     atlas?: LoadedAtlas | null;
+    useCourtyard?: boolean;
   },
 ): Promise<PackSceneResult | null> {
   const canvas = options.canvas ?? root.querySelector<HTMLCanvasElement>('canvas');
@@ -257,7 +259,11 @@ export async function bootPackScene(
       new TextDecoder().decode(manifestPayload),
     ) as FrtileManifestJson;
     const zstdDecoded = manifestChunk.codec === 'zstd';
-    const mesh = buildBuildingMesh(manifest, options.atlas?.summary);
+    const sceneManifest = options.useCourtyard
+      ? (buildMarketCourtyardManifest() as unknown as FrtileManifestJson)
+      : manifest;
+    root.dataset.sceneSource = options.useCourtyard ? 'courtyard-8' : 'strasbourg-fix';
+    const mesh = buildBuildingMesh(sceneManifest, options.atlas?.summary);
     root.dataset.packScene = 'ready';
 
     const gpu = (globalThis.navigator as unknown as { gpu?: GPU } | undefined)?.gpu;
