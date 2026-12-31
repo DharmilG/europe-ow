@@ -32,6 +32,7 @@ export interface RuntimeStatusInput {
     regionCount: number;
     maxSize: number;
     status: string;
+    mode?: 'image' | 'placeholder-fallback' | null;
   } | null;
 }
 
@@ -70,13 +71,25 @@ export function buildRuntimeStatusRows(input: RuntimeStatusInput): StatusRow[] {
           ? 'decoded pack chunks at runtime'
           : 'decoder bundled, not exercised',
     },
-    input.atlas
-      ? {
-          label: 'atlas textures',
-          state: 'pending' as StatusState,
-          detail: `${input.atlas.atlasId} · ${input.atlas.regionCount} regions · ${input.atlas.status} — sampling pending`,
-        }
-      : { label: 'atlas textures', state: 'pending', detail: 'atlas metadata unavailable' },
+    !input.atlas
+      ? { label: 'atlas textures', state: 'pending', detail: 'atlas metadata unavailable' }
+      : input.atlas.mode === 'image'
+        ? {
+            label: 'atlas textures',
+            state: 'running' as StatusState,
+            detail: `${input.atlas.atlasId} · ${input.atlas.regionCount} regions · bound (sampling active)`,
+          }
+        : input.atlas.mode === 'placeholder-fallback'
+          ? {
+              label: 'atlas textures',
+              state: 'pending' as StatusState,
+              detail: `${input.atlas.atlasId} · ${input.atlas.regionCount} regions · placeholder fallback bound (sampling pending)`,
+            }
+          : {
+              label: 'atlas textures',
+              state: 'pending' as StatusState,
+              detail: `${input.atlas.atlasId} · ${input.atlas.regionCount} regions · bind pending`,
+            },
     { label: 'pbf streaming', state: 'pending', detail: 'real .pbf extract' },
     input.portal
       ? {

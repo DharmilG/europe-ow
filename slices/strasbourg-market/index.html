@@ -60,20 +60,21 @@
       // data-webgpu-pass. Graceful fallback on GPU or pack failure.
       // Stage 11: the chunk is fetched via the bounded range planner
       // (data-pack-ranges / data-pack-range-status report the plan).
-      const scene = await bootPackScene(host, {
-        canvas,
-        probe: gpuProbe,
-        manifestUrl: '../../packs/strasbourg-fixture/strasbourg-fix.frpak.meta.json',
-        binaryUrl: '../../packs/strasbourg-fixture/strasbourg-fix.frpak',
-      });
       // Stage 9: guarded orbit input attaches inside bootPackScene on a
       // successful draw (drag/wheel/reset, RAF-coalesced redraws only).
       // Read-only frint summary: sector/portal counts for the panel below;
       // live traversal and audio remain pending.
       const portalSummary = bootPortalDebug(host);
-      // Stage 10: atlas metadata only (regions validated at runtime);
-      // texture upload/shader sampling remains pending.
+      // Stage 10/12: atlas metadata validated at runtime; bootPackScene
+      // binds it (placeholder fallback until real art ships).
       const atlasSummary = await bootAtlasDebug(host, '../../assets/textures/retro-base.atlas.json');
+      const scene = await bootPackScene(host, {
+        canvas,
+        probe: gpuProbe,
+        atlas: atlasSummary,
+        manifestUrl: '../../packs/strasbourg-fixture/strasbourg-fix.frpak.meta.json',
+        binaryUrl: '../../packs/strasbourg-fixture/strasbourg-fix.frpak',
+      });
       // Stage 8: one-shot Running vs Pending summary of actual runtime
       // state (static DOM, no render loop, not HUD surface).
       renderStatusPanel(
@@ -84,7 +85,7 @@
           scene,
           zstdDecoderAvailable: zstdDecoderAvailable(),
           portal: portalSummary,
-          atlas: atlasSummary,
+          atlas: atlasSummary ? { ...atlasSummary, mode: scene?.atlasMode ?? null } : null,
         }),
       );
     }

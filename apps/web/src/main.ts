@@ -26,8 +26,12 @@ import {
 } from '../../../packages/renderer-webgpu/src/render.building-pass.js';
 import { attachBuildingOrbitControls } from '../../../packages/renderer-webgpu/src/render.orbit-controls.js';
 import type { OrbitControlsHandle } from '../../../packages/renderer-webgpu/src/render.orbit-controls.js';
-import { loadAtlasMetadata } from '../../../packages/renderer-webgpu/src/render.atlas.js';
-import type { AtlasMetadataSummary } from '../../../packages/renderer-webgpu/src/render.atlas.js';
+import {
+  createAtlasTexture,
+  createPlaceholderAtlasTexture,
+  loadAtlasMetadata,
+} from '../../../packages/renderer-webgpu/src/render.atlas.js';
+import type { AtlasMetadataSummary, AtlasTextureMode } from '../../../packages/renderer-webgpu/src/render.atlas.js';
 import { STRASBOURG_PORTAL_FIXTURE } from '../../../packages/worldgen/src/interior.fixture.mjs';
 import { parsePortalFixture } from '../../../packages/worldgen/src/interior.read.mjs';
 import type { PortalFixtureSummary } from '../../../packages/worldgen/src/interior.read.mjs';
@@ -163,6 +167,7 @@ export interface PackSceneResult {
   orbitControls: OrbitControlsHandle | null;
   rangeCount: number;
   rangeStatus: string;
+  atlasMode: AtlasTextureMode | null;
 }
 
 /** Fetch the .frpak binary and verify it matches the sidecar byteLength. */
@@ -189,6 +194,7 @@ export async function bootPackScene(
     manifestUrl: string;
     binaryUrl: string;
     probe?: DeviceProbeResult | null;
+    atlas?: AtlasMetadataSummary | null;
   },
 ): Promise<PackSceneResult | null> {
   const canvas = options.canvas ?? root.querySelector<HTMLCanvasElement>('canvas');
@@ -235,6 +241,7 @@ export async function bootPackScene(
         orbitControls: null,
         rangeCount: fetched.plan.ranges.length,
         rangeStatus,
+        atlasMode: null,
       };
     }
 
@@ -243,7 +250,11 @@ export async function bootPackScene(
     const context = canvas?.getContext('webgpu');
     if (!context) throw new Error('webgpu canvas context unavailable');
     context.configure({ device, format, alphaMode: 'opaque' });
-    const pass = createBuildingPass(device, format, mesh);
+    const atlasBinding = options.atlas
+      ? createAtlasTexture(device, options.atlas)
+      : createPlaceholderAtlasTexture(device);
+    root.dataset.atlasMode = atlasBinding.mode;
+    const pass = createBuildingPass(device, format, mesh, atlasBinding);
     drawBuildingPass(device, context, pass);
     root.dataset.webgpuPass = BUILDING_PASS_NAME;
 
@@ -262,7 +273,7 @@ export async function bootPackScene(
 
     const status = document.createElement('p');
     status.className = 'pack-scene pack-scene-ready';
-    status.textContent = `${mesh.buildingCount} buildings · ${mesh.vertexCount} vertices drawn via ${BUILDING_PASS_NAME} (pack ${summary.packId}, ${rangeSummary}). Drag to orbit · wheel to zoom · double-click or R resets.`;
+    status.textContent = `${mesh.buildingCount} buildings · ${mesh.vertexCount} vertices drawn via ${BUILDING_PASS_NAME} (pack ${summary.packId}, ${rangeSummary}; atlas ${atlasBinding.mode}). Drag to orbit · wheel to zoom · double-click or R resets.`;
     root.appendChild(status);
     return {
       packId: summary.packId,
@@ -273,6 +284,7 @@ export async function bootPackScene(
       orbitControls,
       rangeCount: fetched.plan.ranges.length,
       rangeStatus,
+      atlasMode: atlasBinding.mode,
     };
   } catch (error) {
     root.dataset.packScene = 'failed';

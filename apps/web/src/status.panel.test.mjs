@@ -68,6 +68,20 @@ test('atlas row summarizes loaded metadata while staying pending', () => {
   assert.equal(atlasRow.state, 'pending');
   assert.match(atlasRow.detail, /retro-base/);
   assert.match(atlasRow.detail, /2 regions/);
-  assert.match(atlasRow.detail, /placeholder/);
-  assert.match(atlasRow.detail, /sampling pending/);
+  assert.match(atlasRow.detail, /bind pending/);
+});
+
+test('atlas row distinguishes bound image, placeholder fallback, and unbound metadata', () => {
+  const atlas = { atlasId: 'retro-base', regionCount: 2, maxSize: 2048, status: 'placeholder' };
+
+  const bound = buildRuntimeStatusRows({ ...base, atlas: { ...atlas, mode: 'image' } })
+    .find((r) => r.label === 'atlas textures');
+  assert.equal(bound.state, 'running');
+  assert.match(bound.detail, /bound \(sampling active\)/);
+
+  const fallback = buildRuntimeStatusRows({ ...base, atlas: { ...atlas, mode: 'placeholder-fallback' } })
+    .find((r) => r.label === 'atlas textures');
+  assert.equal(fallback.state, 'pending');
+  assert.match(fallback.detail, /placeholder fallback bound/);
+  assert.match(fallback.detail, /sampling pending/);
 });
