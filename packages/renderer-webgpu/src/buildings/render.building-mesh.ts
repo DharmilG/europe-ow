@@ -229,3 +229,50 @@ export function withPlazaGroundQuad(mesh: BuildingMeshData, marginMeters = 12): 
     halfExtentMeters: [rx, ry, mesh.halfExtentMeters[2]],
   };
 }
+
+export function withPlayerMarker(
+  mesh: BuildingMeshData,
+  x: number,
+  y: number,
+  radius = 1.2,
+  height = 3.2,
+): BuildingMeshData {
+  const base = mesh.vertexCount;
+  if (base + 5 > MAX_UINT16_INDEX + 1) fail('player marker exceeds u16 index space');
+  const z0 = -mesh.halfExtentMeters[2] + 0.05;
+  const z1 = z0 + height;
+  const verts = [
+    x - radius, y - radius, z0, 0.52, 0.80, 0.25, 1.0,
+    x + radius, y - radius, z0, 0.52, 0.80, 0.25, 1.0,
+    x + radius, y + radius, z0, 0.52, 0.80, 0.25, 1.0,
+    x - radius, y + radius, z0, 0.52, 0.80, 0.25, 1.0,
+    x,          y,          z1, 0.96, 0.98, 0.65, 1.0,
+  ];
+  const uvs = [0, 0, 1, 0, 1, 1, 0, 1, 0.5, 0.5];
+  const idx = [
+    base, base + 1, base + 4,
+    base + 1, base + 2, base + 4,
+    base + 2, base + 3, base + 4,
+    base + 3, base, base + 4,
+    base, base + 2, base + 1,
+    base, base + 3, base + 2,
+  ];
+  const vertexData = new Float32Array(mesh.vertexData.length + verts.length);
+  vertexData.set(mesh.vertexData);
+  vertexData.set(verts, mesh.vertexData.length);
+  const uvData = new Float32Array(mesh.uvData.length + uvs.length);
+  uvData.set(mesh.uvData);
+  uvData.set(uvs, mesh.uvData.length);
+  const indexData = new Uint16Array(mesh.indexData.length + idx.length);
+  indexData.set(mesh.indexData);
+  indexData.set(idx, mesh.indexData.length);
+  return {
+    vertexData,
+    uvData,
+    indexData,
+    indexCount: indexData.length,
+    vertexCount: base + 5,
+    buildingCount: mesh.buildingCount,
+    halfExtentMeters: mesh.halfExtentMeters,
+  };
+}

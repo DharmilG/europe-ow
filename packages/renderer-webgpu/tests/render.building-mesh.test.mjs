@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBuildingMesh, withPlazaGroundQuad } from '../src/buildings/render.building-mesh.ts';
+import {
+  buildBuildingMesh,
+  withPlazaGroundQuad,
+  withPlayerMarker,
+} from '../src/buildings/render.building-mesh.ts';
 
 const manifest = () => ({
   magic: 'FRTL',
@@ -140,4 +144,9 @@ test('withPlazaGroundQuad appends a centered ground quad without altering buildi
   assert.equal(withPlaza.halfExtentMeters[2], base.halfExtentMeters[2]);
   const quadRed = withPlaza.vertexData[base.vertexCount * 7 + 3];
   assert.ok(quadRed >= 0.35 && quadRed <= 0.6, `plaza tint should stay readable, got ${quadRed}`);
+
+  const withAvatar = withPlayerMarker(withPlaza, 2, -3);
+  assert.equal(withAvatar.buildingCount, base.buildingCount);
+  assert.equal(withAvatar.vertexCount, withPlaza.vertexCount + 5);
+  assert.equal(withAvatar.indexCount, withPlaza.indexCount + 18);
 });
