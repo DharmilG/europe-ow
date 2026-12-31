@@ -13,6 +13,7 @@ export interface MarketItem {
 export interface MarketState {
   balanceMinorUnits: number;
   currency: string;
+  inventoryCount: number;
   transactions: MarketTransaction[];
   lastReason: string;
 }
@@ -30,6 +31,7 @@ export function createMarketState(
   return {
     balanceMinorUnits,
     currency,
+    inventoryCount: 0,
     transactions: [],
     lastReason: 'none',
   };
@@ -56,8 +58,37 @@ export function buyMarketItem(
     state: {
       balanceMinorUnits: state.balanceMinorUnits - item.priceMinorUnits,
       currency: state.currency,
+      inventoryCount: state.inventoryCount + 1,
       transactions: [...state.transactions, tx],
       lastReason: 'purchase',
     },
   };
+}
+
+export function eatMarketItem(state: MarketState): { ok: boolean; state: MarketState } {
+  if (state.inventoryCount < 1) {
+    return { ok: false, state: { ...state, lastReason: 'none-held' } };
+  }
+  return {
+    ok: true,
+    state: {
+      ...state,
+      inventoryCount: state.inventoryCount - 1,
+      lastReason: 'ate-bretzel',
+    },
+  };
+}
+
+export function formatMarketPrompt(
+  state: MarketState,
+  item: MarketItem = MARKET_STALL_ITEM,
+): string {
+  if (state.inventoryCount > 0) {
+    return `[F] Eat ${item.label} (${state.inventoryCount})`;
+  }
+  const price = `${(item.priceMinorUnits / 100).toFixed(2)} ${state.currency}`;
+  if (state.balanceMinorUnits >= item.priceMinorUnits) {
+    return `[E] Buy ${item.label} (${price})`;
+  }
+  return `Insufficient funds (${price})`;
 }

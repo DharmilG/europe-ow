@@ -23,6 +23,8 @@ import {
 import {
   buyMarketItem,
   createMarketState,
+  eatMarketItem,
+  formatMarketPrompt,
   MARKET_STALL_ITEM,
 } from './ui/market.action.js';
 import { formatCameraPan, formatPortalStatusLine } from './ui/readout.format.js';
@@ -495,6 +497,11 @@ export function bootSnapshotPreview(
   line.textContent = 'snapshot idle (opt-in)';
   root.dataset.snapshotState = 'idle';
   root.dataset.marketLastReason = market.lastReason;
+  root.dataset.marketInventory = String(market.inventoryCount);
+
+  const prompt = document.createElement('p');
+  prompt.className = 'stall-prompt';
+  prompt.textContent = formatMarketPrompt(market, MARKET_STALL_ITEM);
 
   const controls = document.createElement('div');
   controls.className = 'snapshot-preview-controls';
@@ -525,12 +532,14 @@ export function bootSnapshotPreview(
     root.dataset.snapshotPack = packId;
     const reasonNote = market.lastReason !== 'none' ? ` · wallet ${market.lastReason}` : '';
     line.textContent = `${formatSnapshotReadout(snapshot, validation)}${reasonNote}`;
+    const menuStatus = root.querySelector<HTMLElement>('.esc-menu-status');
+    if (menuStatus) menuStatus.textContent = line.textContent;
   };
 
-  buyButton.addEventListener('click', () => {
-    const result = buyMarketItem(market, MARKET_STALL_ITEM);
-    market = result.state;
+  const syncMarketUi = () => {
     root.dataset.marketLastReason = market.lastReason;
+    root.dataset.marketInventory = String(market.inventoryCount);
+    prompt.textContent = formatMarketPrompt(market, MARKET_STALL_ITEM);
     const currencyWidget = root.querySelector<HTMLElement>('.currency-widget');
     if (currencyWidget) {
       currencyWidget.textContent = formatCurrency({
@@ -539,15 +548,115 @@ export function bootSnapshotPreview(
       });
     }
     inspect();
-  });
+  };
 
+  const triggerBuy = () => {
+    market = buyMarketItem(market, MARKET_STALL_ITEM).state;
+    syncMarketUi();
+  };
+
+  const triggerEat = () => {
+    market = eatMarketItem(market).state;
+    syncMarketUi();
+  };
+
+  buyButton.addEventListener('click', triggerBuy);
   button.addEventListener('click', inspect);
-  controls.appendChild(buyButton);
-  controls.appendChild(button);
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
+        return;
+      }
+      if (event.key === 'e' || event.key === 'E') {
+        event.preventDefault();
+        triggerBuy();
+      } else if (event.key === 'f' || event.key === 'F') {
+        event.preventDefault();
+        triggerEat();
+      }
+    });
+  }
+
   const actionBar = root.querySelector<HTMLElement>('.action-bar') ?? root;
+  root.appendChild(prompt);
   root.appendChild(line);
   actionBar.appendChild(controls);
+  controls.appendChild(buyButton);
+  controls.appendChild(button);
   if (options.autoInspect) inspect();
+}
+
+export function bootEscMenu(
+  root: HTMLElement,
+  options: { orbitControls?: OrbitControlsHandle | null } = {},
+): void {
+  const menu = document.createElement('div');
+  menu.className = 'esc-menu';
+  menu.hidden = true;
+  root.dataset.menuOpen = 'false';
+
+  const card = document.createElement('div');
+  card.className = 'esc-menu-card';
+  const title = document.createElement('p');
+  title.className = 'esc-menu-title';
+  title.textContent = 'Strasbourg Market';
+
+  const resume = document.createElement('button');
+  resume.type = 'button';
+  resume.textContent = 'Resume';
+
+  const resetView = document.createElement('button');
+  resetView.type = 'button';
+  resetView.textContent = 'Reset View';
+
+  const toggleAudio = document.createElement('button');
+  toggleAudio.type = 'button';
+  toggleAudio.textContent = 'Toggle Audio';
+
+  const debugLink = document.createElement('a');
+  debugLink.href = '?debug=1';
+  debugLink.textContent = 'Open Debug View';
+
+  const status = document.createElement('p');
+  status.className = 'esc-menu-status';
+  status.textContent = root.querySelector('.snapshot-debug')?.textContent ?? 'snapshot idle (opt-in)';
+
+  const setOpen = (open: boolean) => {
+    menu.hidden = !open;
+    root.dataset.menuOpen = String(open);
+    if (open) {
+      status.textContent = root.querySelector('.snapshot-debug')?.textContent ?? 'snapshot idle (opt-in)';
+    }
+  };
+
+  resume.addEventListener('click', () => setOpen(false));
+  resetView.addEventListener('click', () => {
+    options.orbitControls?.reset();
+    setOpen(false);
+  });
+  toggleAudio.addEventListener('click', () => {
+    root.querySelector<HTMLButtonElement>('.audio-unlock')?.click();
+  });
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('keydown', (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setOpen(menu.hidden);
+      }
+    });
+  }
+
+  card.appendChild(title);
+  card.appendChild(resume);
+  card.appendChild(resetView);
+  card.appendChild(toggleAudio);
+  card.appendChild(debugLink);
+  card.appendChild(status);
+  menu.appendChild(card);
+  root.appendChild(menu);
 }
 
 export function bootMultiTilePreview(root: HTMLElement): void {

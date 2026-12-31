@@ -1,4 +1,4 @@
-/* Strasbourg Market slice: full-viewport game mode by default, ?debug=1 dashboard. */
+/* Strasbourg Market slice: diegetic full-viewport game mode, ?debug=1 dashboard. */
 * {
   box-sizing: border-box;
 }
@@ -38,12 +38,12 @@ body.mode-debug {
 
 body.mode-game .minimap-widget {
   position: fixed;
-  top: 12px;
+  bottom: 12px;
   left: 12px;
-  width: 96px;
-  height: 96px;
+  width: 108px;
+  height: 108px;
   border: 1px solid #3f5175;
-  background: rgba(20, 26, 38, 0.72);
+  background: rgba(20, 26, 38, 0.78);
   border-radius: 4px;
   z-index: 10;
   pointer-events: none;
@@ -55,34 +55,84 @@ body.mode-game .currency-widget {
   right: 12px;
   padding: 6px 10px;
   border: 1px solid #3f5175;
-  background: rgba(20, 26, 38, 0.78);
+  background: rgba(20, 26, 38, 0.8);
   border-radius: 4px;
   font-weight: bold;
   z-index: 10;
 }
 
-body.mode-game .portal-audio-preview,
-body.mode-game .snapshot-preview-controls {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-}
-
-body.mode-game .action-bar {
+body.mode-game .stall-prompt {
   position: fixed;
-  right: 12px;
-  bottom: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  padding: 6px 8px;
-  border: 1px solid #3f5175;
-  background: rgba(20, 26, 38, 0.84);
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border: 1px solid #9ccc65;
+  background: rgba(20, 26, 38, 0.86);
+  color: #e6f2d5;
   border-radius: 4px;
+  font-size: 13px;
+  letter-spacing: 0.02em;
   z-index: 10;
+  pointer-events: none;
 }
 
+body.mode-debug .stall-prompt {
+  display: none;
+}
+
+.esc-menu {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 14, 22, 0.72);
+  z-index: 30;
+}
+
+.esc-menu[hidden] {
+  display: none;
+}
+
+.esc-menu-card {
+  width: 280px;
+  padding: 16px;
+  border: 1px solid #3f5175;
+  background: #182030;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.esc-menu-title {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: bold;
+}
+
+.esc-menu-status {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #9fb0c4;
+}
+
+.esc-menu button,
+.esc-menu a {
+  font-family: monospace;
+  font-size: 12px;
+  color: #cfd8e3;
+  background: #212c42;
+  border: 1px solid #3f5175;
+  border-radius: 3px;
+  padding: 6px 10px;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+body.mode-game .action-bar,
 body.mode-game .webgpu-fallback,
 body.mode-game .webgpu-ready,
 body.mode-game .pack-debug,
@@ -97,6 +147,14 @@ body.mode-game .snapshot-debug,
 body.mode-game .multitile-debug,
 body.mode-game .status-panel {
   display: none;
+}
+
+body.mode-debug .action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 8px 0;
 }
 
 .action-bar button,

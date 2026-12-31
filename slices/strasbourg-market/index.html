@@ -40,6 +40,7 @@
       bootPortalAudio,
       bootSnapshotPreview,
       bootMultiTilePreview,
+      bootEscMenu,
       bootAtlasDebug,
       buildRuntimeStatusRows,
       renderStatusPanel,
@@ -96,6 +97,7 @@
         manifestUrl: '../../packs/strasbourg-fixture/strasbourg-fix.frpak.meta.json',
         binaryUrl: '../../packs/strasbourg-fixture/strasbourg-fix.frpak',
       });
+      bootEscMenu(host, { orbitControls: scene?.orbitControls ?? null });
       // Stage 8: one-shot Running vs Pending summary of actual runtime
       // state (static DOM, no render loop, not HUD surface).
       renderStatusPanel(
