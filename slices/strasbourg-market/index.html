@@ -39,6 +39,7 @@
       bootPortalDebug,
       bootPortalAudio,
       bootSnapshotPreview,
+      bootMultiTilePreview,
       bootAtlasDebug,
       buildRuntimeStatusRows,
       renderStatusPanel,
@@ -76,6 +77,7 @@
         portalSummary,
         autoInspect: previewParam === 'snapshot',
       });
+      bootMultiTilePreview(host);
       // Stage 10/12/14: atlas metadata validated + image decoded at
       // runtime; bootPackScene binds the real texture (1x1 placeholder
       // fallback only when metadata/image/device are unavailable).

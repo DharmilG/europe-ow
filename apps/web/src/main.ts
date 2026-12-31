@@ -27,6 +27,11 @@ import {
 } from './ui/market.action.js';
 import { formatCameraPan, formatPortalStatusLine } from './ui/readout.format.js';
 import {
+  createMultiTilePreviewState,
+  formatMultiTilePreview,
+  stepMultiTilePreview,
+} from './shell/multitile.preview.js';
+import {
   buildBuildingMesh,
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
 import type { FrtileManifestJson } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
@@ -535,6 +540,30 @@ export function bootSnapshotPreview(
   if (options.autoInspect) inspect();
 }
 
+export function bootMultiTilePreview(root: HTMLElement): void {
+  let state = createMultiTilePreviewState(3);
+  const line = document.createElement('p');
+  line.className = 'multitile-debug';
+  line.textContent = formatMultiTilePreview(state);
+  root.dataset.multitileSteps = '0';
+
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'multitile-step-button';
+  button.textContent = 'Step multi-tile';
+  button.addEventListener('click', () => {
+    state = stepMultiTilePreview(state);
+    line.textContent = formatMultiTilePreview(state);
+    root.dataset.multitileSteps = String(state.stepIndex);
+    root.dataset.multitileFetched = String(state.totalFetched);
+    root.dataset.multitileResident = String(state.resident.length);
+    root.dataset.multitileEvicted = String(state.totalEvicted);
+  });
+
+  root.appendChild(line);
+  root.appendChild(button);
+}
+
 export async function bootAtlasDebug(
   root: HTMLElement,
   urls: { metadataUrl: string; imageUrl: string },
@@ -580,5 +609,6 @@ export { createPortalAudioController } from './audio/audio.controller.js';
 export type { PortalAudioSnapshot } from './audio/audio.controller.js';
 export { buildPreviewSaveDelta, formatSnapshotReadout, validateSaveDeltaShape } from './ui/snapshot.preview.js';
 export { buyMarketItem, createMarketState, MARKET_STALL_ITEM } from './ui/market.action.js';
+export { createMultiTilePreviewState, formatMultiTilePreview, stepMultiTilePreview } from './shell/multitile.preview.js';
 export { loadAtlasMetadata, parseAtlasMetadata, decodeAtlasImage } from '../../../packages/renderer-webgpu/src/buildings/render.atlas.js';
 export type { AtlasMetadataSummary, LoadedAtlas } from '../../../packages/renderer-webgpu/src/buildings/render.atlas.js';
