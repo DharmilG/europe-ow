@@ -11,17 +11,26 @@ export interface MinimapSnapshot {
   nearBretzelStall: boolean;
 }
 
-const STALLS: ReadonlyArray<{ id: string; label: string; nx: number; ny: number }> = [
-  { id: 'stall-bretzel', label: 'Bretzel Stall', nx: 0.54, ny: 0.52 },
-  { id: 'stall-bakery', label: 'Bakery Booth', nx: 0.36, ny: 0.44 },
-  { id: 'stall-wine', label: 'Wine Stall', nx: 0.68, ny: 0.34 },
+const WORLD_HALF_X = 92;
+const WORLD_HALF_Y = 86;
+
+const STALLS: ReadonlyArray<{ id: string; label: string; x: number; y: number }> = [
+  { id: 'stall-bretzel', label: 'Bretzel Stall', x: 20.25, y: -31.5 },
+  { id: 'stall-bakery', label: 'Bakery Booth', x: -9.25, y: -20.5 },
+  { id: 'stall-wine', label: 'Wine Stall', x: 46.05, y: 1.6 },
 ];
 
-const PAN_RANGE_METERS = 40;
-const STALL_REACH_NORM = 0.28;
+const STALL_REACH_METERS = 26;
 
 function clampUnit(value: number): number {
-  return Math.max(0.06, Math.min(0.94, value));
+  return Math.max(0.05, Math.min(0.95, value));
+}
+
+function worldToNorm(x: number, y: number): { nx: number; ny: number } {
+  return {
+    nx: Number(clampUnit(0.5 + (x / (WORLD_HALF_X * 2)) * 0.9).toFixed(3)),
+    ny: Number(clampUnit(0.5 - (y / (WORLD_HALF_Y * 2)) * 0.9).toFixed(3)),
+  };
 }
 
 export function buildCourtyardMinimapMarkers(
@@ -30,15 +39,14 @@ export function buildCourtyardMinimapMarkers(
 ): MinimapSnapshot {
   const tx = Number.isFinite(targetX) ? targetX : 0;
   const ty = Number.isFinite(targetY) ? targetY : 0;
-  const px = clampUnit(0.5 + (tx / PAN_RANGE_METERS) * 0.44);
-  const py = clampUnit(0.5 - (ty / PAN_RANGE_METERS) * 0.44);
+  const player = worldToNorm(tx, ty);
   const bretzel = STALLS[0];
-  const dist = Math.hypot(px - bretzel.nx, py - bretzel.ny);
+  const dist = Math.hypot(tx - bretzel.x, ty - bretzel.y);
   return {
     markers: [
-      ...STALLS.map((s) => ({ ...s, kind: 'stall' as const })),
-      { id: 'player', label: 'You', kind: 'player', nx: Number(px.toFixed(3)), ny: Number(py.toFixed(3)) },
+      ...STALLS.map((s) => ({ id: s.id, label: s.label, kind: 'stall' as const, ...worldToNorm(s.x, s.y) })),
+      { id: 'player', label: 'You', kind: 'player', ...player },
     ],
-    nearBretzelStall: dist <= STALL_REACH_NORM,
+    nearBretzelStall: dist <= STALL_REACH_METERS,
   };
 }

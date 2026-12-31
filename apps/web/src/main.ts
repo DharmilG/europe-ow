@@ -51,7 +51,14 @@ import {
   drawBuildingPass,
   updatePlayerMarkerVertices,
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-pass.js';
-import { computeWalkBob, createPlayerState, stepPlayer } from './shell/player.entity.js';
+import {
+  computeWalkBob,
+  COURTYARD_COLLIDERS,
+  COURTYARD_SPAWN,
+  createPlayerState,
+  DEFAULT_COURTYARD_BOUNDS,
+  stepPlayer,
+} from './shell/player.entity.js';
 import { attachBuildingOrbitControls } from '../../../packages/renderer-webgpu/src/camera/render.orbit-controls.js';
 import type { OrbitControlsHandle } from '../../../packages/renderer-webgpu/src/camera/render.orbit-controls.js';
 import {
@@ -285,13 +292,16 @@ export async function bootPackScene(
       ? (buildMarketCourtyardManifest() as unknown as FrtileManifestJson)
       : manifest;
     root.dataset.sceneSource = options.useCourtyard ? 'courtyard-8' : 'strasbourg-fix';
+    const spawnX = options.useCourtyard ? COURTYARD_SPAWN.x : 0;
+    const spawnY = options.useCourtyard ? COURTYARD_SPAWN.y : 0;
+    const spawnAz = options.useCourtyard ? COURTYARD_SPAWN.azimuthDeg : -54;
     const rawMesh = buildBuildingMesh(sceneManifest, options.atlas?.summary);
     const baseWithPlaza = options.useCourtyard
       ? withAlsatianCourtyardProps(withCobblestonePlaza(rawMesh, 12, 4))
       : rawMesh;
     const avatarBaseVertex = baseWithPlaza.vertexCount;
     const mesh = options.useCourtyard
-      ? withPlayerMarker(baseWithPlaza, 0, 0)
+      ? withPlayerMarker(baseWithPlaza, spawnX, spawnY)
       : baseWithPlaza;
     root.dataset.packScene = 'ready';
 
@@ -335,7 +345,7 @@ export async function bootPackScene(
       device,
       context,
       pass,
-      options.useCourtyard ? { azimuthDeg: -145, targetX: 4, targetY: -5 } : null,
+      options.useCourtyard ? { azimuthDeg: spawnAz, targetX: spawnX, targetY: spawnY } : null,
       initialViewMode,
     );
     root.dataset.webgpuPass = BUILDING_PASS_NAME;
@@ -348,9 +358,9 @@ export async function bootPackScene(
     const renderSceneStatus = (panText: string, mode = 'overview') => {
       status.textContent = `${scenePrefix} ${panText} · view ${mode}. ${sceneHint}`;
     };
-    renderSceneStatus(formatCameraPan(), initialViewMode);
+    renderSceneStatus(formatCameraPan({ targetX: spawnX, targetY: spawnY }), initialViewMode);
 
-    let player = createPlayerState(options.useCourtyard ? 4 : 0, options.useCourtyard ? -5 : 0);
+    let player = createPlayerState(spawnX, spawnY);
     let orbitControls: OrbitControlsHandle | null = null;
     if (canvas) {
       orbitControls = attachBuildingOrbitControls(canvas, (orbit, viewMode) => {
@@ -360,7 +370,8 @@ export async function bootPackScene(
             const moved = stepPlayer(player, {
               dx: (orbit.targetX ?? 0) - player.x,
               dy: (orbit.targetY ?? 0) - player.y,
-              bounds: 38,
+              bounds: DEFAULT_COURTYARD_BOUNDS,
+              colliders: COURTYARD_COLLIDERS,
             });
             player = moved.state;
             bobOffset = computeWalkBob(player.stepAccum, { active: moved.moved, mode: viewMode });
@@ -383,9 +394,11 @@ export async function bootPackScene(
         } catch {
           root.dataset.webgpuPass = 'failed';
         }
-      }, { initialViewMode, initialOrbit: options.useCourtyard ? { azimuthDeg: -145, targetX: 4, targetY: -5 } : null });
+      }, { initialViewMode, initialOrbit: options.useCourtyard ? { azimuthDeg: spawnAz, targetX: spawnX, targetY: spawnY } : null });
       root.dataset.orbitRedraws = '0';
-      root.dataset.orbitTarget = options.useCourtyard ? '4,-5' : '0,0';
+      root.dataset.orbitTarget = `${spawnX},${spawnY}`;
+      const minimapInit = root.querySelector<HTMLElement>('.minimap-widget');
+      if (minimapInit) renderMinimapMarkers(minimapInit, spawnX, spawnY);
     }
 
     root.appendChild(status);

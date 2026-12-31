@@ -2,7 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeWalkBob,
+  COURTYARD_COLLIDERS,
+  COURTYARD_SPAWN,
   createPlayerState,
+  minClearanceMeters,
   resolveCircleAabb,
   stepPlayer,
 } from '../src/shell/player.entity.ts';
@@ -24,6 +27,11 @@ test('stepPlayer resolves circle-vs-AABB collision, clamps bounds, and triggers 
   const inside = resolveCircleAabb(7, 0, 1, stall);
   assert.equal(inside.collided, true);
   assert.ok(inside.y === -3 || inside.y === 3 || inside.x === 3 || inside.x === 11);
+});
+
+test('COURTYARD_SPAWN sits in open plaza with >= 20 m clearance from every building', () => {
+  const clearance = minClearanceMeters(COURTYARD_SPAWN.x, COURTYARD_SPAWN.y, COURTYARD_COLLIDERS);
+  assert.ok(clearance >= 20, `expected >=20m clearance, got ${clearance.toFixed(1)}m`);
 });
 
 test('computeWalkBob is active only while moving in pov mode', () => {

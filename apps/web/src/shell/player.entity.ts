@@ -23,7 +23,40 @@ export interface PlayerStepResult {
 }
 
 export const DEFAULT_PLAYER_RADIUS = 0.8;
-export const DEFAULT_COURTYARD_BOUNDS = 38;
+export const DEFAULT_COURTYARD_BOUNDS = 84;
+
+export const COURTYARD_SPAWN = Object.freeze({
+  x: -42,
+  y: -16,
+  azimuthDeg: -118,
+});
+
+// Audited centered meter-space AABBs from STRASBOURG_MARKET_COURTYARD_GEOJSON.
+export const COURTYARD_COLLIDERS: ReadonlyArray<Aabb2D> = Object.freeze([
+  { minX: -55.3, maxX: 3.8, minY: -85.6, maxY: -41.4 },
+  { minX: 33.0, maxX: 92.0, minY: -85.6, maxY: -19.4 },
+  { minX: -25.8, maxX: 18.5, minY: 2.6, maxY: 35.9 },
+  { minX: 11.0, maxX: 29.5, minY: -41.4, maxY: -21.6 },
+  { minX: -18.5, maxX: 0.0, minY: -30.4, maxY: -10.6 },
+  { minX: 36.8, maxX: 55.3, minY: -8.4, maxY: 11.6 },
+  { minX: -92.0, maxX: -66.3, minY: -74.6, maxY: 13.9 },
+  { minX: -48.0, maxX: 70.0, minY: 52.4, maxY: 85.6 },
+]);
+
+export function minClearanceMeters(
+  x: number,
+  y: number,
+  colliders: ReadonlyArray<Aabb2D> = COURTYARD_COLLIDERS,
+): number {
+  let minD = Infinity;
+  for (const box of colliders) {
+    const cx = Math.max(box.minX, Math.min(box.maxX, x));
+    const cy = Math.max(box.minY, Math.min(box.maxY, y));
+    const d = Math.hypot(x - cx, y - cy);
+    if (d < minD) minD = d;
+  }
+  return minD;
+}
 
 export function createPlayerState(
   x = 0,
@@ -68,7 +101,7 @@ export function stepPlayer(
     dx: number;
     dy: number;
     bounds?: number;
-    colliders?: Aabb2D[];
+    colliders?: ReadonlyArray<Aabb2D>;
     stepDistance?: number;
   },
 ): PlayerStepResult {

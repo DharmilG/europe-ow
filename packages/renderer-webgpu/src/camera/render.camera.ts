@@ -19,7 +19,7 @@ export const DEFAULT_ORBIT: Readonly<CameraOrbit> = Object.freeze({
 });
 
 export const POV_ORBIT: Readonly<CameraOrbit> = Object.freeze({
-  azimuthDeg: -145,
+  azimuthDeg: -118,
   elevationDeg: 16,
   distanceScale: 2.2,
 });
@@ -51,7 +51,7 @@ const ELEVATION_MIN_DEG = 5;
 const ELEVATION_MAX_DEG = 85;
 const DISTANCE_MIN = 1.5;
 const DISTANCE_MAX = 50;
-export const TARGET_PAN_MAX = 40;
+export const TARGET_PAN_MAX = 84;
 export const DEFAULT_PAN_STEP = 4;
 
 const toRad = (deg: number) => (deg * Math.PI) / 180;
