@@ -30,7 +30,9 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    the page's pack fetch (validated 206 ranges, safe 200 fallback).
    Stage 12 (2026-12-31) approves binding the validated atlas metadata
    into the building pass on that page (explicit placeholder fallback;
-   no real texture sampling until final art).
+   no real texture sampling until final art). Stage 13 (2026-12-31)
+   exercises multi-chunk 206 range fetches end-to-end via the dev server
+   (slice boot itself unchanged).
    Still gated: final art/texture sampling, live portal traversal/audio
    runtime, C++ sim loop, real .pbf streaming (see §6).
 
