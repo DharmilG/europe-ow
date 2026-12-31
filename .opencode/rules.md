@@ -24,8 +24,10 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    emitted fixture pack and the `building.surface.wgsl` footprint draw on
    that page. Stage 9 (2026-12-31) adds guarded orbit input (drag/wheel/
    reset, redraw-on-input only) and a read-only frint portal summary there.
-   Still gated: final art, live portal traversal/audio runtime, C++ sim
-   loop, real .pbf streaming (see §6).
+   Stage 10 (2026-12-31) adds the bounded multi-tile range-planning
+   contract (worldgen-side) and atlas-metadata status on that page.
+   Still gated: final art/texture sampling, live portal traversal/audio
+   runtime, C++ sim loop, real .pbf streaming (see §6).
 
 ## 1. Architecture
 
@@ -101,7 +103,8 @@ Assets must satisfy `assets/style-lock.json` (schema:
 - `slices/strasbourg-market/index.html` — gate **lifted as smoke-test host
   page only** (sign-off #7 addendum), extended by Stage 7 (2026-12-30) to
   the fixture-pack fetch + `building.surface.wgsl` footprint draw, and by
-  Stage 9 (2026-12-31) to guarded orbit input + read-only frint summary.
+  Stage 9 (2026-12-31) to guarded orbit input + read-only frint summary,
+  and Stage 10 (2026-12-31) to atlas-metadata status (no texture sampling).
   It must not grow real slice content beyond that (final art, live
   traversal/audio runtime, C++-driven state, real .pbf streaming) until
   the maintainer approves that milestone separately.
