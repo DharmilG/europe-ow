@@ -46,6 +46,12 @@ import { evaluatePortalState, stepPortalTraversal } from '../../../packages/worl
 import type { PortalDoorState, PortalEvaluationState } from '../../../packages/worldgen/src/interior/interior.traverse.mjs';
 import { createPortalAudioController } from './audio/audio.controller.js';
 import type { PortalAudioSnapshot } from './audio/audio.controller.js';
+import {
+  createPortalPreviewState,
+  setPortalPreviewDoor,
+  traversePortalPreview,
+} from './shell/portal.session.js';
+import type { PortalPreviewState } from './shell/portal.session.js';
 
 /** Resolve optional toggles to concrete HUD visibility (default: on). */
 export function resolveHudToggles(partial: HudToggles = {}): Required<HudToggles> {
@@ -359,22 +365,21 @@ export function bootPortalAudio(
   portalSummary: PortalFixtureSummary | null,
 ): PortalAudioSnapshot | null {
   if (!portalSummary) return null;
-  const portalState = evaluatePortalState(portalSummary);
+  let portalState: PortalPreviewState = createPortalPreviewState(portalSummary);
   const controller = createPortalAudioController(portalState.audio);
-  const firstPortal = portalSummary.portals[0] ?? null;
-  let activeSectorId = portalState.activeSectorId;
-  let doorState: PortalDoorState = firstPortal?.doorState ?? 'open';
   const initial = controller.getState();
   writeAudioAttributes(root, initial);
-  root.dataset.portalDoorState = doorState;
+  root.dataset.portalDoorState = portalState.doorState;
 
-  let lastStatus = firstPortal ? `sector ${activeSectorId} · door ${doorState}` : `sector ${activeSectorId}`;
+  let lastStatus = portalState.portalId
+    ? `sector ${portalState.activeSectorId} · door ${portalState.doorState}`
+    : `sector ${portalState.activeSectorId}`;
   const line = document.createElement('p');
   line.className = 'audio-debug';
   const renderLine = (snapshot: PortalAudioSnapshot) => {
     line.textContent = `${formatAudioSummary(snapshot)} · ${lastStatus}`;
   };
-  renderLine(controller.getState());
+  renderLine(initial);
 
   const controls = document.createElement('div');
   controls.className = 'portal-audio-preview';
@@ -392,16 +397,19 @@ export function bootPortalAudio(
   });
   controls.appendChild(button);
 
-  if (firstPortal) {
-    const syncPreview = (result: ReturnType<typeof stepPortalTraversal>) => {
-      const next = controller.applyMuffling(result.audio);
+  if (portalState.portalId) {
+    const syncPreview = (nextState: PortalPreviewState) => {
+      portalState = nextState;
+      const next = controller.applyMuffling(portalState.audio);
       writeAudioAttributes(root, next);
-      root.dataset.portalSector = activeSectorId;
-      root.dataset.portalDoorState = doorState;
-      root.dataset.portalMufflingDb = String(result.audio.effectiveDb);
-      root.dataset.portalGain = String(result.audio.gain);
-      const status = result.allowed ? `sector ${activeSectorId}` : `blocked (${result.reason})`;
-      lastStatus = `${status} · door ${doorState}`;
+      root.dataset.portalSector = portalState.activeSectorId;
+      root.dataset.portalDoorState = portalState.doorState;
+      root.dataset.portalMufflingDb = String(portalState.audio.effectiveDb);
+      root.dataset.portalGain = String(portalState.audio.gain);
+      const status = portalState.allowed
+        ? `sector ${portalState.activeSectorId}`
+        : `blocked (${portalState.lastReason})`;
+      lastStatus = `${status} · door ${portalState.doorState}`;
       renderLine(next);
     };
 
@@ -412,17 +420,11 @@ export function bootPortalAudio(
       const option = document.createElement('option');
       option.value = value;
       option.textContent = value;
-      option.selected = value === doorState;
+      option.selected = value === portalState.doorState;
       doorSelect.appendChild(option);
     }
     doorSelect.addEventListener('change', () => {
-      doorState = doorSelect.value as PortalDoorState;
-      const result = stepPortalTraversal(portalSummary, {
-        fromSectorId: activeSectorId,
-        portalId: firstPortal.id,
-        doorState,
-      });
-      syncPreview(result);
+      syncPreview(setPortalPreviewDoor(portalSummary, portalState, doorSelect.value as PortalDoorState));
     });
 
     const stepButton = document.createElement('button');
@@ -430,13 +432,7 @@ export function bootPortalAudio(
     stepButton.className = 'portal-step-button';
     stepButton.textContent = 'Traverse portal';
     stepButton.addEventListener('click', () => {
-      const result = stepPortalTraversal(portalSummary, {
-        fromSectorId: activeSectorId,
-        portalId: firstPortal.id,
-        doorState,
-      });
-      if (result.allowed) activeSectorId = result.toSectorId;
-      syncPreview(result);
+      syncPreview(traversePortalPreview(portalSummary, portalState));
     });
 
     controls.appendChild(doorSelect);
