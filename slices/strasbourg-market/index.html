@@ -65,13 +65,17 @@
       // Read-only frint summary: sector/portal counts for the panel below;
       // live traversal and audio remain pending.
       const portalSummary = bootPortalDebug(host);
-      // Stage 10/12: atlas metadata validated at runtime; bootPackScene
-      // binds it (placeholder fallback until real art ships).
-      const atlasSummary = await bootAtlasDebug(host, '../../assets/textures/retro-base.atlas.json');
+      // Stage 10/12/14: atlas metadata validated + image decoded at
+      // runtime; bootPackScene binds the real texture (1x1 placeholder
+      // fallback only when metadata/image/device are unavailable).
+      const atlasLoaded = await bootAtlasDebug(host, {
+        metadataUrl: '../../assets/textures/retro-base.atlas.json',
+        imageUrl: '../../assets/textures/retro-base.png',
+      });
       const scene = await bootPackScene(host, {
         canvas,
         probe: gpuProbe,
-        atlas: atlasSummary,
+        atlas: atlasLoaded,
         manifestUrl: '../../packs/strasbourg-fixture/strasbourg-fix.frpak.meta.json',
         binaryUrl: '../../packs/strasbourg-fixture/strasbourg-fix.frpak',
       });
@@ -85,7 +89,7 @@
           scene,
           zstdDecoderAvailable: zstdDecoderAvailable(),
           portal: portalSummary,
-          atlas: atlasSummary ? { ...atlasSummary, mode: scene?.atlasMode ?? null } : null,
+          atlas: atlasLoaded ? { ...atlasLoaded.summary, mode: scene?.atlasMode ?? null } : null,
         }),
       );
     }

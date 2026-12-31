@@ -28,10 +28,12 @@ import { attachBuildingOrbitControls } from '../../../packages/renderer-webgpu/s
 import type { OrbitControlsHandle } from '../../../packages/renderer-webgpu/src/render.orbit-controls.js';
 import {
   createAtlasTexture,
+  createAtlasTextureFromImage,
   createPlaceholderAtlasTexture,
+  decodeAtlasImage,
   loadAtlasMetadata,
 } from '../../../packages/renderer-webgpu/src/render.atlas.js';
-import type { AtlasMetadataSummary, AtlasTextureMode } from '../../../packages/renderer-webgpu/src/render.atlas.js';
+import type { AtlasImageData, AtlasTextureMode, LoadedAtlas } from '../../../packages/renderer-webgpu/src/render.atlas.js';
 import { STRASBOURG_PORTAL_FIXTURE } from '../../../packages/worldgen/src/interior.fixture.mjs';
 import { parsePortalFixture } from '../../../packages/worldgen/src/interior.read.mjs';
 import type { PortalFixtureSummary } from '../../../packages/worldgen/src/interior.read.mjs';
@@ -194,7 +196,7 @@ export async function bootPackScene(
     manifestUrl: string;
     binaryUrl: string;
     probe?: DeviceProbeResult | null;
-    atlas?: AtlasMetadataSummary | null;
+    atlas?: LoadedAtlas | null;
   },
 ): Promise<PackSceneResult | null> {
   const canvas = options.canvas ?? root.querySelector<HTMLCanvasElement>('canvas');
@@ -219,7 +221,7 @@ export async function bootPackScene(
       new TextDecoder().decode(manifestPayload),
     ) as FrtileManifestJson;
     const zstdDecoded = manifestChunk.codec === 'zstd';
-    const mesh = buildBuildingMesh(manifest);
+    const mesh = buildBuildingMesh(manifest, options.atlas?.summary);
     root.dataset.packScene = 'ready';
 
     const gpu = (globalThis.navigator as unknown as { gpu?: GPU } | undefined)?.gpu;
@@ -250,9 +252,11 @@ export async function bootPackScene(
     const context = canvas?.getContext('webgpu');
     if (!context) throw new Error('webgpu canvas context unavailable');
     context.configure({ device, format, alphaMode: 'opaque' });
-    const atlasBinding = options.atlas
-      ? createAtlasTexture(device, options.atlas)
-      : createPlaceholderAtlasTexture(device);
+    const atlasBinding = options.atlas?.image
+      ? createAtlasTextureFromImage(device, options.atlas.summary, options.atlas.image)
+      : options.atlas
+        ? createAtlasTexture(device, options.atlas.summary)
+        : createPlaceholderAtlasTexture(device);
     root.dataset.atlasMode = atlasBinding.mode;
     const pass = createBuildingPass(device, format, mesh, atlasBinding);
     drawBuildingPass(device, context, pass);
@@ -323,16 +327,23 @@ export function bootPortalDebug(root: HTMLElement): PortalFixtureSummary | null 
 
 export async function bootAtlasDebug(
   root: HTMLElement,
-  atlasUrl: string,
-): Promise<AtlasMetadataSummary | null> {
+  urls: { metadataUrl: string; imageUrl: string },
+): Promise<LoadedAtlas | null> {
   try {
-    const summary = await loadAtlasMetadata(atlasUrl);
+    const summary = await loadAtlasMetadata(urls.metadataUrl);
     root.dataset.atlasId = summary.atlasId;
+    let image: AtlasImageData | null = null;
+    try {
+      image = await decodeAtlasImage(urls.imageUrl);
+    } catch {
+      image = null; // Scene binding falls back to the placeholder texture.
+    }
+    root.dataset.atlasImage = image ? 'decoded' : 'unavailable';
     const note = document.createElement('p');
     note.className = 'atlas-debug';
-    note.textContent = `atlas ${summary.atlasId} · ${summary.maxSize}px · ${summary.regionCount} regions · ${summary.status} (texture/sampling pending)`;
+    note.textContent = `atlas ${summary.atlasId} · ${summary.maxSize}px · ${summary.regionCount} regions · ${summary.status} · ${image ? 'image decoded' : 'image unavailable (fallback)'}`;
     root.appendChild(note);
-    return summary;
+    return { summary, image };
   } catch (error) {
     const note = document.createElement('p');
     note.className = 'atlas-debug-error';
@@ -353,5 +364,5 @@ export { buildRuntimeStatusRows, renderStatusPanel } from './status.panel.js';
 export type { RuntimeStatusInput, StatusRow, StatusState } from './status.panel.js';
 export { zstdDecoderAvailable } from '../../../packages/worldgen/src/pack.read.mjs';
 export type { PortalFixtureSummary } from '../../../packages/worldgen/src/interior.read.mjs';
-export { loadAtlasMetadata, parseAtlasMetadata } from '../../../packages/renderer-webgpu/src/render.atlas.js';
-export type { AtlasMetadataSummary } from '../../../packages/renderer-webgpu/src/render.atlas.js';
+export { loadAtlasMetadata, parseAtlasMetadata, decodeAtlasImage } from '../../../packages/renderer-webgpu/src/render.atlas.js';
+export type { AtlasMetadataSummary, LoadedAtlas } from '../../../packages/renderer-webgpu/src/render.atlas.js';
