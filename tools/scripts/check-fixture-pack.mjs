@@ -49,6 +49,7 @@ import {
 } from '../../packages/worldgen/src/pack.package.mjs';
 import { STRASBOURG_PORTAL_FIXTURE } from '../../packages/worldgen/src/interior.fixture.mjs';
 import { parsePackManifest } from '../../packages/worldgen/src/pack.read.mjs';
+import { parsePortalFixture } from '../../packages/worldgen/src/interior.read.mjs';
 import {
   checkStyleLock,
   findMissingLuts,
@@ -372,6 +373,13 @@ try {
   }
   assert(reached.size === sectorIds.size, 'portal graph is not connected');
   console.log('  ok   portal graph connected, refs + unit normals valid');
+
+  const portalSummary = parsePortalFixture(STRASBOURG_PORTAL_FIXTURE);
+  assert(portalSummary.interiorId === STRASBOURG_PORTAL_FIXTURE.interiorId, 'loader interiorId');
+  assert(portalSummary.sectorCount === STRASBOURG_PORTAL_FIXTURE.sectors.length, 'loader sectorCount');
+  assert(portalSummary.portalCount === STRASBOURG_PORTAL_FIXTURE.portals.length, 'loader portalCount');
+  assert(portalSummary.graphConnected, 'loader reports a connected graph');
+  console.log(`  ok   portal loader summary: ${portalSummary.sectorCount} sectors · ${portalSummary.portalCount} portal(s)`);
 } catch (e) {
   failures++;
   console.error(`  FAIL portal-sector fixture: ${e.message}`);
