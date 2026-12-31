@@ -20,6 +20,16 @@ import {
 
 const halfExtent = [55, 40, 16];
 
+test('POV drag changes actual projection pitch and clamps both directions', () => {
+  const start = { ...POV_ORBIT, targetX: -42, targetY: -16 };
+  const up = orbitFromDrag(start, 0, -10000, 'pov');
+  const down = orbitFromDrag(start, 0, 10000, 'pov');
+  assert.equal(up.pitchDeg, 80);
+  assert.equal(down.pitchDeg, -80);
+  assert.equal(up.targetX, -42);
+  assert.notDeepEqual(viewProjForMode(halfExtent, 1280, 720, up, 'pov'), viewProjForMode(halfExtent, 1280, 720, down, 'pov'));
+});
+
 function project(m, [x, y, z]) {
   const clip = [
     m[0] * x + m[4] * y + m[8] * z + m[12],

@@ -8,6 +8,7 @@ export interface CameraOrbit {
   targetX?: number;
   targetY?: number;
   bobOffset?: number;
+  pitchDeg?: number;
 }
 
 export type CameraViewMode = 'pov' | 'overview';
@@ -93,6 +94,7 @@ export function orbitFromDrag(
   orbit: Partial<CameraOrbit>,
   deltaXPixels: number,
   deltaYPixels: number,
+  mode: CameraViewMode = 'overview',
 ): CameraOrbit {
   const base = normalizeOrbit(orbit);
   const dx = Number.isFinite(deltaXPixels) ? deltaXPixels : 0;
@@ -100,7 +102,7 @@ export function orbitFromDrag(
   return normalizeOrbit({
     ...base,
     azimuthDeg: base.azimuthDeg + dx * DRAG_DEG_PER_PIXEL,
-    elevationDeg: base.elevationDeg - dy * DRAG_DEG_PER_PIXEL,
+    ...(mode === 'pov' ? { pitchDeg: (base.pitchDeg ?? 4) - dy * DRAG_DEG_PER_PIXEL } : { elevationDeg: base.elevationDeg - dy * DRAG_DEG_PER_PIXEL }),
   });
 }
 
@@ -160,6 +162,7 @@ export function normalizeOrbit(raw?: Partial<CameraOrbit> | null): CameraOrbit {
     ...(targetX !== 0 ? { targetX } : {}),
     ...(targetY !== 0 ? { targetY } : {}),
     ...(bobOffset !== 0 ? { bobOffset } : {}),
+    ...(raw?.pitchDeg !== undefined ? { pitchDeg: clamp(pick(raw.pitchDeg, 4), -80, 80) } : {}),
   };
 }
 
@@ -280,7 +283,7 @@ export function viewProjForMode(
   const fwdY = -Math.sin(az);
   const eye = [tx, ty, eyeZ];
   // Gentle upward look keeps pitched roofs and awnings inside the street-level frame.
-  const target = [tx + fwdX * 28, ty + fwdY * 28, eyeZ + 1.8];
+  const target = [tx + fwdX * 28, ty + fwdY * 28, eyeZ + 28 * Math.tan(toRad(orbit.pitchDeg ?? 4))];
   const view = mat4LookAt(eye, target, [0, 0, 1]);
   const aspect = Math.max(width, 1) / Math.max(height, 1);
   const projection = mat4Perspective(toRad(POV_FOV_Y_DEG), aspect, 0.25, 420);

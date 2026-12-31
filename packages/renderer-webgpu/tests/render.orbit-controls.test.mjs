@@ -1,5 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import { fileURLToPath } from 'node:url';
+const bundle = await build({ entryPoints: [fileURLToPath(new URL('../src/camera/render.orbit-controls.ts', import.meta.url))], bundle: true, format: 'esm', write: false });
+const { attachBuildingOrbitControls } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].text).toString('base64')}`);
 import {
   DEFAULT_PAN_STEP,
   panOrbitRelative,
@@ -26,4 +30,26 @@ test('resolveCameraKeyAction handles WASD/Arrows/R and ignores typing targets', 
   const action = resolveCameraKeyAction('w');
   const next = panOrbitRelative(start, action.right, action.forward);
   assert.ok(next.targetX < 0);
+});
+
+test('POV yaw settles in four input-triggered frames then stops', () => {
+  const canvas = new EventTarget();
+  canvas.style = {};
+  const frames = [];
+  const angles = [];
+  globalThis.requestAnimationFrame = (callback) => (frames.push(callback), frames.length);
+  globalThis.cancelAnimationFrame = () => {};
+  try {
+    const controls = attachBuildingOrbitControls(canvas, (orbit) => { angles.push(orbit.azimuthDeg); }, { initialViewMode: 'pov', initialOrbit: { azimuthDeg: 0 } });
+    const event = new Event('keydown', { cancelable: true });
+    Object.defineProperty(event, 'key', { value: 'e' });
+    canvas.dispatchEvent(event);
+    for (let i = 0; i < 4; i++) frames.shift()();
+    assert.deepEqual(angles, [3, 6, 9, 12]);
+    assert.equal(frames.length, 0);
+    controls.destroy();
+  } finally {
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+  }
 });

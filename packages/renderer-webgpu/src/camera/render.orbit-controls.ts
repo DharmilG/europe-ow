@@ -26,14 +26,18 @@ export interface OrbitControlsHandle {
 
 export function attachBuildingOrbitControls(
   canvas: HTMLCanvasElement,
-  redraw: (orbit: CameraOrbit, viewMode: CameraViewMode) => void,
+  redraw: (orbit: CameraOrbit, viewMode: CameraViewMode) => void | { targetX: number; targetY: number },
   options: {
     initialOrbit?: Partial<CameraOrbit> | null;
     initialViewMode?: CameraViewMode;
+    canYawWithTradeKeys?: () => boolean;
   } = {},
 ): OrbitControlsHandle {
   let viewMode: CameraViewMode = options.initialViewMode ?? 'overview';
   let current = normalizeOrbit(options.initialOrbit ?? (options.initialViewMode ? orbitForViewMode(viewMode) : null));
+  const initial = { ...current };
+  let displayed = { ...current };
+  let settling = 0;
   let destroyed = false;
   let pending = false;
   let rafId = 0;
@@ -52,7 +56,14 @@ export function attachBuildingOrbitControls(
       pending = false;
       if (destroyed) return;
       redrawCount++;
-      redraw({ ...current }, viewMode);
+      const fraction = settling > 0 ? 1 / settling : 1;
+      displayed = { ...current, azimuthDeg: displayed.azimuthDeg + (current.azimuthDeg - displayed.azimuthDeg) * fraction };
+      if (viewMode === 'pov') displayed.pitchDeg = (previousPitch + ((current.pitchDeg ?? 4) - previousPitch) * fraction);
+      previousPitch = displayed.pitchDeg ?? 4;
+      const resolved = redraw({ ...displayed }, viewMode);
+      if (resolved) current = { ...current, ...resolved };
+      if (settling > 0) settling--;
+      if (settling > 0) schedule();
     };
     if (typeof requestAnimationFrame === 'function') {
       rafId = requestAnimationFrame(run);
@@ -60,6 +71,7 @@ export function attachBuildingOrbitControls(
       run();
     }
   };
+  let previousPitch = current.pitchDeg ?? 4;
 
   const onPointerDown = (event: PointerEvent) => {
     if (destroyed || activePointer !== null) return;
@@ -80,7 +92,8 @@ export function attachBuildingOrbitControls(
     lastX = event.clientX;
     lastY = event.clientY;
     if (dx === 0 && dy === 0) return;
-    current = orbitFromDrag(current, dx, dy);
+    current = orbitFromDrag(current, dx, dy, viewMode);
+    if (viewMode === 'pov') settling = 4;
     schedule();
   };
 
@@ -115,7 +128,8 @@ export function attachBuildingOrbitControls(
 
   const reset = () => {
     if (destroyed) return;
-    current = resetOrbit();
+    current = viewMode === 'pov' ? { ...initial } : resetOrbit();
+    settling = 0;
     schedule();
   };
 
@@ -125,19 +139,23 @@ export function attachBuildingOrbitControls(
     if (destroyed) return viewMode;
     viewMode = toggleCameraViewMode(viewMode);
     current = orbitForViewMode(viewMode, current);
+    settling = 0;
     schedule();
     return viewMode;
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (destroyed) return;
-    const action = resolveCameraKeyAction(event.key, event.target as { tagName?: string; isContentEditable?: boolean } | null);
+    const tradeYaw = viewMode === 'pov' && (options.canYawWithTradeKeys?.() ?? true);
+    const key = tradeYaw && /^[qe]$/i.test(event.key) ? (event.key.toLowerCase() === 'q' ? 'j' : 'l') : event.key;
+    const action = resolveCameraKeyAction(key, event.target as { tagName?: string; isContentEditable?: boolean } | null);
     if (!action) return;
     event.preventDefault();
     if (action.type === 'reset') reset();
     else if (action.type === 'toggle-camera') toggleViewMode();
     else if (action.type === 'yaw') {
       current = normalizeOrbit({ ...current, azimuthDeg: current.azimuthDeg + action.deltaDeg });
+      if (viewMode === 'pov') settling = 4;
       schedule();
     } else panRelative(action.right, action.forward);
   };

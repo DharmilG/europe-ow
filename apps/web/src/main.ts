@@ -384,17 +384,19 @@ export async function bootPackScene(
               -mesh.halfExtentMeters[2] + 0.05,
             );
           }
-          drawBuildingPass(device, context, pass, bobOffset !== 0 ? { ...orbit, bobOffset } : orbit, viewMode);
+          const resolvedOrbit = options.useCourtyard ? { ...orbit, targetX: player.x, targetY: player.y, bobOffset } : orbit;
+          drawBuildingPass(device, context, pass, resolvedOrbit, viewMode);
           root.dataset.orbitRedraws = String(orbitControls?.redrawCount ?? 0);
           root.dataset.orbitTarget = `${player.x.toFixed(1)},${player.y.toFixed(1)}`;
           root.dataset.cameraMode = viewMode;
           const minimap = root.querySelector<HTMLElement>('.minimap-widget');
           if (minimap) renderMinimapMarkers(minimap, player.x, player.y);
           renderSceneStatus(formatCameraPan({ targetX: player.x, targetY: player.y }), viewMode);
+          if (options.useCourtyard) return { targetX: player.x, targetY: player.y };
         } catch {
           root.dataset.webgpuPass = 'failed';
         }
-      }, { initialViewMode, initialOrbit: options.useCourtyard ? { azimuthDeg: spawnAz, targetX: spawnX, targetY: spawnY } : null });
+      }, { initialViewMode, initialOrbit: options.useCourtyard ? { azimuthDeg: spawnAz, targetX: spawnX, targetY: spawnY } : null, canYawWithTradeKeys: () => !buildCourtyardMinimapMarkers(player.x, player.y).nearBretzelStall });
       root.dataset.orbitRedraws = '0';
       root.dataset.orbitTarget = `${spawnX},${spawnY}`;
       const minimapInit = root.querySelector<HTMLElement>('.minimap-widget');
