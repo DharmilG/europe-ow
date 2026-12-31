@@ -8,7 +8,9 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    `building.surface.wgsl` footprint draw; Stage 9 (maintainer
    2026-12-31): guarded orbit input + read-only frint portal summary; and
    Stage 10 (maintainer 2026-12-31): bounded multi-tile range-planning
-   contract + atlas-metadata status (no texture sampling yet). Beyond
+   contract + atlas-metadata status (no texture sampling yet); Stage 11
+   (maintainer 2026-12-31): that planner wired into the page's pack fetch
+   (validated 206 ranges / safe 200 fallback). Beyond
    that, real slice content stays gated until separately approved: final
    art, live traversal/audio runtime, compiled C++ core, real .pbf
    streaming.

@@ -26,6 +26,8 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    reset, redraw-on-input only) and a read-only frint portal summary there.
    Stage 10 (2026-12-31) adds the bounded multi-tile range-planning
    contract (worldgen-side) and atlas-metadata status on that page.
+   Stage 11 (2026-12-31) additionally approves wiring that planner into
+   the page's pack fetch (validated 206 ranges, safe 200 fallback).
    Still gated: final art/texture sampling, live portal traversal/audio
    runtime, C++ sim loop, real .pbf streaming (see §6).
 
