@@ -24,4 +24,6 @@ test('market courtyard fixture expands to 8 buildings and validates against frti
   assert.ok(validate(manifest), ajv.errorsText(validate.errors));
   assert.equal(manifest.buildings.length, 8);
   assert.ok(manifest.vertexLayout.vertexCount > 28);
+  const levels = new Set(manifest.buildings.map((b) => b.levels));
+  assert.ok(levels.size >= 4, 'courtyard should span at least 4 distinct building heights');
 });

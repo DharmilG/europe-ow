@@ -138,4 +138,6 @@ test('withPlazaGroundQuad appends a centered ground quad without altering buildi
   assert.equal(withPlaza.halfExtentMeters[0], base.halfExtentMeters[0] + 10);
   assert.equal(withPlaza.halfExtentMeters[1], base.halfExtentMeters[1] + 10);
   assert.equal(withPlaza.halfExtentMeters[2], base.halfExtentMeters[2]);
+  const quadRed = withPlaza.vertexData[base.vertexCount * 7 + 3];
+  assert.ok(quadRed >= 0.35 && quadRed <= 0.6, `plaza tint should stay readable, got ${quadRed}`);
 });

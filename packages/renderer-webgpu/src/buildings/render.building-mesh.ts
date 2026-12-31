@@ -197,12 +197,12 @@ export function withPlazaGroundQuad(mesh: BuildingMeshData, marginMeters = 12): 
   const base = mesh.vertexCount;
   if (base + 4 > MAX_UINT16_INDEX + 1) fail('plaza quad exceeds u16 index space');
 
-  // Subtle dark cobblestone tint keeps buildings dominant against the clear color.
+  // Readable warm-stone plaza tint avoids crushed-black ground under the clear pass.
   const quadVerts = [
-    -rx, -ry, z, 0.22, 0.25, 0.30, 1.0,
-     rx, -ry, z, 0.22, 0.25, 0.30, 1.0,
-     rx,  ry, z, 0.22, 0.25, 0.30, 1.0,
-    -rx,  ry, z, 0.22, 0.25, 0.30, 1.0,
+    -rx, -ry, z, 0.44, 0.46, 0.49, 1.0,
+     rx, -ry, z, 0.44, 0.46, 0.49, 1.0,
+     rx,  ry, z, 0.38, 0.40, 0.43, 1.0,
+    -rx,  ry, z, 0.38, 0.40, 0.43, 1.0,
   ];
   const quadUvs = [0, 0, 1, 0, 1, 1, 0, 1];
   const quadIndices = [base, base + 1, base + 2, base, base + 2, base + 3];
