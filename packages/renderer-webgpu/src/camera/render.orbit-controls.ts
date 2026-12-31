@@ -1,11 +1,19 @@
 // Guarded orbit input for HTMLCanvasElement: redraws happen only in
 // response to drag/wheel/reset, coalesced to at most one per animation
 // frame — no free-running RAF loop.
-import { normalizeOrbit, orbitFromDrag, orbitFromWheel, resetOrbit } from './render.camera.js';
+import {
+  DEFAULT_PAN_STEP,
+  normalizeOrbit,
+  orbitFromDrag,
+  orbitFromWheel,
+  panOrbitTarget,
+  resetOrbit,
+} from './render.camera.js';
 import type { CameraOrbit } from './render.camera.js';
 
 export interface OrbitControlsHandle {
   getOrbit(): CameraOrbit;
+  pan(deltaX: number, deltaY: number): void;
   reset(): void;
   destroy(): void;
   readonly redrawCount: number;
@@ -84,6 +92,12 @@ export function attachBuildingOrbitControls(
     schedule();
   };
 
+  const pan = (deltaX: number, deltaY: number) => {
+    if (destroyed) return;
+    current = panOrbitTarget(current, deltaX, deltaY);
+    schedule();
+  };
+
   const reset = () => {
     if (destroyed) return;
     current = resetOrbit();
@@ -97,6 +111,18 @@ export function attachBuildingOrbitControls(
     if (event.key === 'r' || event.key === 'R' || event.key === '0') {
       event.preventDefault();
       reset();
+    } else if (event.key === 'w' || event.key === 'W' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      pan(0, DEFAULT_PAN_STEP);
+    } else if (event.key === 's' || event.key === 'S' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      pan(0, -DEFAULT_PAN_STEP);
+    } else if (event.key === 'a' || event.key === 'A' || event.key === 'ArrowLeft') {
+      event.preventDefault();
+      pan(-DEFAULT_PAN_STEP, 0);
+    } else if (event.key === 'd' || event.key === 'D' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      pan(DEFAULT_PAN_STEP, 0);
     }
   };
 
@@ -110,6 +136,7 @@ export function attachBuildingOrbitControls(
 
   return {
     getOrbit: () => ({ ...current }),
+    pan,
     reset,
     destroy: () => {
       if (destroyed) return;

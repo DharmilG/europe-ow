@@ -2,12 +2,11 @@
 // no shader imports, so node --test can execute it directly.
 
 export interface CameraOrbit {
-  /** Degrees around world +Z; 0 looks from +X, -90 from -Y. */
   azimuthDeg: number;
-  /** Degrees above the horizon. */
   elevationDeg: number;
-  /** Eye distance as a multiple of the mesh fit radius. */
   distanceScale: number;
+  targetX?: number;
+  targetY?: number;
 }
 
 export const DEFAULT_ORBIT: Readonly<CameraOrbit> = Object.freeze({
@@ -20,6 +19,8 @@ const ELEVATION_MIN_DEG = 5;
 const ELEVATION_MAX_DEG = 85;
 const DISTANCE_MIN = 1.5;
 const DISTANCE_MAX = 50;
+export const TARGET_PAN_MAX = 40;
+export const DEFAULT_PAN_STEP = 4;
 
 const toRad = (deg: number) => (deg * Math.PI) / 180;
 
@@ -56,19 +57,34 @@ export function orbitFromWheel(orbit: Partial<CameraOrbit>, deltaY: number): Cam
   });
 }
 
+export function panOrbitTarget(
+  orbit: Partial<CameraOrbit>,
+  deltaX: number,
+  deltaY: number,
+): CameraOrbit {
+  const base = normalizeOrbit(orbit);
+  const dx = Number.isFinite(deltaX) ? deltaX : 0;
+  const dy = Number.isFinite(deltaY) ? deltaY : 0;
+  return normalizeOrbit({
+    ...base,
+    targetX: (base.targetX ?? 0) + dx,
+    targetY: (base.targetY ?? 0) + dy,
+  });
+}
+
 export function normalizeOrbit(raw?: Partial<CameraOrbit> | null): CameraOrbit {
   const pick = (value: number | undefined, fallback: number) =>
     typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+  const targetX = clamp(pick(raw?.targetX, 0), -TARGET_PAN_MAX, TARGET_PAN_MAX);
+  const targetY = clamp(pick(raw?.targetY, 0), -TARGET_PAN_MAX, TARGET_PAN_MAX);
   return {
     azimuthDeg: pick(raw?.azimuthDeg, DEFAULT_ORBIT.azimuthDeg),
-    elevationDeg: Math.min(
-      ELEVATION_MAX_DEG,
-      Math.max(ELEVATION_MIN_DEG, pick(raw?.elevationDeg, DEFAULT_ORBIT.elevationDeg)),
-    ),
-    distanceScale: Math.min(
-      DISTANCE_MAX,
-      Math.max(DISTANCE_MIN, pick(raw?.distanceScale, DEFAULT_ORBIT.distanceScale)),
-    ),
+    elevationDeg: clamp(pick(raw?.elevationDeg, DEFAULT_ORBIT.elevationDeg), ELEVATION_MIN_DEG, ELEVATION_MAX_DEG),
+    distanceScale: clamp(pick(raw?.distanceScale, DEFAULT_ORBIT.distanceScale), DISTANCE_MIN, DISTANCE_MAX),
+    // Omit zero offsets so default orbits keep the original 3-key shape.
+    ...(targetX !== 0 ? { targetX } : {}),
+    ...(targetY !== 0 ? { targetY } : {}),
   };
 }
 
@@ -137,7 +153,7 @@ export function viewProjFor(
 ): Mat4 {
   const orbit = normalizeOrbit(rawOrbit);
   const extent = Math.max(halfExtent[0], halfExtent[1], 1);
-  const target = [0, 0, halfExtent[2] * 0.5];
+  const target = [orbit.targetX ?? 0, orbit.targetY ?? 0, halfExtent[2] * 0.5];
   const distance = orbit.distanceScale * extent;
   const azimuth = toRad(orbit.azimuthDeg);
   const elevation = toRad(orbit.elevationDeg);

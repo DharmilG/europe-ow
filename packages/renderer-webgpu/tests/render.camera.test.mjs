@@ -5,8 +5,10 @@ import {
   normalizeOrbit,
   orbitFromDrag,
   orbitFromWheel,
+  panOrbitTarget,
   resetOrbit,
   DEFAULT_ORBIT,
+  TARGET_PAN_MAX,
 } from '../src/camera/render.camera.ts';
 
 const halfExtent = [55, 40, 16];
@@ -91,4 +93,26 @@ test('resetOrbit returns a fresh copy of the default orbit', () => {
   assert.deepEqual(reset, DEFAULT_ORBIT);
   reset.azimuthDeg = 999;
   assert.notEqual(DEFAULT_ORBIT.azimuthDeg, 999);
+});
+
+test('panOrbitTarget moves target within bounds and shifts viewProj', () => {
+  const start = resetOrbit();
+  const nudged = panOrbitTarget(start, 6, -4);
+  assert.equal(nudged.targetX, 6);
+  assert.equal(nudged.targetY, -4);
+  assert.deepEqual(start, DEFAULT_ORBIT);
+
+  const clamped = panOrbitTarget(nudged, 999, -999);
+  assert.equal(clamped.targetX, TARGET_PAN_MAX);
+  assert.equal(clamped.targetY, -TARGET_PAN_MAX);
+
+  const ignored = panOrbitTarget(nudged, Number.NaN, Number.POSITIVE_INFINITY);
+  assert.deepEqual(ignored, nudged);
+
+  const centered = panOrbitTarget(nudged, -6, 4);
+  assert.deepEqual(centered, DEFAULT_ORBIT);
+
+  const baseMat = viewProjFor(halfExtent, 320, 180, start);
+  const pannedMat = viewProjFor(halfExtent, 320, 180, nudged);
+  assert.notDeepEqual([...pannedMat], [...baseMat]);
 });
