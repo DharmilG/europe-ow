@@ -37,6 +37,7 @@
       bootPackDebug,
       bootPackScene,
       bootPortalDebug,
+      bootPortalAudio,
       bootAtlasDebug,
       buildRuntimeStatusRows,
       renderStatusPanel,
@@ -65,6 +66,9 @@
       // Read-only frint summary: sector/portal counts for the panel below;
       // live traversal and audio remain pending.
       const portalSummary = bootPortalDebug(host);
+      // Stage 17: user-gated, non-looping Web Audio muffling hook (idle/muted
+      // until click; zero autoplay activity on load).
+      bootPortalAudio(host, portalSummary);
       // Stage 10/12/14: atlas metadata validated + image decoded at
       // runtime; bootPackScene binds the real texture (1x1 placeholder
       // fallback only when metadata/image/device are unavailable).

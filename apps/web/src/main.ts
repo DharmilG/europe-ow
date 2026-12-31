@@ -37,6 +37,10 @@ import type { AtlasImageData, AtlasTextureMode, LoadedAtlas } from '../../../pac
 import { STRASBOURG_PORTAL_FIXTURE } from '../../../packages/worldgen/src/interior.fixture.mjs';
 import { parsePortalFixture } from '../../../packages/worldgen/src/interior.read.mjs';
 import type { PortalFixtureSummary } from '../../../packages/worldgen/src/interior.read.mjs';
+import { evaluatePortalState } from '../../../packages/worldgen/src/interior.traverse.mjs';
+import type { PortalEvaluationState } from '../../../packages/worldgen/src/interior.traverse.mjs';
+import { createPortalAudioController } from './audio.controller.js';
+import type { PortalAudioSnapshot } from './audio.controller.js';
 
 /** Resolve optional toggles to concrete HUD visibility (default: on). */
 export function resolveHudToggles(partial: HudToggles = {}): Required<HudToggles> {
@@ -309,10 +313,14 @@ export function loadPortalFixtureSummary(): PortalFixtureSummary {
 export function bootPortalDebug(root: HTMLElement): PortalFixtureSummary | null {
   try {
     const summary = loadPortalFixtureSummary();
+    const state = evaluatePortalState(summary);
     root.dataset.portalInterior = summary.interiorId;
+    root.dataset.portalSector = state.activeSectorId;
+    root.dataset.portalMufflingDb = String(state.audio.effectiveDb);
+    root.dataset.portalGain = String(state.audio.gain);
     const note = document.createElement('p');
     note.className = 'portal-debug';
-    note.textContent = `frint ${summary.interiorId} · ${summary.sectorCount} sectors · ${summary.portalCount} portal(s) · ${summary.audioZoneCount} audio zone(s)${summary.graphConnected ? '' : ' · graph disconnected'} (traversal/audio pending)`;
+    note.textContent = `frint ${summary.interiorId} · ${summary.sectorCount} sectors · ${summary.portalCount} portal(s) · ${summary.audioZoneCount} audio zone(s) · sector ${state.activeSectorId} · muffling ${state.audio.effectiveDb}dB (gain ${state.audio.gain})${summary.graphConnected ? '' : ' · graph disconnected'} (traversal/audio pending)`;
     root.appendChild(note);
     return summary;
   } catch (error) {
@@ -323,6 +331,51 @@ export function bootPortalDebug(root: HTMLElement): PortalFixtureSummary | null 
     root.appendChild(note);
     return null;
   }
+}
+
+function writeAudioAttributes(root: HTMLElement, snapshot: PortalAudioSnapshot): void {
+  root.dataset.audioState = snapshot.state;
+  root.dataset.audioMuted = String(snapshot.muted);
+  root.dataset.audioGain = String(snapshot.gain);
+  root.dataset.audioCutoffHz = String(snapshot.cutoffHz);
+}
+
+function formatAudioSummary(snapshot: PortalAudioSnapshot): string {
+  const mode = snapshot.state === 'idle'
+    ? 'idle · muted (user gesture required)'
+    : snapshot.state === 'ready'
+      ? `ready · ${snapshot.muted ? 'muted' : 'active'}`
+      : 'unavailable';
+  return `audio ${mode} · gain ${snapshot.gain} · cutoff ${snapshot.cutoffHz}Hz`;
+}
+
+export function bootPortalAudio(
+  root: HTMLElement,
+  portalSummary: PortalFixtureSummary | null,
+): PortalAudioSnapshot | null {
+  if (!portalSummary) return null;
+  const portalState = evaluatePortalState(portalSummary);
+  const controller = createPortalAudioController(portalState.audio);
+  const initial = controller.getState();
+  writeAudioAttributes(root, initial);
+
+  const line = document.createElement('p');
+  line.className = 'audio-debug';
+  line.textContent = formatAudioSummary(initial);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'audio-unlock';
+  button.textContent = 'Enable audio';
+  button.addEventListener('click', () => {
+    void controller.unlock().then((next) => {
+      writeAudioAttributes(root, next);
+      line.textContent = formatAudioSummary(next);
+      button.disabled = next.state === 'ready' || next.state === 'unavailable';
+    });
+  });
+  root.appendChild(line);
+  root.appendChild(button);
+  return initial;
 }
 
 export async function bootAtlasDebug(
@@ -364,5 +417,9 @@ export { buildRuntimeStatusRows, renderStatusPanel } from './status.panel.js';
 export type { RuntimeStatusInput, StatusRow, StatusState } from './status.panel.js';
 export { zstdDecoderAvailable } from '../../../packages/worldgen/src/pack.read.mjs';
 export type { PortalFixtureSummary } from '../../../packages/worldgen/src/interior.read.mjs';
+export { evaluatePortalState } from '../../../packages/worldgen/src/interior.traverse.mjs';
+export type { PortalEvaluationState } from '../../../packages/worldgen/src/interior.traverse.mjs';
+export { createPortalAudioController } from './audio.controller.js';
+export type { PortalAudioSnapshot } from './audio.controller.js';
 export { loadAtlasMetadata, parseAtlasMetadata, decodeAtlasImage } from '../../../packages/renderer-webgpu/src/render.atlas.js';
 export type { AtlasMetadataSummary, LoadedAtlas } from '../../../packages/renderer-webgpu/src/render.atlas.js';
