@@ -28,7 +28,10 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    layout doc sync; Stage 22 (2026-12-31): deterministic multi-tile
    manifest session helper, opt-in save-delta snapshot preview control
    (default boot/HUD unchanged), and non-blocking release-readiness
-   check. Beyond
+   check; Stage 23 (2026-12-31): stateful portal preview session synced
+   with Web Audio gain/cutoff, bounded WASD/Arrow camera target pan, and
+   deterministic market-stall purchase wired to the opt-in save-delta
+   snapshot preview (default boot/HUD unchanged). Beyond
    that, real slice content stays gated until separately approved: final
    art, live traversal/audio runtime, compiled C++ core, real .pbf
    streaming.

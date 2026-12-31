@@ -46,7 +46,11 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    docs with Stage 20. Stage 22 (2026-12-31) adds a deterministic
    multi-tile manifest session helper, an opt-in save-delta snapshot
    preview control below the canvas (default `strasbourg-fix` boot and
-   HUD untouched), and a non-blocking release-readiness check.
+   HUD untouched), and a non-blocking release-readiness check. Stage 23
+   (2026-12-31) extracts stateful portal traversal/audio sync, adds
+   bounded WASD/Arrow camera target panning (RAF-coalesced, no loop),
+   and adds a deterministic market-stall purchase action reflected in
+   the opt-in save-delta snapshot preview (default boot/HUD unchanged).
    Still gated: final art/texture sampling, live portal traversal/audio
    runtime, C++ sim loop, real .pbf streaming (see §6).
 
