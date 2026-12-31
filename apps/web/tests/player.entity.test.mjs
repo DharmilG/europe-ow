@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  computeWalkBob,
   createPlayerState,
   resolveCircleAabb,
   stepPlayer,
@@ -23,4 +24,12 @@ test('stepPlayer resolves circle-vs-AABB collision, clamps bounds, and triggers 
   const inside = resolveCircleAabb(7, 0, 1, stall);
   assert.equal(inside.collided, true);
   assert.ok(inside.y === -3 || inside.y === 3 || inside.x === 3 || inside.x === 11);
+});
+
+test('computeWalkBob is active only while moving in pov mode', () => {
+  assert.equal(computeWalkBob(0.8, { active: false, mode: 'pov' }), 0);
+  assert.equal(computeWalkBob(0.8, { active: true, mode: 'overview' }), 0);
+  assert.equal(computeWalkBob(0, { active: true, mode: 'pov' }), 0);
+  assert.ok(Math.abs(computeWalkBob(0.8, { active: true, mode: 'pov', amplitude: 0.25, cycleMeters: 3.2 }) - 0.25) < 1e-6);
+  assert.ok(Math.abs(computeWalkBob(2.4, { active: true, mode: 'pov', amplitude: 0.25, cycleMeters: 3.2 }) + 0.25) < 1e-6);
 });

@@ -28,5 +28,10 @@ fn vs_main(
 @fragment
 fn fs_main(out: VSOut) -> @location(0) vec4<f32> {
     let texel = textureSample(atlasTex, atlasSampler, out.uv);
-    return vec4<f32>(out.color.rgb * out.color.a * texel.rgb, 1.0);
+    let lit = out.color.rgb * out.color.a * texel.rgb;
+    let ambientLift = lit + vec3<f32>(0.04, 0.045, 0.055);
+    // Gentle depth haze blends far courtyard edges toward the twilight clear color.
+    let fogFactor = clamp((out.position.z - 0.55) / 0.45, 0.0, 0.45);
+    let fogColor = vec3<f32>(0.10, 0.13, 0.20);
+    return vec4<f32>(mix(ambientLift, fogColor, fogFactor), 1.0);
 }

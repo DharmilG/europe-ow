@@ -50,7 +50,7 @@ import {
   drawBuildingPass,
   updatePlayerMarkerVertices,
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-pass.js';
-import { createPlayerState, stepPlayer } from './shell/player.entity.js';
+import { computeWalkBob, createPlayerState, stepPlayer } from './shell/player.entity.js';
 import { attachBuildingOrbitControls } from '../../../packages/renderer-webgpu/src/camera/render.orbit-controls.js';
 import type { OrbitControlsHandle } from '../../../packages/renderer-webgpu/src/camera/render.orbit-controls.js';
 import {
@@ -346,6 +346,7 @@ export async function bootPackScene(
     if (canvas) {
       orbitControls = attachBuildingOrbitControls(canvas, (orbit, viewMode) => {
         try {
+          let bobOffset = 0;
           if (options.useCourtyard) {
             const moved = stepPlayer(player, {
               dx: (orbit.targetX ?? 0) - player.x,
@@ -353,6 +354,7 @@ export async function bootPackScene(
               bounds: 38,
             });
             player = moved.state;
+            bobOffset = computeWalkBob(player.stepAccum, { active: moved.moved, mode: viewMode });
             updatePlayerMarkerVertices(
               device,
               pass,
@@ -362,7 +364,7 @@ export async function bootPackScene(
               -mesh.halfExtentMeters[2] + 0.05,
             );
           }
-          drawBuildingPass(device, context, pass, orbit);
+          drawBuildingPass(device, context, pass, bobOffset !== 0 ? { ...orbit, bobOffset } : orbit);
           root.dataset.orbitRedraws = String(orbitControls?.redrawCount ?? 0);
           root.dataset.orbitTarget = `${player.x.toFixed(1)},${player.y.toFixed(1)}`;
           root.dataset.cameraMode = viewMode;
