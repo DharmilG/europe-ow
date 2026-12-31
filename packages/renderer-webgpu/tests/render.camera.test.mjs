@@ -7,6 +7,10 @@ import {
   orbitFromWheel,
   panOrbitTarget,
   panOrbitRelative,
+  orbitForViewMode,
+  toggleCameraViewMode,
+  POV_ORBIT,
+  OVERVIEW_ORBIT,
   resetOrbit,
   DEFAULT_ORBIT,
   TARGET_PAN_MAX,
@@ -136,4 +140,22 @@ test('panOrbitRelative moves relative to camera yaw and clamps bounds', () => {
   const clamped = panOrbitRelative(east, 999, 999);
   assert.equal(clamped.targetX, -TARGET_PAN_MAX);
   assert.equal(clamped.targetY, TARGET_PAN_MAX);
+});
+
+test('toggleCameraViewMode and orbitForViewMode switch POV and overview preserving pan', () => {
+  assert.equal(toggleCameraViewMode('pov'), 'overview');
+  assert.equal(toggleCameraViewMode('overview'), 'pov');
+
+  const base = { azimuthDeg: 12, targetX: 6, targetY: -4, elevationDeg: 25, distanceScale: 4 };
+  const pov = orbitForViewMode('pov', base);
+  assert.equal(pov.elevationDeg, POV_ORBIT.elevationDeg);
+  assert.equal(pov.distanceScale, POV_ORBIT.distanceScale);
+  assert.equal(pov.azimuthDeg, 12);
+  assert.equal(pov.targetX, 6);
+  assert.equal(pov.targetY, -4);
+
+  const overview = orbitForViewMode('overview', pov);
+  assert.equal(overview.elevationDeg, OVERVIEW_ORBIT.elevationDeg);
+  assert.equal(overview.distanceScale, OVERVIEW_ORBIT.distanceScale);
+  assert.equal(overview.targetX, 6);
 });

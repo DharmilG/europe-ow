@@ -9,11 +9,42 @@ export interface CameraOrbit {
   targetY?: number;
 }
 
+export type CameraViewMode = 'pov' | 'overview';
+
 export const DEFAULT_ORBIT: Readonly<CameraOrbit> = Object.freeze({
   azimuthDeg: -54,
   elevationDeg: 25,
   distanceScale: 4,
 });
+
+export const POV_ORBIT: Readonly<CameraOrbit> = Object.freeze({
+  azimuthDeg: -54,
+  elevationDeg: 10,
+  distanceScale: 1.5,
+});
+
+export const OVERVIEW_ORBIT: Readonly<CameraOrbit> = Object.freeze({
+  azimuthDeg: -54,
+  elevationDeg: 38,
+  distanceScale: 4,
+});
+
+export function toggleCameraViewMode(mode: CameraViewMode): CameraViewMode {
+  return mode === 'pov' ? 'overview' : 'pov';
+}
+
+export function orbitForViewMode(
+  mode: CameraViewMode,
+  current?: Partial<CameraOrbit> | null,
+): CameraOrbit {
+  const preset = mode === 'pov' ? POV_ORBIT : OVERVIEW_ORBIT;
+  const base = normalizeOrbit(current);
+  return normalizeOrbit({
+    ...base,
+    elevationDeg: preset.elevationDeg,
+    distanceScale: preset.distanceScale,
+  });
+}
 
 const ELEVATION_MIN_DEG = 5;
 const ELEVATION_MAX_DEG = 85;
@@ -29,6 +60,7 @@ const WHEEL_ZOOM_PER_DELTA = 0.001;
 
 export type CameraKeyAction =
   | { type: 'reset' }
+  | { type: 'toggle-camera' }
   | { type: 'pan'; right: number; forward: number }
   | null;
 
@@ -40,6 +72,7 @@ export function resolveCameraKeyAction(
     return null;
   }
   if (key === 'r' || key === 'R' || key === '0') return { type: 'reset' };
+  if (key === 'c' || key === 'C') return { type: 'toggle-camera' };
   if (key === 'w' || key === 'W' || key === 'ArrowUp') return { type: 'pan', right: 0, forward: DEFAULT_PAN_STEP };
   if (key === 's' || key === 'S' || key === 'ArrowDown') return { type: 'pan', right: 0, forward: -DEFAULT_PAN_STEP };
   if (key === 'a' || key === 'A' || key === 'ArrowLeft') return { type: 'pan', right: -DEFAULT_PAN_STEP, forward: 0 };

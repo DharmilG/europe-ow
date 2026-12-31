@@ -3,17 +3,21 @@
 // frame — no free-running RAF loop.
 import {
   normalizeOrbit,
+  orbitForViewMode,
   orbitFromDrag,
   orbitFromWheel,
   panOrbitRelative,
   panOrbitTarget,
   resetOrbit,
   resolveCameraKeyAction,
+  toggleCameraViewMode,
 } from './render.camera.js';
-import type { CameraOrbit } from './render.camera.js';
+import type { CameraOrbit, CameraViewMode } from './render.camera.js';
 
 export interface OrbitControlsHandle {
   getOrbit(): CameraOrbit;
+  getViewMode(): CameraViewMode;
+  toggleViewMode(): CameraViewMode;
   pan(deltaX: number, deltaY: number): void;
   reset(): void;
   destroy(): void;
@@ -22,10 +26,14 @@ export interface OrbitControlsHandle {
 
 export function attachBuildingOrbitControls(
   canvas: HTMLCanvasElement,
-  redraw: (orbit: CameraOrbit) => void,
-  options: { initialOrbit?: Partial<CameraOrbit> | null } = {},
+  redraw: (orbit: CameraOrbit, viewMode: CameraViewMode) => void,
+  options: {
+    initialOrbit?: Partial<CameraOrbit> | null;
+    initialViewMode?: CameraViewMode;
+  } = {},
 ): OrbitControlsHandle {
-  let current = normalizeOrbit(options.initialOrbit ?? null);
+  let viewMode: CameraViewMode = options.initialViewMode ?? 'overview';
+  let current = normalizeOrbit(options.initialOrbit ?? (options.initialViewMode ? orbitForViewMode(viewMode) : null));
   let destroyed = false;
   let pending = false;
   let rafId = 0;
@@ -44,7 +52,7 @@ export function attachBuildingOrbitControls(
       pending = false;
       if (destroyed) return;
       redrawCount++;
-      redraw({ ...current });
+      redraw({ ...current }, viewMode);
     };
     if (typeof requestAnimationFrame === 'function') {
       rafId = requestAnimationFrame(run);
@@ -113,12 +121,21 @@ export function attachBuildingOrbitControls(
 
   const onDoubleClick = () => reset();
 
+  const toggleViewMode = (): CameraViewMode => {
+    if (destroyed) return viewMode;
+    viewMode = toggleCameraViewMode(viewMode);
+    current = orbitForViewMode(viewMode, current);
+    schedule();
+    return viewMode;
+  };
+
   const onKeyDown = (event: KeyboardEvent) => {
     if (destroyed) return;
     const action = resolveCameraKeyAction(event.key, event.target as { tagName?: string; isContentEditable?: boolean } | null);
     if (!action) return;
     event.preventDefault();
     if (action.type === 'reset') reset();
+    else if (action.type === 'toggle-camera') toggleViewMode();
     else panRelative(action.right, action.forward);
   };
 
@@ -135,6 +152,8 @@ export function attachBuildingOrbitControls(
 
   return {
     getOrbit: () => ({ ...current }),
+    getViewMode: () => viewMode,
+    toggleViewMode,
     pan,
     reset,
     destroy: () => {
