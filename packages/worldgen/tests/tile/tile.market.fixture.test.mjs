@@ -7,6 +7,9 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import { STRASBOURG_FIXTURE_GEOJSON } from '../../src/tile/tile.fixture.mjs';
 import {
   buildMarketCourtyardManifest,
+  buildMarketQuayManifest,
+  MARKET_QUAY,
+  MARKET_QUAY_BLOCK_CENTER,
   MARKET_BUILDINGS,
   STRASBOURG_MARKET_COURTYARD_GEOJSON,
 } from '../../src/tile/tile.market.fixture.mjs';
@@ -42,4 +45,24 @@ test('market uses human-scale booths and clear pedestrian lanes', () => {
   }
   const perimeter = [0, 1, 6, 7].map(i => MARKET_BUILDINGS[i]);
   assert.ok(perimeter.every(b => b.height >= 9.5 && b.height <= 16));
+});
+
+test('adjacent block validates independently with clear dry banks and an untouched market fixture', async () => {
+  const schema = JSON.parse(await readFile(join(root, 'schemas', 'frtile.schema.json'), 'utf8'));
+  const validate = new Ajv2020({ strict: false, logger: false }).compile(schema);
+  const market = buildMarketCourtyardManifest();
+  const quay = buildMarketQuayManifest();
+  assert.ok(validate(quay), JSON.stringify(validate.errors));
+  assert.equal(quay.buildings.length, 3);
+  assert.equal(market.buildings.length, 8);
+  assert.deepEqual(buildMarketCourtyardManifest(), market);
+  assert.ok(quay.buildings.every(b => !market.buildings.some(m => m.id === b.id)));
+  const { nearLand, water, farLand } = MARKET_QUAY;
+  assert.equal(water.maxX - water.minX, 14);
+  assert.equal(nearLand.maxX, water.minX);
+  assert.equal(farLand.minX, water.maxX);
+  assert.ok(nearLand.maxX - Math.max(...MARKET_BUILDINGS.map(b => b.maxX)) >= 10);
+  const xs = quay.buildings.flatMap(b => b.vertices.map(v => v.pos[0] * quay.vertexLayout.pos.scale));
+  const center = (Math.min(...xs) + Math.max(...xs)) / 2;
+  assert.ok(Math.min(...xs) - center + MARKET_QUAY_BLOCK_CENTER.x - farLand.minX >= 5.75);
 });

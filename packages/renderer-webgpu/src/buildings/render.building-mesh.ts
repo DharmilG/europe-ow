@@ -1,4 +1,4 @@
-import { MARKET_BUILDINGS } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
+import { buildMarketQuayManifest, MARKET_BUILDINGS, MARKET_QUAY, MARKET_QUAY_BLOCK_CENTER } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
 
 export interface FrtileVertexJson {
   pos: number[];
@@ -507,4 +507,88 @@ export function withAlsatianCourtyardProps(mesh: BuildingMeshData): BuildingMesh
 
   if (base > MAX_UINT16_INDEX + 1) fail('courtyard props exceed u16 index space');
   return appendGeometry(mesh, verts, uvs, indices);
+}
+
+// Append the independently quantized adjacent block in the market's frame.
+// Preserve the original plaza Z datum so the player eye and avatar stay grounded.
+export function withMarketQuay(mesh: BuildingMeshData, atlas?: AtlasRemapSpec): BuildingMeshData {
+  const manifest = buildMarketQuayManifest() as unknown as FrtileManifestJson;
+  const adjacent = buildBuildingMesh(manifest, atlas);
+  const z0 = -mesh.halfExtentMeters[2];
+  const { x, y } = MARKET_QUAY_BLOCK_CENTER;
+  const verts = Array.from(adjacent.vertexData);
+  const uvs = Array.from(adjacent.uvData);
+  const indices = Array.from(adjacent.indexData, index => index + mesh.vertexCount);
+  for (let offset = 0; offset < verts.length; offset += FLOATS_PER_VERTEX) {
+    verts[offset] += x;
+    verts[offset + 1] += y;
+    verts[offset + 2] += z0 + adjacent.halfExtentMeters[2];
+  }
+  let base = mesh.vertexCount + adjacent.vertexCount;
+  const quad = (points: number[][], color: number[], region?: number) => {
+    for (const point of points) verts.push(...point, ...color, 1);
+    if (region === undefined) uvs.push(...Array(8).fill(-1));
+    else {
+      const lo = (region + 0.5) / 2048, hi = (region + 63.5) / 2048;
+      uvs.push(lo, 63.5 / 2048, hi, 63.5 / 2048, hi, 0.5 / 2048, lo, 0.5 / 2048);
+    }
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    base += 4;
+  };
+
+  const { nearLand, water, farLand } = MARKET_QUAY;
+  const paving = [0.48, 0.46, 0.43];
+  // Existing plaza ends at x=36; extend its dry paving to the near bank.
+  for (const land of [{ ...nearLand, minX: mesh.halfExtentMeters[0] }, farLand]) {
+    for (let left = land.minX; left < land.maxX; left += 4) {
+      for (let bottom = land.minY; bottom < land.maxY; bottom += 4) {
+        const right = Math.min(left + 4, land.maxX);
+        const top = Math.min(bottom + 4, land.maxY);
+        quad([[left, bottom, z0], [right, bottom, z0], [right, top, z0], [left, top, z0]], paving, 256);
+      }
+    }
+  }
+  // Vertical masonry retaining faces and a narrow coping strip on dry land.
+  for (const [bank, direction] of [[water.minX, -1], [water.maxX, 1]]) {
+    const bottom = z0 - water.dropMeters;
+    quad([[bank, water.minY, bottom], [bank, water.maxY, bottom], [bank, water.maxY, z0], [bank, water.minY, z0]], [0.64, 0.58, 0.51], 0);
+    const edge = bank + direction * 0.32;
+    quad([[bank, water.minY, z0 + 0.015], [edge, water.minY, z0 + 0.015], [edge, water.maxY, z0 + 0.015], [bank, water.maxY, z0 + 0.015]], [0.68, 0.63, 0.54]);
+  }
+
+  // Use the exact decoded adjacent vertices for roof and facade alignment.
+  let offset = 0;
+  for (const building of manifest.buildings) {
+    const xs: number[] = [], ys: number[] = [], zs: number[] = [];
+    for (const _ of building.vertices) {
+      xs.push(verts[offset]); ys.push(verts[offset + 1]); zs.push(verts[offset + 2]);
+      offset += FLOATS_PER_VERTEX;
+    }
+    const left = Math.min(...xs), right = Math.max(...xs);
+    const bottom = Math.min(...ys), top = Math.max(...ys), roof = Math.max(...zs);
+    const ridge = (left + right) / 2, peak = roof + 2.8;
+    quad([[left, bottom, roof], [ridge, bottom, peak], [ridge, top, peak], [left, top, roof]], [0.92, 0.79, 0.68], 192);
+    quad([[ridge, bottom, peak], [right, bottom, roof], [right, top, roof], [ridge, top, peak]], [0.92, 0.79, 0.68], 192);
+    for (const end of [bottom, top]) {
+      const triangle = [[left, end, roof], [right, end, roof], [ridge, end, peak]];
+      for (const point of triangle) verts.push(...point, 0.85, 0.78, 0.64, 1);
+      uvs.push(...Array(6).fill(-1));
+      indices.push(base, base + 1, base + 2);
+      base += 3;
+    }
+    // Facades face west across the canal, using the same registered shutter trim.
+    const plaster = left - 0.02;
+    quad([[plaster, bottom, z0], [plaster, top, z0], [plaster, top, roof], [plaster, bottom, roof]], [0.95, 0.90, 0.78], 128);
+    for (let floor = z0; floor + 2.5 < roof; floor += 3.2) {
+      const face = left - 0.07;
+      quad([[face, bottom, floor], [face, top, floor], [face, top, floor + 0.12], [face, bottom, floor + 0.12]], [0.43, 0.29, 0.18], 64);
+      for (let bay = bottom + 1.5; bay + 0.6 < top; bay += 3) {
+        quad([[face, bay - 0.55, floor + 0.85], [face, bay + 0.55, floor + 0.85], [face, bay + 0.55, floor + 2.3], [face, bay - 0.55, floor + 2.3]], [1, 1, 1], 576);
+      }
+    }
+  }
+
+  if (base > MAX_UINT16_INDEX + 1) fail('quay exceeds u16 index space');
+  const combined = appendGeometry(mesh, verts, uvs, indices, [farLand.maxX, mesh.halfExtentMeters[1], mesh.halfExtentMeters[2]]);
+  return { ...combined, buildingCount: mesh.buildingCount + adjacent.buildingCount };
 }

@@ -33,13 +33,14 @@ import {
 } from './shell/multitile.preview.js';
 import { resolveViewMode } from './shell/view.mode.js';
 import type { SliceViewMode } from './shell/view.mode.js';
-import { buildMarketCourtyardManifest } from '../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
+import { buildMarketCourtyardManifest, MARKET_QUAY } from '../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
 import { buildCourtyardMinimapMarkers } from './ui/minimap.markers.js';
 import {
   buildBuildingMesh,
   withAlsatianCourtyardProps,
   withCobblestonePlaza,
   withPlayerMarker,
+  withMarketQuay,
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
 import type { FrtileManifestJson } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
 import {
@@ -288,7 +289,7 @@ export async function bootPackScene(
     const sceneManifest = options.useCourtyard
       ? (buildMarketCourtyardManifest() as unknown as FrtileManifestJson)
       : manifest;
-    root.dataset.sceneSource = options.useCourtyard ? 'courtyard-8' : 'strasbourg-fix';
+    root.dataset.sceneSource = options.useCourtyard ? 'courtyard-8-quay-3' : 'strasbourg-fix';
     const spawnX = options.useCourtyard ? COURTYARD_SPAWN.x : 0;
     const spawnY = options.useCourtyard ? COURTYARD_SPAWN.y : 0;
     const spawnAz = options.useCourtyard ? COURTYARD_SPAWN.azimuthDeg : -54;
@@ -303,13 +304,18 @@ export async function bootPackScene(
     if (spawnMinimap) renderMinimapMarkers(spawnMinimap, spawnX, spawnY);
     const rawMesh = buildBuildingMesh(sceneManifest, options.atlas?.summary);
     const baseWithPlaza = options.useCourtyard
-      ? withAlsatianCourtyardProps(withCobblestonePlaza(rawMesh, 6, 12))
+      ? withMarketQuay(withAlsatianCourtyardProps(withCobblestonePlaza(rawMesh, 6, 12)), options.atlas?.summary)
       : rawMesh;
     const avatarBaseVertex = baseWithPlaza.vertexCount;
     const mesh = options.useCourtyard
       ? withPlayerMarker(baseWithPlaza, spawnX, spawnY)
       : baseWithPlaza;
     root.dataset.packScene = 'ready';
+    if (options.useCourtyard) {
+      root.dataset.waterBank = String(MARKET_QUAY.water.minX);
+      root.dataset.waterSurface = 'skipped';
+      root.dataset.waterLut = 'water-retro';
+    }
 
     const gpu = (globalThis.navigator as unknown as { gpu?: GPU } | undefined)?.gpu;
     // Reuse the host page's probe when given — a second adapter request can
@@ -345,7 +351,10 @@ export async function bootPackScene(
         ? createAtlasTexture(device, options.atlas.summary)
         : createPlaceholderAtlasTexture(device);
     root.dataset.atlasMode = atlasBinding.mode;
-    const pass = createBuildingPass(device, format, mesh, atlasBinding);
+    const waterSurface = options.useCourtyard
+      ? { ...MARKET_QUAY.water, z: -mesh.halfExtentMeters[2] - MARKET_QUAY.water.dropMeters }
+      : undefined;
+    const pass = createBuildingPass(device, format, mesh, atlasBinding, waterSurface);
     const initialViewMode = options.useCourtyard ? 'pov' : 'overview';
     drawBuildingPass(
       device,
@@ -355,11 +364,12 @@ export async function bootPackScene(
       initialViewMode,
     );
     root.dataset.webgpuPass = BUILDING_PASS_NAME;
+    if (waterSurface) root.dataset.waterSurface = 'calm';
     root.dataset.cameraMode = initialViewMode;
 
     const status = document.createElement('p');
     status.className = 'pack-scene pack-scene-ready';
-    const scenePrefix = `${mesh.buildingCount} buildings · ${mesh.vertexCount} vertices drawn via ${BUILDING_PASS_NAME} (pack ${summary.packId}, ${rangeSummary}; atlas ${atlasBinding.mode}).`;
+    const scenePrefix = `${mesh.buildingCount} buildings · ${mesh.vertexCount} vertices drawn via ${BUILDING_PASS_NAME} (pack ${summary.packId}, ${rangeSummary}; atlas ${atlasBinding.mode}).${waterSurface ? ' Calm canal (water-retro).' : ''}`;
     const sceneHint = 'Drag to orbit · wheel to zoom · WASD/Arrows move \u00b7 Shift sprint · C toggle POV/overview · double-click or R resets.';
     const renderSceneStatus = (panText: string, mode = 'overview') => {
       status.textContent = `${scenePrefix} ${panText} · view ${mode}. ${sceneHint}`;

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMarketCourtyardManifest } from '../../worldgen/src/tile/tile.market.fixture.mjs';
+import { buildMarketCourtyardManifest, buildMarketQuayManifest, MARKET_QUAY } from '../../worldgen/src/tile/tile.market.fixture.mjs';
 import {
   buildBuildingMesh,
   buildPlayerMarkerVertices,
@@ -8,6 +8,7 @@ import {
   withCobblestonePlaza,
   withPlazaGroundQuad,
   withPlayerMarker,
+  withMarketQuay,
 } from '../src/buildings/render.building-mesh.ts';
 
 const manifest = () => ({
@@ -180,4 +181,25 @@ test('withCobblestonePlaza and withAlsatianCourtyardProps add grid tiles, pitche
     const u = (offset + 0.5) / 2048;
     assert.ok(props.uvData.includes(u), `missing sign region at ${offset}`);
   }
+});
+
+test('quay framing preserves the market vertices and leaves a recessed open canal', () => {
+  const market = withAlsatianCourtyardProps(withCobblestonePlaza(buildBuildingMesh(buildMarketCourtyardManifest()), 6, 12));
+  const quay = withMarketQuay(market);
+  assert.equal(quay.buildingCount, 11);
+  assert.deepEqual(quay.vertexData.slice(0, market.vertexData.length), market.vertexData);
+  assert.equal(quay.halfExtentMeters[2], market.halfExtentMeters[2]);
+  assert.ok(quay.halfExtentMeters[0] >= MARKET_QUAY.farLand.maxX);
+  assert.ok(quay.indexData.every(i => i < quay.vertexCount));
+  const adjacentCount = buildMarketQuayManifest().vertexLayout.vertexCount;
+  for (let i = market.vertexCount; i < market.vertexCount + adjacentCount; i++) {
+    assert.ok(quay.vertexData[i * 7] >= MARKET_QUAY.farLand.minX + 5.75);
+  }
+  const water = MARKET_QUAY.water;
+  for (let i = market.vertexCount; i < quay.vertexCount; i++) {
+    const x = quay.vertexData[i * 7];
+    assert.ok(x <= water.minX || x >= water.maxX, 'dry geometry must not fill the canal');
+  }
+  const avatar = withPlayerMarker(quay, -15, 2);
+  assert.equal(avatar.povIndexCount, quay.indexCount);
 });

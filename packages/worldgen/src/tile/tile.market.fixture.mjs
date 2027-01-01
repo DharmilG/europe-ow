@@ -64,3 +64,31 @@ export const MARKET_BUILDINGS = Object.freeze(boxes.map(b => Object.freeze({
 export const MARKET_STALL_CENTERS = Object.freeze(MARKET_BUILDINGS.slice(3, 6).map(b => Object.freeze({
   x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2,
 })));
+
+// Synthetic adjacent block in the existing market's centered metre frame.
+// The 14 m canal separates a 10 m near-bank clearance from a 6 m far quay.
+export const MARKET_QUAY = Object.freeze({
+  nearLand: Object.freeze({ minX: -36, maxX: 40, minY: -30, maxY: 30 }),
+  water: Object.freeze({ minX: 40, maxX: 54, minY: -30, maxY: 30, dropMeters: 1.2 }),
+  farLand: Object.freeze({ minX: 54, maxX: 80, minY: -30, maxY: 30 }),
+});
+
+const quayLayout = [
+  [880009, 'Quay House South', 3, 60, -24, 74, -10],
+  [880010, 'Quay House Middle', 4, 60, -6, 74, 6],
+  [880011, 'Quay House North', 3, 60, 10, 74, 24],
+];
+
+export const STRASBOURG_MARKET_QUAY_GEOJSON = Object.freeze({
+  type: 'FeatureCollection',
+  features: quayLayout.map(([id, name, levels, minX, minY, maxX, maxY]) =>
+    rectFeature(id, name, levels, east(minX), north(minY), east(maxX), north(maxY))),
+});
+
+export function buildMarketQuayManifest() {
+  return buildTileManifest(parseBuildings(STRASBOURG_MARKET_QUAY_GEOJSON));
+}
+
+// The adjacent manifest has its own quantization origin; the renderer places
+// its centered XY mesh at this explicit centre in the market frame.
+export const MARKET_QUAY_BLOCK_CENTER = Object.freeze({ x: 67, y: 0 });
