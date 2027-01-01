@@ -49,7 +49,7 @@ import {
   updatePlayerMarkerVertices,
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-pass.js';
 import {
-  computeWalkBob,
+  computeGait,
   COURTYARD_COLLIDERS,
   COURTYARD_SPAWN,
   createPlayerState,
@@ -360,7 +360,7 @@ export async function bootPackScene(
     const status = document.createElement('p');
     status.className = 'pack-scene pack-scene-ready';
     const scenePrefix = `${mesh.buildingCount} buildings · ${mesh.vertexCount} vertices drawn via ${BUILDING_PASS_NAME} (pack ${summary.packId}, ${rangeSummary}; atlas ${atlasBinding.mode}).`;
-    const sceneHint = 'Drag to orbit · wheel to zoom · WASD/Arrows pan · C toggle POV/overview · double-click or R resets.';
+    const sceneHint = 'Drag to orbit · wheel to zoom · WASD/Arrows move ? Shift sprint · C toggle POV/overview · double-click or R resets.';
     const renderSceneStatus = (panText: string, mode = 'overview') => {
       status.textContent = `${scenePrefix} ${panText} · view ${mode}. ${sceneHint}`;
     };
@@ -371,7 +371,7 @@ export async function bootPackScene(
     if (canvas) {
       orbitControls = attachBuildingOrbitControls(canvas, (orbit, viewMode, dt) => {
         try {
-          let bobOffset = 0;
+          let gait = computeGait(0, 0, viewMode);
           if (options.useCourtyard) {
             const moved = stepPlayer(player, {
               dx: (orbit.targetX ?? 0) - player.x,
@@ -380,7 +380,7 @@ export async function bootPackScene(
               colliders: COURTYARD_COLLIDERS,
             });
             player = moved.state;
-            bobOffset = computeWalkBob(player.stepAccum, { active: moved.moved, mode: viewMode, speed: Math.hypot(player.vx, player.vy) / Math.max(dt, 0.001) });
+            gait = computeGait(player.stepAccum, moved.moved ? Math.hypot(player.vx, player.vy) / Math.max(dt, 0.001) : 0, viewMode);
             updatePlayerMarkerVertices(
               device,
               pass,
@@ -390,7 +390,7 @@ export async function bootPackScene(
               -mesh.halfExtentMeters[2] + 0.05,
             );
           }
-          const resolvedOrbit = options.useCourtyard ? { ...orbit, targetX: player.x, targetY: player.y, bobOffset } : orbit;
+          const resolvedOrbit = options.useCourtyard ? { ...orbit, targetX: player.x, targetY: player.y, ...gait } : orbit;
           drawBuildingPass(device, context, pass, resolvedOrbit, viewMode);
           root.dataset.orbitRedraws = String(orbitControls?.redrawCount ?? 0);
           root.dataset.orbitTarget = `${player.x.toFixed(1)},${player.y.toFixed(1)}`;

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  computeWalkBob,
+  computeGait,
   COURTYARD_COLLIDERS,
   COURTYARD_SPAWN,
   createPlayerState,
@@ -42,12 +42,13 @@ test('COURTYARD_SPAWN sits in open plaza with >= 20 m clearance from every build
   assert.ok(clearance >= 20, `expected >=20m clearance, got ${clearance.toFixed(1)}m`);
 });
 
-test('computeWalkBob is active only while moving in pov mode', () => {
-  assert.equal(computeWalkBob(0.8, { active: false, mode: 'pov' }), 0);
-  assert.equal(computeWalkBob(0.8, { active: true, mode: 'overview' }), 0);
-  assert.equal(computeWalkBob(0, { active: true, mode: 'pov' }), 0);
-  assert.ok(Math.abs(computeWalkBob(0.8, { active: true, mode: 'pov', amplitude: 0.25, cycleMeters: 3.2 }) - 0.25) < 1e-6);
-  assert.ok(Math.abs(computeWalkBob(2.4, { active: true, mode: 'pov', amplitude: 0.25, cycleMeters: 3.2 }) + 0.25) < 1e-6);
+test('gait has alternating heel dips, lateral sway and sprint projection kick', () => {
+  assert.ok(computeGait(0, 5, 'pov').bobOffset < 0);
+  assert.ok(computeGait(0.8, 5, 'pov').swayOffset > 0);
+  assert.ok(computeGait(2.4, 5, 'pov').swayOffset < 0);
+  assert.equal(computeGait(0, 8, 'pov').sprintFovDeg, 7);
+  for (const value of Object.values(computeGait(0.8, 0, 'pov'))) assert.ok(value === 0);
+  for (const value of Object.values(computeGait(0.8, 8, 'overview'))) assert.ok(value === 0);
 });
 
 test('small held-key steps slide along a wall and bob scales with speed', () => {
@@ -56,6 +57,4 @@ test('small held-key steps slide along a wall and bob scales with speed', () => 
   for (let i = 0; i < 20; i++) player = stepPlayer(player, { dx: 0.05, dy: 0.05, colliders: [box] }).state;
   assert.ok(Math.abs(player.x - 1.2) < 1e-6);
   assert.ok(player.y > 0.9);
-  assert.equal(computeWalkBob(0.8, { active: true, mode: 'pov', speed: 0 }), 0);
-  assert.ok(Math.abs(computeWalkBob(0.8, { active: true, mode: 'pov', speed: 2.5 }) - 0.125) < 1e-6);
 });

@@ -73,6 +73,13 @@ test('held movement accelerates without key repeats, decays on release and clear
     key('keydown', 'w');
     for (let i = 0; i < 60; i++) frame();
     assert.ok(positions.at(-1) < -4 && positions.at(-1) > -5);
+    key('keydown', 'Shift');
+    const walked = positions.at(-1);
+    for (let i = 0; i < 60; i++) frame();
+    assert.ok(walked - positions.at(-1) > 7);
+    key('keyup', 'Shift');
+    for (let i = 0; i < 60; i++) frame();
+    assert.ok(positions.at(-2) - positions.at(-1) < 0.09);
     key('keyup', 'w');
     for (let i = 0; frames.length && i < 90; i++) frame();
     assert.equal(frames.length, 0);

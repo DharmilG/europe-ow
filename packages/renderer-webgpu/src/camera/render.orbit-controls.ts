@@ -46,12 +46,14 @@ export function attachBuildingOrbitControls(
   let lastX = 0;
   let lastY = 0;
   const held = new Map<string, { right: number; forward: number }>();
+  const sprintKeys = new Set<string>();
   let rightVelocity = 0;
   let forwardVelocity = 0;
   let lastFrame: number | undefined;
   const clearMovement = () => {
     const wasMoving = held.size > 0 || rightVelocity !== 0 || forwardVelocity !== 0;
     held.clear();
+    sprintKeys.clear();
     rightVelocity = forwardVelocity = 0;
     lastFrame = undefined;
     if (wasMoving) schedule();
@@ -77,9 +79,10 @@ export function attachBuildingOrbitControls(
       right = Math.sign(right);
       forward = Math.sign(forward);
       const magnitude = Math.hypot(right, forward);
-      const targetRight = magnitude ? 5 * right / magnitude : 0;
-      const targetForward = magnitude ? 5 * forward / magnitude : 0;
-      const blend = 1 - Math.exp(-dt * (magnitude ? 12 : 18));
+      const speed = sprintKeys.size ? 8 : 5;
+      const targetRight = magnitude ? speed * right / magnitude : 0;
+      const targetForward = magnitude ? speed * forward / magnitude : 0;
+      const blend = 1 - Math.exp(-dt * (magnitude ? 12 : 30));
       rightVelocity += (targetRight - rightVelocity) * blend;
       forwardVelocity += (targetForward - forwardVelocity) * blend;
       if (!magnitude && Math.hypot(rightVelocity, forwardVelocity) < 0.025) rightVelocity = forwardVelocity = 0;
@@ -175,7 +178,10 @@ export function attachBuildingOrbitControls(
     if (!action) return;
     event.preventDefault();
     if (event.repeat && action.type !== 'pan') return;
-    if (action.type === 'reset') reset();
+    if (action.type === 'sprint') {
+      sprintKeys.add(event.code || event.key);
+      if (held.size) schedule();
+    } else if (action.type === 'reset') reset();
     else if (action.type === 'toggle-camera') toggleViewMode();
     else if (action.type === 'yaw') {
       current = normalizeOrbit({ ...current, azimuthDeg: current.azimuthDeg + action.deltaDeg });
@@ -187,6 +193,7 @@ export function attachBuildingOrbitControls(
     }
   };
   const onKeyUp = (event: KeyboardEvent) => {
+    if (event.key === 'Shift') sprintKeys.delete(event.code || event.key);
     if (held.delete(event.key.toLowerCase())) schedule();
   };
 

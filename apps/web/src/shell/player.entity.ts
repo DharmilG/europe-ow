@@ -149,21 +149,17 @@ export function stepPlayer(
   };
 }
 
-export function computeWalkBob(
-  stepAccum: number,
-  options: {
-    active?: boolean;
-    mode?: 'pov' | 'overview';
-    amplitude?: number;
-    cycleMeters?: number;
-    speed?: number;
-  } = {},
-): number {
-  if (!options.active || options.mode !== 'pov') return 0;
-  const accum = Number.isFinite(stepAccum) ? stepAccum : 0;
-  const amplitude = (options.amplitude ?? 0.25) * Math.min(1, Math.max(0, (options.speed ?? 5) / 5));
-  const cycleMeters = options.cycleMeters ?? 3.2;
-  if (cycleMeters <= 0 || amplitude === 0) return 0;
-  const value = Math.sin((accum / cycleMeters) * Math.PI * 2) * amplitude;
-  return Object.is(value, -0) ? 0 : value;
+// Distance-driven alternating footfalls: fast heel compression, slower recovery.
+export function computeGait(stepAccum: number, speed: number, mode: 'pov' | 'overview') {
+  const weight = mode === 'pov' ? Math.min(1, Math.max(0, speed / 5)) : 0;
+  const sprint = weight * Math.min(1, Math.max(0, (speed - 5) / 3));
+  const phase = ((stepAccum % 3.2) + 3.2) % 3.2 / 3.2;
+  const foot = (phase * 2) % 1;
+  const heel = Math.max(0, 1 - foot / 0.28) ** 2;
+  return {
+    bobOffset: weight * (0.045 * Math.sin(Math.PI * foot) - (0.075 + sprint * 0.04) * heel),
+    swayOffset: weight * 0.035 * Math.sin(phase * Math.PI * 2),
+    gaitPitchDeg: weight * (-0.8 * heel + 0.3 * Math.sin(Math.PI * foot)),
+    sprintFovDeg: sprint * 7,
+  };
 }

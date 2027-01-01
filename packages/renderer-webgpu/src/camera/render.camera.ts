@@ -8,6 +8,9 @@ export interface CameraOrbit {
   targetX?: number;
   targetY?: number;
   bobOffset?: number;
+  swayOffset?: number;
+  gaitPitchDeg?: number;
+  sprintFovDeg?: number;
   pitchDeg?: number;
 }
 
@@ -61,6 +64,7 @@ const DRAG_DEG_PER_PIXEL = 0.25;
 const WHEEL_ZOOM_PER_DELTA = 0.001;
 
 export type CameraKeyAction =
+  | { type: 'sprint' }
   | { type: 'reset' }
   | { type: 'toggle-camera' }
   | { type: 'yaw'; deltaDeg: number }
@@ -74,6 +78,7 @@ export function resolveCameraKeyAction(
   if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
     return null;
   }
+  if (key === 'Shift') return { type: 'sprint' };
   if (key === 'r' || key === 'R' || key === '0') return { type: 'reset' };
   if (key === 'c' || key === 'C') return { type: 'toggle-camera' };
   if (key === 'w' || key === 'W' || key === 'ArrowUp') return { type: 'pan', right: 0, forward: DEFAULT_PAN_STEP };
@@ -162,6 +167,9 @@ export function normalizeOrbit(raw?: Partial<CameraOrbit> | null): CameraOrbit {
     ...(targetX !== 0 ? { targetX } : {}),
     ...(targetY !== 0 ? { targetY } : {}),
     ...(bobOffset !== 0 ? { bobOffset } : {}),
+    ...(raw?.swayOffset ? { swayOffset: clamp(pick(raw.swayOffset, 0), -0.15, 0.15) } : {}),
+    ...(raw?.gaitPitchDeg ? { gaitPitchDeg: clamp(pick(raw.gaitPitchDeg, 0), -3, 3) } : {}),
+    ...(raw?.sprintFovDeg ? { sprintFovDeg: clamp(pick(raw.sprintFovDeg, 0), 0, 10) } : {}),
     ...(raw?.pitchDeg !== undefined ? { pitchDeg: clamp(pick(raw.pitchDeg, 4), -80, 80) } : {}),
   };
 }
@@ -276,16 +284,17 @@ export function viewProjForMode(
   const groundZ = -halfExtent[2];
   const bob = orbit.bobOffset ?? 0;
   const eyeZ = groundZ + POV_EYE_HEIGHT_METERS + bob;
-  const tx = orbit.targetX ?? 0;
-  const ty = orbit.targetY ?? 0;
   const az = toRad(orbit.azimuthDeg);
+  const sway = orbit.swayOffset ?? 0;
+  const tx = (orbit.targetX ?? 0) - Math.sin(az) * sway;
+  const ty = (orbit.targetY ?? 0) + Math.cos(az) * sway;
   const fwdX = -Math.cos(az);
   const fwdY = -Math.sin(az);
   const eye = [tx, ty, eyeZ];
   // Gentle upward look keeps pitched roofs and awnings inside the street-level frame.
-  const target = [tx + fwdX * 28, ty + fwdY * 28, eyeZ + 28 * Math.tan(toRad(orbit.pitchDeg ?? 4))];
+  const target = [tx + fwdX * 28, ty + fwdY * 28, eyeZ + 28 * Math.tan(toRad((orbit.pitchDeg ?? 4) + (orbit.gaitPitchDeg ?? 0)))];
   const view = mat4LookAt(eye, target, [0, 0, 1]);
   const aspect = Math.max(width, 1) / Math.max(height, 1);
-  const projection = mat4Perspective(toRad(POV_FOV_Y_DEG), aspect, 0.25, 420);
+  const projection = mat4Perspective(toRad(POV_FOV_Y_DEG + (orbit.sprintFovDeg ?? 0)), aspect, 0.25, 420);
   return mat4Multiply(projection, view);
 }
