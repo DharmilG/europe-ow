@@ -42,3 +42,4 @@ export declare const MARKET_SHALLOWS: ReadonlyArray<MarketRect>;
 export declare const MARKET_CANAL_ACCESS: Readonly<{ minY: number; maxY: number; rampMeters: number }>;
 export declare const MARKET_DEEP_DEPTH: number;
 export declare const MARKET_EYE_HEIGHT_METERS: number;
+export declare const MARKET_FACADE_PROJECTION_METERS: number;

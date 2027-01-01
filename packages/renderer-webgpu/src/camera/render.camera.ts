@@ -1,3 +1,4 @@
+import { POV_NEAR_METERS, POV_MAX_HORIZONTAL_FOV_DEG, POV_MAX_SWAY_METERS, POV_MAX_BOB_METERS } from './render.clearance.mjs';
 import { MARKET_EYE_HEIGHT_METERS } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
 
 // Pure view/projection math for building.surface.wgsl. No GPU objects and
@@ -282,13 +283,14 @@ export const POV_FOV_Y_DEG = 62;
 export function povEyePosition(halfExtent: readonly [number, number, number], rawOrbit?: Partial<CameraOrbit> | null): [number, number, number] {
   const orbit = normalizeOrbit(rawOrbit);
   const nominal = POV_EYE_HEIGHT_METERS + (orbit.groundOffset ?? 0);
-  let eyeOffset = nominal + (orbit.bobOffset ?? 0);
+  const bob = Math.max(-POV_MAX_BOB_METERS, Math.min(POV_MAX_BOB_METERS, orbit.bobOffset ?? 0));
+  let eyeOffset = nominal + bob;
   if (orbit.waterlineOffset !== undefined) {
     const line = orbit.waterlineOffset;
     eyeOffset = nominal < line ? Math.min(eyeOffset, line - 0.04) : Math.max(eyeOffset, line + 0.04);
   }
   const az = toRad(orbit.azimuthDeg);
-  const sway = orbit.swayOffset ?? 0;
+  const sway = Math.max(-POV_MAX_SWAY_METERS, Math.min(POV_MAX_SWAY_METERS, orbit.swayOffset ?? 0));
   return [(orbit.targetX ?? 0) - Math.sin(az) * sway,
     (orbit.targetY ?? 0) + Math.cos(az) * sway, -halfExtent[2] + eyeOffset];
 }
@@ -311,6 +313,8 @@ export function viewProjForMode(
   const target = [tx + fwdX * 28, ty + fwdY * 28, eyeZ + 28 * Math.tan(toRad((orbit.pitchDeg ?? 4) + (orbit.gaitPitchDeg ?? 0)))];
   const view = mat4LookAt(eye, target, [0, 0, 1]);
   const aspect = Math.max(width, 1) / Math.max(height, 1);
-  const projection = mat4Perspective(toRad(POV_FOV_Y_DEG + (orbit.sprintFovDeg ?? 0)), aspect, 0.25, 420);
+  const verticalFov = Math.min(toRad(POV_FOV_Y_DEG + (orbit.sprintFovDeg ?? 0)),
+    2 * Math.atan(Math.tan(toRad(POV_MAX_HORIZONTAL_FOV_DEG) / 2) / aspect));
+  const projection = mat4Perspective(verticalFov, aspect, POV_NEAR_METERS, 420);
   return mat4Multiply(projection, view);
 }

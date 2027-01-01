@@ -163,3 +163,6 @@ export const MARKET_SHALLOWS = Object.freeze([
 ]);
 
 export const MARKET_EYE_HEIGHT_METERS = 1.75;
+
+// Maximum street-level facade projection (stall counter depth).
+export const MARKET_FACADE_PROJECTION_METERS = 0.22;

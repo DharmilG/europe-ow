@@ -5,6 +5,7 @@ import {
   canalGround,
   CANAL_COLLIDERS,
   CANAL_WALKABLE_BOUNDS,
+  BUILDING_CAMERA_PADDING, CANAL_BUILDING_COLLIDERS, sweepPlayerSlide,
   COURTYARD_COLLIDERS,
   COURTYARD_WALKABLE_BOUNDS,
   COURTYARD_SPAWN,
@@ -146,4 +147,33 @@ test('vertical retaining walls gate entry to ramp openings; submerged eye follow
   assert.equal(ramp.submerged, false);
   assert.equal(canalGround(42.5, -13).submerged, true);
   assert.equal(canalGround(42.5, -27).submerged, false);
+});
+
+test('expanded building collision envelope includes player radius and projection clearance', () => {
+  const raw = COURTYARD_COLLIDERS[4]; // bakery booth
+  const padded = CANAL_BUILDING_COLLIDERS[4];
+  assert.ok(Math.abs(raw.minX - padded.minX - BUILDING_CAMERA_PADDING) < 1e-9);
+  let player = createPlayerState(raw.minX - 2, (raw.minY + raw.maxY) / 2);
+  for (let i = 0; i < 30; i++) player = stepPlayer(player, { canal: true, dx: 0.2, dy: 0 }).state;
+  const stop = padded.minX - player.radius;
+  assert.ok(Math.abs(player.x - stop) < 1e-6);
+  const slide = stepPlayer(player, { canal: true, dx: 0.4, dy: 0.3 });
+  assert.ok(Math.abs(slide.state.x - stop) < 1e-6);
+  assert.ok(slide.state.y > player.y + 0.29);
+  assert.equal(slide.collided, true);
+  const retreat = stepPlayer(slide.state, { canal: true, dx: -0.5, dy: 0 });
+  assert.ok(retreat.state.x < stop - 0.49);
+});
+
+test('swept contacts stop tunnelling, slide tangentially and resolve perpendicular wall normals', () => {
+  const vertical = { minX: 2, maxX: 3, minY: -10, maxY: 10 };
+  const horizontal = { minX: -10, maxX: 10, minY: 2, maxY: 3 };
+  const slide = sweepPlayerSlide(0, 0, 20, 1, 0.35, [vertical]);
+  assert.ok(Math.abs(slide.x - 1.65) < 1e-6);
+  assert.ok(Math.abs(slide.y - 1) < 1e-6);
+  const corner = sweepPlayerSlide(0, 0, 4, 4, 0.35, [vertical, horizontal]);
+  assert.ok(Math.abs(corner.x - 1.65) < 1e-6);
+  assert.ok(Math.abs(corner.y - 1.65) < 1e-6);
+  const away = sweepPlayerSlide(corner.x, corner.y, -1, -1, 0.35, [vertical, horizontal]);
+  assert.equal(away.collided, false);
 });

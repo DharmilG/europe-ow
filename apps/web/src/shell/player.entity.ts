@@ -1,4 +1,5 @@
-import { MARKET_BUILDINGS, MARKET_QUAY, MARKET_BRIDGE, MARKET_DEEP_CHANNEL, MARKET_QUAY_BUILDINGS, MARKET_WADE_DEPTH, MARKET_WORLD_BOUNDS, MARKET_SPAWN, MARKET_CANAL_ACCESS, MARKET_EYE_HEIGHT_METERS } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
+import { POV_NEAR_CLEARANCE_METERS } from '../../../../packages/renderer-webgpu/src/camera/render.clearance.mjs';
+import { MARKET_BUILDINGS, MARKET_QUAY, MARKET_BRIDGE, MARKET_DEEP_CHANNEL, MARKET_QUAY_BUILDINGS, MARKET_WADE_DEPTH, MARKET_WORLD_BOUNDS, MARKET_SPAWN, MARKET_CANAL_ACCESS, MARKET_EYE_HEIGHT_METERS, MARKET_FACADE_PROJECTION_METERS } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
 
 export interface Aabb2D {
   minX: number;
@@ -42,8 +43,19 @@ const bankWalls = [MARKET_QUAY.water.minX, MARKET_QUAY.water.maxX].flatMap(x =>
     [MARKET_CANAL_ACCESS.maxY, MARKET_QUAY.water.maxY]].map(([minY, maxY]) =>
       ({ minX: x - 0.04, maxX: x + 0.04, minY, maxY })));
 
+function padAabb(box: Aabb2D, padding: number): Aabb2D {
+  return { minX: box.minX - padding, maxX: box.maxX + padding,
+    minY: box.minY - padding, maxY: box.maxY + padding };
+}
+
+// Keep the circle outside the actual drawn counter/trim and the
+// near-plane envelope, including at diagonally approached corners.
+export const BUILDING_CAMERA_PADDING = MARKET_FACADE_PROJECTION_METERS + POV_NEAR_CLEARANCE_METERS;
+export const CANAL_BUILDING_COLLIDERS = [...COURTYARD_COLLIDERS, ...MARKET_QUAY_BUILDINGS]
+  .map(box => padAabb(box, BUILDING_CAMERA_PADDING));
+
 export const CANAL_COLLIDERS: ReadonlyArray<Aabb2D> = [
-  ...COURTYARD_COLLIDERS, ...MARKET_QUAY_BUILDINGS, ...bankWalls,
+  ...CANAL_BUILDING_COLLIDERS, ...bankWalls,
   { ...MARKET_DEEP_CHANNEL, maxY: MARKET_BRIDGE.minY },
   { ...MARKET_DEEP_CHANNEL, minY: MARKET_BRIDGE.maxY },
 ];
@@ -134,6 +146,74 @@ export function resolveCircleAabb(
   return { x, y: box.maxY + radius, collided: true };
 }
 
+interface SweepHit { fraction: number; normalX: number; normalY: number }
+
+// Slab intersection against a radius-expanded collision rectangle. A
+// tangent on the boundary is free; an inward motion gets a contact normal.
+function sweepBox(x: number, y: number, dx: number, dy: number, box: Aabb2D): SweepHit | null {
+  let entry = -Infinity, exit = Infinity;
+  let normalX = 0, normalY = 0;
+  for (const [position, delta, min, max, axis] of [
+    [x, dx, box.minX, box.maxX, 0], [y, dy, box.minY, box.maxY, 1],
+  ]) {
+    if (Math.abs(delta) < 1e-12) {
+      if (position <= min || position >= max) return null;
+      continue;
+    }
+    const first = (min - position) / delta, second = (max - position) / delta;
+    const near = Math.min(first, second);
+    if (near > entry) {
+      entry = near;
+      normalX = axis === 0 ? -Math.sign(delta) : 0;
+      normalY = axis === 1 ? -Math.sign(delta) : 0;
+    }
+    exit = Math.min(exit, Math.max(first, second));
+  }
+  if (entry > exit || exit < 0 || entry < 0 || entry > 1) return null;
+  return { fraction: entry, normalX, normalY };
+}
+
+export function sweepPlayerSlide(
+  x: number, y: number, dx: number, dy: number, radius: number, colliders: ReadonlyArray<Aabb2D>,
+): { x: number; y: number; collided: boolean } {
+  const boxes = colliders.map(box => padAabb(box, radius));
+  let collided = false;
+  // Resolve malformed starting overlaps deterministically before sweeping.
+  for (let pass = 0; pass < 4; pass++) {
+    let adjusted = false;
+    for (const box of boxes) {
+      if (x <= box.minX || x >= box.maxX || y <= box.minY || y >= box.maxY) continue;
+      const distances = [x - box.minX, box.maxX - x, y - box.minY, box.maxY - y];
+      const side = distances.indexOf(Math.min(...distances));
+      if (side === 0) x = box.minX;
+      else if (side === 1) x = box.maxX;
+      else if (side === 2) y = box.minY;
+      else y = box.maxY;
+      adjusted = collided = true;
+    }
+    if (!adjusted) break;
+  }
+  // Clip the earliest contact, then project the remaining travel onto
+  // its tangent. A second perpendicular contact stops cleanly at corners.
+  for (let contact = 0; contact < 4; contact++) {
+    let hit: SweepHit | null = null;
+    for (const box of boxes) {
+      const candidate = sweepBox(x, y, dx, dy, box);
+      if (candidate && (!hit || candidate.fraction < hit.fraction)) hit = candidate;
+    }
+    if (!hit) return { x: x + dx, y: y + dy, collided };
+    collided = true;
+    x += dx * hit.fraction + hit.normalX * 1e-7;
+    y += dy * hit.fraction + hit.normalY * 1e-7;
+    dx *= 1 - hit.fraction;
+    dy *= 1 - hit.fraction;
+    const inward = Math.min(0, dx * hit.normalX + dy * hit.normalY);
+    dx -= inward * hit.normalX;
+    dy -= inward * hit.normalY;
+  }
+  return { x, y, collided };
+}
+
 export function stepPlayer(
   state: PlayerState,
   options: {
@@ -160,14 +240,22 @@ export function stepPlayer(
   let collided = false;
   for (let i = 0; i < slices; i++) {
     const damping = options.canal && canalGround(nx, ny).inWater ? 0.45 : 1;
-    nx += dx / slices * damping;
-    ny += dy / slices * damping;
-    for (const box of colliders) {
-      const res = resolveCircleAabb(nx, ny, state.radius, box);
-      if (res.collided) {
-        nx = res.x;
-        ny = res.y;
-        collided = true;
+    const sx = dx / slices * damping, sy = dy / slices * damping;
+    if (options.canal) {
+      const resolved = sweepPlayerSlide(nx, ny, sx, sy, state.radius, colliders);
+      nx = resolved.x;
+      ny = resolved.y;
+      collided ||= resolved.collided;
+    } else {
+      nx += sx;
+      ny += sy;
+      for (const box of colliders) {
+        const res = resolveCircleAabb(nx, ny, state.radius, box);
+        if (res.collided) {
+          nx = res.x;
+          ny = res.y;
+          collided = true;
+        }
       }
     }
     if (typeof bounds === 'number') {

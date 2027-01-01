@@ -206,3 +206,16 @@ test('submerged POV eye follows the shelf and cannot bob across the waterline', 
   assert.ok(submerged[2] < -8.9);
   assert.ok(povEyePosition(half, { groundOffset: -2.66, waterlineOffset: -0.9, bobOffset: 0.2 })[2] <= -8.94);
 });
+
+import { POV_NEAR_METERS, POV_MAX_HORIZONTAL_FOV_DEG, POV_MAX_SWAY_METERS, POV_MAX_BOB_METERS, POV_NEAR_CLEARANCE_METERS } from '../src/camera/render.clearance.mjs';
+
+test('POV eye bounds exaggerated bob and sway inside the reserved camera envelope', () => {
+  const [x, y, z] = povEyePosition([80, 30, 8], { targetX: 3, targetY: 4, azimuthDeg: 90, swayOffset: 100, bobOffset: 100 });
+  assert.ok(Math.abs(x - (3 - POV_MAX_SWAY_METERS)) < 1e-9);
+  assert.equal(y, 4);
+  assert.ok(Math.abs(z - (-8 + 1.75 + POV_MAX_BOB_METERS)) < 1e-9);
+  const cornerRadius = POV_NEAR_METERS * Math.hypot(1, Math.tan(POV_MAX_HORIZONTAL_FOV_DEG * Math.PI / 360), Math.tan(72 * Math.PI / 360));
+  assert.ok(cornerRadius + POV_MAX_SWAY_METERS < POV_NEAR_CLEARANCE_METERS);
+  const wide = viewProjForMode([80, 30, 8], 10000, 720, { azimuthDeg: 0, pitchDeg: 0 }, 'pov');
+  assert.ok(wide.every(Number.isFinite));
+});
