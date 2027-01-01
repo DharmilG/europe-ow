@@ -145,6 +145,30 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    along it and settled at redraw 162 after release; C toggles retained
    the same target and pass. The two HUD toggles and binding-free clear
    entry points are preserved.
+   Stage 36 (2027-01-02) replaces the hard bank boundary with three-metre
+   shallow shelves (0.38 m maximum water depth), sloped entry, 45%
+   wading movement, resolved ground-height and water-state flags. Swept
+   circle collision keeps the player out of the deep channel, with a
+   four-metre-wide flush south bridge connecting both quays. The
+   registered `water-ripple` region uses the four `water-retro` LUT
+   colours for two tiled input-scrolled samples and shallow depth tint;
+   flat water, placeholder fallback and idle RAF shutdown remain intact.
+   Three shared street rectangles, curbs, sleepers and 1.435 m gauge
+   twin tram rails connect the plaza and quays; facade bays, dark
+   colombage, doors, shutters and subdivided roofs articulate all
+   perimeter and adjacent buildings. The synthetic 60 x 48 m market and
+   14 m canal retain their decoded footprints and the preferred spawn
+   (-15, 2) has a six-metre unobstructed forward lane. The minimap uses
+   the same metre bounds and a uniform north-up transform for 24
+   scene areas and four markers including the wading player. Existing
+   building status reports water texture mode without adding HUD toggles
+   or changing counts. All four headless Edge game/debug dumps report
+   HTTP 206, 11 buildings, 13403 mesh vertices, 11 atlas regions,
+   SwiftShader 5 running / 4 pending and fallback 3 running / 6 pending.
+   Live sprint reached the deep-channel limit (42.6, -13.6) wading,
+   settled at redraw 167, and C toggled overview and POV. The player
+   then crossed dry from (39.0, -27.1) to (57.0, -28.1); redraws
+   settled at 361 with HTTP 206 and the same status counts.
    Still gated: player rig, NPC schedules/traffic, real multi-tile
    .osm.pbf streaming, em++ WASM sim loop, final art/LUT approval and
    live portal traversal/audio runtime (see section 6).

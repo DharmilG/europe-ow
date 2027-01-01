@@ -96,7 +96,20 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    Player-circle bounds use the shared dry near-land rectangle and
    slide along the bank; the existing minimap projects water, both
    quays and bank proximity. HTTP 206, the two HUD toggles and
-   non-looping idle behavior are preserved. Beyond that, real slice
+   non-looping idle behavior are preserved. Stage 36 (2027-01-02):
+   three-metre wadeable shelves with sloped entry and speed damping,
+   deep-channel circle collision, water-state and floor-height sync,
+   and a flush south bridge permit dry crossing. The registered
+   `water-ripple` atlas region uses `water-retro` colours for tiled,
+   input-scrolled calm shading and shallow depth tint without displacement.
+   Three street lanes, curbs, 1.435 m standard-gauge twin tram rails and
+   sleepers connect market and quays. All perimeter and opposite-block
+   facades use varied plaster, dark colombage, shutters and subdivided
+   pitched roofs; the preferred spawn has a six-metre clear sightline.
+   One north-up metre transform projects 24 scene areas (land, water,
+   shelves, quays, roads, crossing, rail and 11 building footprints)
+   and four markers on the existing minimap. HTTP 206, the two HUD
+   toggles and input-only redraws remain intact. Beyond that, real slice
    content stays gated until separately approved: player rig, NPC
    schedules/traffic, real multi-tile .osm.pbf streaming, em++ WASM
    sim loop, final art/LUT approval and live portal/audio runtime.
