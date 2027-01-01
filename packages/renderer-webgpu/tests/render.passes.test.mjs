@@ -60,7 +60,11 @@ test('world.surface.wgsl source matches the registry contract', async () => {
   // Clear color written in the shader (syncs with CLEAR_COLOR in
   // render.clear-pass.ts: r=0.10 g=0.13 b=0.20 a=1.0).
   assert.match(wgsl, /vec4<f32>\(0\.10, 0\.13, 0\.20, 1\.0\)/);
-  // No scene content yet: pure clear pass, no bindings/uniforms.
-  assert.doesNotMatch(wgsl, /@binding/);
-  assert.doesNotMatch(wgsl, /@group/);
+  // Clear entry points keep the binding-free contract; water is separate.
+  const clear = wgsl.slice(0, wgsl.indexOf('struct WaterUniforms'));
+  assert.doesNotMatch(clear, /@binding|@group/);
+  assert.match(wgsl, /@vertex\s+fn vs_water/);
+  assert.match(wgsl, /@fragment\s+fn fs_water/);
+  assert.match(wgsl, /water.viewProj \* vec4<f32>\(position, 1.0\)/);
+  assert.doesNotMatch(wgsl, /\btime\s*:/);
 });

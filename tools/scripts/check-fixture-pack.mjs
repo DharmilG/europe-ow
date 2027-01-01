@@ -195,7 +195,7 @@ try {
   const wgsl = await readFile(join(srcDir, 'shaders', 'world.surface.wgsl'), 'utf8');
   assert(/@vertex\s+fn vs_main/.test(wgsl) && /@fragment\s+fn fs_main/.test(wgsl), 'WGSL entry points');
   assert(wgsl.includes('vec4<f32>(0.10, 0.13, 0.20, 1.0)'), 'WGSL clear color literal');
-  assert(!wgsl.includes('@binding'), 'clear pass must have no bindings');
+  assert(!wgsl.slice(0, wgsl.indexOf('struct WaterUniforms')).includes('@binding'), 'clear entry points must have no bindings');
 
   const clearPassTs = await readFile(join(srcDir, 'core', 'render.clear-pass.ts'), 'utf8');
   assert(clearPassTs.includes("from '../shaders/world.surface.wgsl'"), 'clear-pass imports the WGSL source');

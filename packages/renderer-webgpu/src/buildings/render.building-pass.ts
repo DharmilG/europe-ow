@@ -4,6 +4,8 @@
 // uniform, and draws single-shot (no render loop) on top of the clear
 // color from render.clear-pass.ts.
 import shaderCode from '../shaders/building.surface.wgsl';
+import { createWaterPass, drawWaterPass } from '../core/render.water-pass.js';
+import type { WaterPass, WaterSurface } from '../core/render.water-pass.js';
 import { CLEAR_COLOR } from '../core/render.clear-pass.js';
 import { buildPlayerMarkerVertices } from './render.building-mesh.js';
 import type { BuildingMeshData } from './render.building-mesh.js';
@@ -26,6 +28,7 @@ export interface BuildingPass {
   povIndexCount: number;
   halfExtentMeters: [number, number, number];
   depthTexture: GPUTexture | null;
+  water: WaterPass | null;
 }
 
 export function createBuildingPass(
@@ -33,6 +36,7 @@ export function createBuildingPass(
   format: GPUTextureFormat,
   mesh: BuildingMeshData,
   atlasBinding?: AtlasTextureBinding,
+  waterSurface?: WaterSurface,
 ): BuildingPass {
   const atlas = atlasBinding ?? createPlaceholderAtlasTexture(device);
   const module = device.createShaderModule({ code: shaderCode, label: 'building.surface' });
@@ -99,6 +103,7 @@ export function createBuildingPass(
     povIndexCount: mesh.povIndexCount ?? mesh.indexCount,
     halfExtentMeters: mesh.halfExtentMeters,
     depthTexture: null,
+    water: waterSurface ? createWaterPass(device, format, waterSurface) : null,
   };
 }
 
@@ -153,6 +158,7 @@ export function drawBuildingPass(
       depthStoreOp: 'store',
     },
   });
+  if (pass.water) drawWaterPass(device, renderPass, pass.water, viewProj);
   renderPass.setPipeline(pass.pipeline);
   renderPass.setBindGroup(0, pass.bindGroup);
   renderPass.setVertexBuffer(0, pass.vertexBuffer);
