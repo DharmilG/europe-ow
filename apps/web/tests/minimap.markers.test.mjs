@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCourtyardMinimapMarkers } from '../src/ui/minimap.markers.ts';
+import { buildCourtyardMinimapMarkers, worldToNorm } from '../src/ui/minimap.markers.ts';
 
-import { MARKET_QUAY, MARKET_STALL_CENTERS } from '../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
+import { MARKET_QUAY, MARKET_STALL_CENTERS, MARKET_MAP_TRANSFORM, MARKET_WORLD_BOUNDS, MARKET_BUILDINGS, MARKET_QUAY_BUILDINGS, MARKET_ROADS, MARKET_RAILS, MARKET_BRIDGE, MARKET_SHALLOWS, MARKET_QUAY_PAVING } from '../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
 
 test('buildCourtyardMinimapMarkers maps world coords accurately and tracks bretzel proximity', () => {
   const atBretzel = buildCourtyardMinimapMarkers(MARKET_STALL_CENTERS[0].x, MARKET_STALL_CENTERS[0].y);
@@ -31,5 +31,36 @@ test('minimap projects the canal and quay areas in the same metre frame as the p
   assert.equal(atBank.areas.filter(area => area.kind === 'quay').length, 2);
   assert.ok(Math.abs(canal.width / canal.height - 14 / 60) < 0.005);
   assert.equal(buildCourtyardMinimapMarkers(-15, 2).nearWaterBank, false);
-  assert.equal(buildCourtyardMinimapMarkers(water.maxX + 1, 0).nearWaterBank, false);
+  assert.equal(buildCourtyardMinimapMarkers(water.maxX + 1, 0).nearWaterBank, true);
+});
+
+test('all 24 scene areas and four markers use the exact shared world projection', () => {
+  const snapshot = buildCourtyardMinimapMarkers(42.65, -13);
+  const expected = {
+    land: [MARKET_QUAY.nearLand, MARKET_QUAY.farLand],
+    water: [MARKET_QUAY.water],
+    shallow: MARKET_SHALLOWS,
+    quay: MARKET_QUAY_PAVING,
+    road: MARKET_ROADS,
+    bridge: [MARKET_BRIDGE],
+    rail: MARKET_RAILS,
+    building: [...MARKET_BUILDINGS, ...MARKET_QUAY_BUILDINGS],
+  };
+  const {centerX, centerY, span, usable} = MARKET_MAP_TRANSFORM;
+  for (const [kind, rects] of Object.entries(expected)) {
+    const areas = snapshot.areas.filter(a => a.kind === kind);
+    assert.equal(areas.length, rects.length);
+    for (const [i, rect] of rects.entries()) {
+      const area = areas[i];
+      assert.ok(Math.abs(area.left - (0.5 + (rect.minX - centerX) * usable / span)) < 1e-12);
+      assert.ok(Math.abs(area.top - (0.5 - (rect.maxY - centerY) * usable / span)) < 1e-12);
+      assert.ok(Math.abs(area.width - (rect.maxX - rect.minX) * usable / span) < 1e-12);
+      assert.ok(Math.abs(area.height - (rect.maxY - rect.minY) * usable / span) < 1e-12);
+    }
+  }
+  const player = snapshot.markers.find(m => m.kind === 'player');
+  assert.deepEqual({ nx: player.nx, ny: player.ny }, worldToNorm(42.65, -13));
+  assert.equal(snapshot.markers.length, 4);
+  assert.ok(Math.abs(worldToNorm(MARKET_WORLD_BOUNDS.minX, 0).nx - 0.05) < 1e-12);
+  assert.ok(Math.abs(worldToNorm(MARKET_WORLD_BOUNDS.maxX, 0).nx - 0.95) < 1e-12);
 });

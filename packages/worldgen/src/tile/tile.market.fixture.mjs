@@ -142,3 +142,19 @@ export const MARKET_RAILS = Object.freeze([-1, 1].map(side => {
   return Object.freeze({ minX: MARKET_ROADS[0].minX, maxX: MARKET_ROADS[0].maxX, minY: y - 0.045, maxY: y + 0.045 });
 }));
 export const MARKET_SPAWN = Object.freeze({ x: -15, y: 2, azimuthDeg: 165 });
+
+// Uniform north-up projection, with a five percent margin in a square map.
+export const MARKET_MAP_TRANSFORM = Object.freeze({
+  centerX: (MARKET_WORLD_BOUNDS.minX + MARKET_WORLD_BOUNDS.maxX) / 2,
+  centerY: (MARKET_WORLD_BOUNDS.minY + MARKET_WORLD_BOUNDS.maxY) / 2,
+  span: Math.max(MARKET_WORLD_BOUNDS.maxX - MARKET_WORLD_BOUNDS.minX, MARKET_WORLD_BOUNDS.maxY - MARKET_WORLD_BOUNDS.minY),
+  usable: 0.9,
+});
+export const MARKET_QUAY_PAVING = Object.freeze([
+  Object.freeze({ ...MARKET_QUAY.nearLand, minX: MARKET_QUAY.water.minX - 4 }),
+  Object.freeze({ ...MARKET_QUAY.farLand, maxX: MARKET_QUAY.water.maxX + 6 }),
+]);
+export const MARKET_SHALLOWS = Object.freeze([
+  Object.freeze({ ...MARKET_QUAY.water, maxX: MARKET_DEEP_CHANNEL.minX }),
+  Object.freeze({ ...MARKET_QUAY.water, minX: MARKET_DEEP_CHANNEL.maxX }),
+]);

@@ -1,4 +1,4 @@
-import { buildMarketQuayManifest, MARKET_BUILDINGS, MARKET_QUAY, MARKET_QUAY_BLOCK_CENTER, MARKET_BRIDGE, MARKET_SHALLOW_WIDTH, MARKET_WADE_DEPTH, MARKET_ROADS, MARKET_RAILS, MARKET_QUAY_BUILDINGS, MARKET_WORLD_BOUNDS } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
+import { buildMarketQuayManifest, MARKET_BUILDINGS, MARKET_QUAY, MARKET_QUAY_BLOCK_CENTER, MARKET_BRIDGE, MARKET_WADE_DEPTH, MARKET_ROADS, MARKET_RAILS, MARKET_QUAY_BUILDINGS, MARKET_WORLD_BOUNDS, MARKET_QUAY_PAVING, MARKET_SHALLOWS } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
 
 export interface FrtileVertexJson {
   pos: number[];
@@ -572,10 +572,10 @@ export function withMarketQuay(mesh: BuildingMeshData, atlas?: AtlasRemapSpec): 
     base += 4;
   };
 
-  const { nearLand, water, farLand } = MARKET_QUAY;
+  const { water, farLand } = MARKET_QUAY;
   const paving = [0.48, 0.46, 0.43];
   // Existing plaza ends at x=36; extend its dry paving to the near bank.
-  for (const land of [{ ...nearLand, minX: mesh.halfExtentMeters[0] }, farLand]) {
+  for (const land of [MARKET_QUAY_PAVING[0], farLand]) {
     for (let left = land.minX; left < land.maxX; left += 4) {
       for (let bottom = land.minY; bottom < land.maxY; bottom += 4) {
         const right = Math.min(left + 4, land.maxX);
@@ -589,7 +589,7 @@ export function withMarketQuay(mesh: BuildingMeshData, atlas?: AtlasRemapSpec): 
   for (const [bank, direction] of [[water.minX, 1], [water.maxX, -1]]) {
     const floor = z0 - water.dropMeters - MARKET_WADE_DEPTH;
     const rampEnd = bank + direction;
-    const shelfEnd = bank + direction * MARKET_SHALLOW_WIDTH;
+    const shelfEnd = direction > 0 ? MARKET_SHALLOWS[0].maxX : MARKET_SHALLOWS[1].minX;
     quad([[bank, water.minY, z0], [rampEnd, water.minY, floor], [rampEnd, water.maxY, floor], [bank, water.maxY, z0]], [0.65, 0.58, 0.49], 256);
     quad([[rampEnd, water.minY, floor], [shelfEnd, water.minY, floor], [shelfEnd, water.maxY, floor], [rampEnd, water.maxY, floor]], [0.54, 0.48, 0.40], 256);
     quad([[shelfEnd, water.minY, floor], [shelfEnd, water.maxY, floor], [shelfEnd, water.maxY, z0 - 1.2], [shelfEnd, water.minY, z0 - 1.2]], [0.42, 0.39, 0.35], 0);

@@ -85,3 +85,16 @@ test('atlas row distinguishes bound image, placeholder fallback, and unbound met
   assert.match(fallback.detail, /placeholder fallback bound/);
   assert.match(fallback.detail, /sampling pending/);
 });
+
+test('water mode is reported inside the existing building row without inflating status counts', () => {
+  const scene = { drew: true, buildingCount: 11, vertexCount: 10000, zstdDecoded: true, waterMode: 'textured' };
+  const atlas = { atlasId: 'retro-base', regionCount: 11, maxSize: 2048, status: 'placeholder', mode: 'image' };
+  const ready = buildRuntimeStatusRows({ ...base, probe: { state: 'ready' }, pack: { packId: 'strasbourg-fix', chunkCount: 2, byteLength: 1228 }, scene, atlas, zstdDecoderAvailable: true });
+  assert.equal(ready.filter(r => r.state === 'running').length, 5);
+  assert.equal(ready.filter(r => r.state === 'pending').length, 4);
+  assert.match(ready.find(r => r.label === 'building pass').detail, /water textured/);
+  const fallback = buildRuntimeStatusRows({ ...base, probe: { state: 'no-adapter' }, pack: { packId: 'strasbourg-fix', chunkCount: 2, byteLength: 1228 }, scene: { ...scene, drew: false, waterMode: 'skipped' }, atlas: { ...atlas, mode: null }, zstdDecoderAvailable: true });
+  assert.equal(fallback.filter(r => r.state === 'running').length, 3);
+  assert.equal(fallback.filter(r => r.state === 'pending').length, 6);
+  assert.match(fallback.find(r => r.label === 'building pass').detail, /water skipped/);
+});

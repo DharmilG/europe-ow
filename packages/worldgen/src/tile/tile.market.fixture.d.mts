@@ -34,3 +34,7 @@ export declare const MARKET_ROADS: ReadonlyArray<MarketRect>;
 export declare const MARKET_RAILS: ReadonlyArray<MarketRect>;
 export declare const MARKET_TRAM_GAUGE: number;
 export declare const MARKET_SPAWN: Readonly<{ x: number; y: number; azimuthDeg: number }>;
+
+export declare const MARKET_MAP_TRANSFORM: Readonly<{ centerX: number; centerY: number; span: number; usable: number }>;
+export declare const MARKET_QUAY_PAVING: ReadonlyArray<MarketRect>;
+export declare const MARKET_SHALLOWS: ReadonlyArray<MarketRect>;

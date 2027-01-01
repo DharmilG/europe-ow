@@ -18,6 +18,7 @@ export interface RuntimeStatusInput {
     buildingCount: number;
     vertexCount: number;
     zstdDecoded: boolean;
+    waterMode?: 'textured' | 'palette-fallback' | 'skipped';
   } | null;
   zstdDecoderAvailable: boolean;
   portal: {
@@ -59,9 +60,9 @@ export function buildRuntimeStatusRows(input: RuntimeStatusInput): StatusRow[] {
       ? {
           label: 'building pass',
           state: 'running',
-          detail: `${input.scene.buildingCount} buildings · ${input.scene.vertexCount} vertices`,
+          detail: `${input.scene.buildingCount} buildings · ${input.scene.vertexCount} vertices` + (input.scene.waterMode ? ` · water ${input.scene.waterMode}` : ''),
         }
-      : { label: 'building pass', state: 'pending', detail: 'awaits GPU device + loaded pack' },
+      : { label: 'building pass', state: 'pending', detail: input.scene?.waterMode === 'skipped' ? 'awaits GPU device + loaded pack; water skipped' : 'awaits GPU device + loaded pack' },
     {
       label: 'zstd decode',
       state: input.zstdDecoderAvailable ? 'running' : 'pending',

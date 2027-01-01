@@ -221,6 +221,7 @@ export interface PackSceneResult {
   rangeCount: number;
   rangeStatus: string;
   atlasMode: AtlasTextureMode | null;
+  waterMode?: 'textured' | 'palette-fallback' | 'skipped';
 }
 
 /** Fetch the .frpak binary and verify it matches the sidecar byteLength. */
@@ -240,7 +241,7 @@ export async function loadPackBinary(url: string, expectedBytes: number): Promis
  * (building.surface.wgsl|failed). Never throws; every failure appends
  * exactly one explanatory line so the host page stays self-describing.
  */
-function renderMinimapMarkers(container: HTMLElement, targetX: number, targetY: number): void {
+function renderMinimapMarkers(container: HTMLElement, targetX: number, targetY: number, inWater = false): void {
   const snapshot = buildCourtyardMinimapMarkers(targetX, targetY);
   container.replaceChildren();
   for (const area of snapshot.areas) {
@@ -254,6 +255,7 @@ function renderMinimapMarkers(container: HTMLElement, targetX: number, targetY: 
     container.appendChild(region);
   }
   container.dataset.nearWaterBank = String(snapshot.nearWaterBank);
+  container.dataset.playerWater = inWater ? 'wading' : 'dry';
   for (const marker of snapshot.markers) {
     const dot = document.createElement('span');
     dot.className = `minimap-dot minimap-dot-${marker.kind}`;
@@ -326,6 +328,7 @@ export async function bootPackScene(
     if (options.useCourtyard) {
       root.dataset.waterBank = String(MARKET_QUAY.water.minX);
       root.dataset.waterSurface = 'skipped';
+      root.dataset.waterTexture = 'skipped';
       root.dataset.waterLut = 'water-retro';
       root.dataset.playerWater = 'dry';
       root.dataset.tramTracks = String(MARKET_RAILS.length);
@@ -352,6 +355,7 @@ export async function bootPackScene(
         rangeCount: fetched.plan.ranges.length,
         rangeStatus,
         atlasMode: null,
+        waterMode: options.useCourtyard ? 'skipped' : undefined,
       };
     }
 
@@ -424,7 +428,7 @@ export async function bootPackScene(
           root.dataset.orbitTarget = `${player.x.toFixed(1)},${player.y.toFixed(1)}`;
           root.dataset.cameraMode = viewMode;
           const minimap = root.querySelector<HTMLElement>('.minimap-widget');
-          if (minimap) renderMinimapMarkers(minimap, player.x, player.y);
+          if (minimap) renderMinimapMarkers(minimap, player.x, player.y, player.inWater);
           publishStall(player.x, player.y);
           renderSceneStatus(formatCameraPan({ targetX: player.x, targetY: player.y }), viewMode);
           if (options.useCourtyard) return { targetX: player.x, targetY: player.y };
@@ -449,6 +453,7 @@ export async function bootPackScene(
       rangeCount: fetched.plan.ranges.length,
       rangeStatus,
       atlasMode: atlasBinding.mode,
+      waterMode: waterSurface ? (atlasBinding.mode === 'image' ? 'textured' : 'palette-fallback') : undefined,
     };
   } catch (error) {
     root.dataset.packScene = 'failed';

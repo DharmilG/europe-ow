@@ -1,4 +1,4 @@
-import { MARKET_QUAY, MARKET_STALL_CENTERS } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
+import { MARKET_QUAY, MARKET_STALL_CENTERS, MARKET_MAP_TRANSFORM, MARKET_QUAY_PAVING, MARKET_SHALLOWS, MARKET_BRIDGE, MARKET_ROADS, MARKET_RAILS, MARKET_BUILDINGS, MARKET_QUAY_BUILDINGS } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
 
 export interface MinimapMarker {
   id: string;
@@ -9,7 +9,7 @@ export interface MinimapMarker {
 }
 
 export interface MinimapArea {
-  kind: 'water' | 'quay';
+  kind: 'land' | 'water' | 'quay' | 'shallow' | 'road' | 'bridge' | 'rail' | 'building';
   label: string;
   left: number;
   top: number;
@@ -25,9 +25,7 @@ export interface MinimapSnapshot {
 }
 
 const { nearLand, water, farLand } = MARKET_QUAY;
-const WORLD_SPAN = farLand.maxX - nearLand.minX;
-const WORLD_CENTER_X = (farLand.maxX + nearLand.minX) / 2;
-const WORLD_CENTER_Y = (nearLand.minY + nearLand.maxY) / 2;
+const { centerX, centerY, span, usable } = MARKET_MAP_TRANSFORM;
 
 const STALLS: ReadonlyArray<{ id: string; label: string; x: number; y: number }> = [
   { id: 'stall-bretzel', label: 'Bretzel Stall', ...MARKET_STALL_CENTERS[0] },
@@ -38,27 +36,37 @@ const STALLS: ReadonlyArray<{ id: string; label: string; x: number; y: number }>
 const STALL_REACH_METERS = 4;
 
 function clampUnit(value: number): number {
-  return Math.max(0.05, Math.min(0.95, value));
+  const margin = (1 - usable) / 2;
+  // Keep the original exact endpoints for out-of-fixture debug callers.
+  return Math.max(0.05, Math.min(1 - margin, value));
 }
 
-function worldToNorm(x: number, y: number): { nx: number; ny: number } {
+export function worldToNorm(x: number, y: number): { nx: number; ny: number } {
   return {
-    nx: Number(clampUnit(0.5 + ((x - WORLD_CENTER_X) / WORLD_SPAN) * 0.9).toFixed(3)),
-    ny: Number(clampUnit(0.5 - ((y - WORLD_CENTER_Y) / WORLD_SPAN) * 0.9).toFixed(3)),
+    nx: clampUnit(0.5 + ((x - centerX) / span) * usable),
+    ny: clampUnit(0.5 - ((y - centerY) / span) * usable),
   };
 }
 
-function mapArea(kind: MinimapArea['kind'], label: string, minX: number, maxX: number): MinimapArea {
-  const topLeft = worldToNorm(minX, water.maxY);
-  const bottomRight = worldToNorm(maxX, water.minY);
+type Rect = Readonly<{ minX: number; maxX: number; minY: number; maxY: number }>;
+function mapArea(kind: MinimapArea['kind'], label: string, rect: Rect): MinimapArea {
+  const topLeft = worldToNorm(rect.minX, rect.maxY);
+  const bottomRight = worldToNorm(rect.maxX, rect.minY);
   return { kind, label, left: topLeft.nx, top: topLeft.ny,
     width: bottomRight.nx - topLeft.nx, height: bottomRight.ny - topLeft.ny };
 }
 
 const AREAS = [
-  mapArea('quay', 'Market quay', water.minX - 4, water.minX),
-  mapArea('water', 'Canal', water.minX, water.maxX),
-  mapArea('quay', 'Opposite quay', water.maxX, water.maxX + 6),
+  mapArea('land', 'Market land', nearLand),
+  mapArea('land', 'Opposite block', farLand),
+  mapArea('water', 'Canal', water),
+  ...MARKET_SHALLOWS.map((rect, i) => mapArea('shallow', i ? 'Opposite shallows' : 'Market shallows', rect)),
+  ...MARKET_QUAY_PAVING.map((rect, i) => mapArea('quay', i ? 'Opposite quay' : 'Market quay', rect)),
+  ...MARKET_ROADS.map((rect, i) => mapArea('road', ['South tram street', 'Market quay street', 'Opposite quay street'][i], rect)),
+  mapArea('bridge', 'South crossing', MARKET_BRIDGE),
+  ...MARKET_RAILS.map((rect, i) => mapArea('rail', 'Tram rail ' + (i + 1), rect)),
+  ...MARKET_BUILDINGS.map((rect, i) => mapArea('building', ['South house A', 'South house B', 'Kiosk', 'Bretzel stall', 'Bakery booth', 'Wine stall', 'West arcade', 'North townhouse'][i], rect)),
+  ...MARKET_QUAY_BUILDINGS.map((rect, i) => mapArea('building', 'Quay house ' + (i + 1), rect)),
 ];
 
 export function buildCourtyardMinimapMarkers(
@@ -72,7 +80,7 @@ export function buildCourtyardMinimapMarkers(
   const dist = Math.hypot(tx - bretzel.x, ty - bretzel.y);
   return {
     areas: AREAS,
-    nearWaterBank: tx <= water.minX && water.minX - tx <= 2 && ty >= water.minY && ty <= water.maxY,
+    nearWaterBank: Math.min(Math.abs(tx - water.minX), Math.abs(tx - water.maxX)) <= 2 && ty >= water.minY && ty <= water.maxY,
     markers: [
       ...STALLS.map((s) => ({ id: s.id, label: s.label, kind: 'stall' as const, ...worldToNorm(s.x, s.y) })),
       { id: 'player', label: 'You', kind: 'player', ...player },
