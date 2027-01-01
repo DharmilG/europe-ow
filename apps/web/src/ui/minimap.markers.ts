@@ -1,3 +1,5 @@
+import { MARKET_STALL_CENTERS } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
+
 export interface MinimapMarker {
   id: string;
   label: string;
@@ -11,16 +13,16 @@ export interface MinimapSnapshot {
   nearBretzelStall: boolean;
 }
 
-const WORLD_HALF_X = 92;
-const WORLD_HALF_Y = 86;
+const WORLD_HALF_X = 30;
+const WORLD_HALF_Y = 24;
 
 const STALLS: ReadonlyArray<{ id: string; label: string; x: number; y: number }> = [
-  { id: 'stall-bretzel', label: 'Bretzel Stall', x: 20.25, y: -31.5 },
-  { id: 'stall-bakery', label: 'Bakery Booth', x: -9.25, y: -20.5 },
-  { id: 'stall-wine', label: 'Wine Stall', x: 46.05, y: 1.6 },
+  { id: 'stall-bretzel', label: 'Bretzel Stall', ...MARKET_STALL_CENTERS[0] },
+  { id: 'stall-bakery', label: 'Bakery Booth', ...MARKET_STALL_CENTERS[1] },
+  { id: 'stall-wine', label: 'Wine Stall', ...MARKET_STALL_CENTERS[2] },
 ];
 
-const STALL_REACH_METERS = 26;
+const STALL_REACH_METERS = 4;
 
 function clampUnit(value: number): number {
   return Math.max(0.05, Math.min(0.95, value));

@@ -2,8 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCourtyardMinimapMarkers } from '../src/ui/minimap.markers.ts';
 
+import { MARKET_STALL_CENTERS } from '../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
+
 test('buildCourtyardMinimapMarkers maps world coords accurately and tracks bretzel proximity', () => {
-  const atBretzel = buildCourtyardMinimapMarkers(20.25, -31.5);
+  const atBretzel = buildCourtyardMinimapMarkers(MARKET_STALL_CENTERS[0].x, MARKET_STALL_CENTERS[0].y);
   assert.equal(atBretzel.markers.length, 4);
   assert.equal(atBretzel.nearBretzelStall, true);
   const bretzel = atBretzel.markers.find((m) => m.id === 'stall-bretzel');

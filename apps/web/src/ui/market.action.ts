@@ -1,3 +1,5 @@
+import { MARKET_STALL_CENTERS } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
+
 export interface MarketTransaction {
   amountMinorUnits: number;
   reason: 'purchase' | 'sale' | 'wage' | 'cheat';
@@ -28,16 +30,16 @@ export const MARKET_STALL_ITEM: Readonly<MarketItem> = Object.freeze({
 });
 
 export const MARKET_STALLS = [
-  { id: 'stall-bretzel', label: 'Bretzel Stall', x: 20.25, y: -31.5, item: MARKET_STALL_ITEM },
-  { id: 'stall-bakery', label: 'Bakery Booth', x: -9.25, y: -20.5, item: { itemRef: 'market:bread', label: 'Bread', priceMinorUnits: 450, sellPriceMinorUnits: 300 } },
-  { id: 'stall-wine', label: 'Wine Stall', x: 46.05, y: 1.6, item: { itemRef: 'market:wine', label: 'Wine', priceMinorUnits: 700, sellPriceMinorUnits: 490, consumeVerb: 'Drink' as const } },
+  { id: 'stall-bretzel', label: 'Bretzel Stall', ...MARKET_STALL_CENTERS[0], item: MARKET_STALL_ITEM },
+  { id: 'stall-bakery', label: 'Bakery Booth', ...MARKET_STALL_CENTERS[1], item: { itemRef: 'market:bread', label: 'Bread', priceMinorUnits: 450, sellPriceMinorUnits: 300 } },
+  { id: 'stall-wine', label: 'Wine Stall', ...MARKET_STALL_CENTERS[2], item: { itemRef: 'market:wine', label: 'Wine', priceMinorUnits: 700, sellPriceMinorUnits: 490, consumeVerb: 'Drink' as const } },
 ] as const;
 
 export type MarketStall = typeof MARKET_STALLS[number];
 
 export function nearestMarketStall(x: number, y: number): MarketStall | undefined {
   let nearest: MarketStall | undefined;
-  let distance = 26;
+  let distance = 4;
   for (const stall of MARKET_STALLS) {
     const d = Math.hypot(x - stall.x, y - stall.y);
     if (d <= distance && (!nearest || d < distance)) {

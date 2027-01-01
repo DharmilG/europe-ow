@@ -1,3 +1,5 @@
+import { MARKET_BUILDINGS } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
+
 export interface FrtileVertexJson {
   pos: number[];
   uv?: number[];
@@ -404,26 +406,22 @@ export function withAlsatianCourtyardProps(mesh: BuildingMeshData): BuildingMesh
     base += 6;
   };
 
-  // Audited centered courtyard bounds from STRASBOURG_MARKET_COURTYARD_GEOJSON:
-  pushPitchedCap(20.25, -31.5, 18.5, 19.8, z0 + 3.2, 2.8, [1.0, 0.92, 0.88], 0.157, 0.186); // Bretzel Stall (striped awning)
-  pushPitchedCap(-9.25, -20.5, 18.5, 19.8, z0 + 6.4, 3.0, [1.0, 0.90, 0.65], 0.157, 0.186); // Bakery Booth (striped awning)
-  pushPitchedCap(46.05, 1.6, 18.5, 20.0, z0 + 6.4, 3.0, [0.95, 0.72, 0.76], 0.157, 0.186);  // Wine Stall (striped awning)
-  pushPitchedCap(-79.15, -30.35, 25.7, 88.5, z0 + 16.0, 5.2, [1.0, 0.92, 0.86]);             // West Arcade (terracotta)
-  pushPitchedCap(11.0, 69.0, 118.0, 33.2, z0 + 12.8, 4.8, [1.0, 0.92, 0.86]);                // North Townhouse (terracotta)
-  pushPitchedCap(-25.75, -63.5, 59.1, 44.2, z0 + 9.6, 4.2, [1.0, 0.92, 0.86]);               // House A (terracotta)
-  pushPitchedCap(-3.625, 19.25, 44.25, 33.25, z0 + 3.25, 3.0, [1.0, 0.92, 0.86]);              // Fixture Kiosk (terracotta)
-  pushPitchedCap(62.5, -52.5, 59.0, 66.2, z0 + 6.4, 3.8, [1.0, 0.92, 0.86]);                 // House B (terracotta)
-  pushPitchedCap(22.0, -5.0, 3.2, 3.2, z0 + 1.8, 2.6, [0.98, 0.92, 0.78], 0.064, 0.092);     // Plaza lantern pedestal (plaster)
+  for (const [i, box] of MARKET_BUILDINGS.entries()) {
+    const stall = i >= 3 && i <= 5;
+    pushPitchedCap((box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2,
+      box.maxX - box.minX, box.maxY - box.minY, z0 + box.height,
+      stall ? 0.8 : 2.8, [1, 0.92, 0.86], stall ? 0.157 : 0.095, stall ? 0.186 : 0.124);
+  }
+  pushPitchedCap(3, -2, 0.8, 0.8, z0 + 1.8, 0.5, [0.98, 0.92, 0.78], 0.064, 0.092);
 
-  // West and north faces facing the open courtyard, with signs in the registered atlas.
-  const stalls = [
-    { x: 11, y: -21.625, height: 3.25, sign: 384, trim: [0.55, 0.25, 0.15] },
-    { x: -18.5, y: -10.625, height: 6.5, sign: 448, trim: [0.72, 0.49, 0.19] },
-    { x: 36.75, y: 11.625, height: 6.5, sign: 512, trim: [0.38, 0.18, 0.32] },
-  ];
+  const stalls = MARKET_BUILDINGS.slice(3, 6).map((box, i) => ({
+    x: box.minX, y: box.maxY, width: box.maxX - box.minX, depth: box.maxY - box.minY,
+    height: box.height, sign: 384 + i * 64,
+    trim: [[0.55, 0.25, 0.15], [0.72, 0.49, 0.19], [0.38, 0.18, 0.32]][i],
+  }));
   for (const stall of stalls) {
     for (const west of [true, false]) {
-      const faceLength = west ? 19.75 : 18.5;
+      const faceLength = west ? stall.depth : stall.width;
       const quad = (left: number, right: number, bottom: number, top: number, depth: number, color: number[], region?: number) => {
         for (const [u, z] of [[left, bottom], [right, bottom], [right, top], [left, top]]) {
           const x = west ? stall.x - depth : stall.x + faceLength - u;
@@ -439,16 +437,16 @@ export function withAlsatianCourtyardProps(mesh: BuildingMeshData): BuildingMesh
         base += 4;
       };
       quad(0, faceLength, 0, stall.height, 0.025, [1, 1, 1], 128);
-      quad(0, faceLength, 0, 0.35, 0.05, stall.trim);
-      quad(0, 0.35, 0, stall.height, 0.05, stall.trim);
-      quad(faceLength - 0.35, faceLength, 0, stall.height, 0.05, stall.trim);
-      quad(7.5, 10.5, 0, 2.25, 0.06, stall.trim);
-      for (const left of [2, 12]) {
-        quad(left, left + 4, 0.65, 2.25, 0.06, stall.trim);
-        quad(left + 0.2, left + 3.8, 0.85, 2.05, 0.08, [0.16, 0.24, 0.32]);
-        quad(left + 1.9, left + 2.1, 0.85, 2.05, 0.1, stall.trim);
+      quad(0, faceLength, 0, 0.15, 0.05, stall.trim);
+      quad(0, 0.15, 0, stall.height, 0.05, stall.trim);
+      quad(faceLength - 0.15, faceLength, 0, stall.height, 0.05, stall.trim);
+      quad(faceLength * 0.4, faceLength * 0.6, 0, 2.25, 0.06, stall.trim);
+      for (const left of [0.2, faceLength * 0.65]) {
+        quad(left, left + 0.8, 0.65, 2.25, 0.06, stall.trim);
+        quad(left + 0.2, left + 0.7, 0.85, 2.05, 0.08, [0.16, 0.24, 0.32]);
+        quad(left + 0.35, left + 0.45, 0.85, 2.05, 0.1, stall.trim);
       }
-      quad(faceLength / 2 - 4, faceLength / 2 + 4, 2.25, 3.25, 0.08, [1, 1, 1], stall.sign);
+      quad(faceLength / 2 - 0.9, faceLength / 2 + 0.9, 2.25, 3.25, 0.08, [1, 1, 1], stall.sign);
     }
   }
 
