@@ -1,4 +1,4 @@
-import { MARKET_BUILDINGS } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
+import { MARKET_BUILDINGS, MARKET_QUAY } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
 
 export interface Aabb2D {
   minX: number;
@@ -26,6 +26,7 @@ export interface PlayerStepResult {
 
 export const DEFAULT_PLAYER_RADIUS = 0.35;
 export const DEFAULT_COURTYARD_BOUNDS = 24;
+export const COURTYARD_WALKABLE_BOUNDS: Readonly<Aabb2D> = MARKET_QUAY.nearLand;
 
 // Collision boxes follow the decoded fixture rather than a duplicated survey.
 export const COURTYARD_COLLIDERS: ReadonlyArray<Aabb2D> = MARKET_BUILDINGS.map(({ minX, maxX, minY, maxY }) => ({ minX, maxX, minY, maxY }));
@@ -101,7 +102,7 @@ export function stepPlayer(
   options: {
     dx: number;
     dy: number;
-    bounds?: number;
+    bounds?: number | Readonly<Aabb2D>;
     colliders?: ReadonlyArray<Aabb2D>;
     stepDistance?: number;
   },
@@ -122,8 +123,18 @@ export function stepPlayer(
       collided = true;
     }
   }
-  nx = Math.max(-bounds, Math.min(bounds, nx));
-  ny = Math.max(-bounds, Math.min(bounds, ny));
+  if (typeof bounds === 'number') {
+    nx = Math.max(-bounds, Math.min(bounds, nx));
+    ny = Math.max(-bounds, Math.min(bounds, ny));
+  } else {
+    // The entire player circle must remain on dry land, even for a long
+    // proposed movement across the canal. Tangential motion is preserved.
+    const dryX = Math.max(bounds.minX + state.radius, Math.min(bounds.maxX - state.radius, nx));
+    const dryY = Math.max(bounds.minY + state.radius, Math.min(bounds.maxY - state.radius, ny));
+    collided ||= dryX !== nx || dryY !== ny;
+    nx = dryX;
+    ny = dryY;
+  }
 
   const movedX = nx - state.x;
   const movedY = ny - state.y;

@@ -50,6 +50,20 @@ body.mode-game .minimap-widget {
   overflow: hidden;
 }
 
+.minimap-area {
+  position: absolute;
+  pointer-events: none;
+}
+
+.minimap-area-water {
+  background: #1f4d5a;
+  border-inline: 1px solid #9fc6c5;
+}
+
+.minimap-area-quay {
+  background: #827461;
+}
+
 .minimap-dot {
   position: absolute;
   width: 7px;

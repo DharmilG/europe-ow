@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   computeGait,
   COURTYARD_COLLIDERS,
+  COURTYARD_WALKABLE_BOUNDS,
   COURTYARD_SPAWN,
   createPlayerState,
   findCourtyardSpawn,
@@ -57,4 +58,37 @@ test('small held-key steps slide along a wall at human collision radius', () => 
   for (let i = 0; i < 20; i++) player = stepPlayer(player, { dx: 0.05, dy: 0.05, colliders: [box] }).state;
   assert.ok(Math.abs(player.x - 1.65) < 1e-6);
   assert.ok(player.y > 0.9);
+});
+
+test('walk and sprint can reach the near quay but cannot put a player circle over water', () => {
+  const bounds = COURTYARD_WALKABLE_BOUNDS;
+  const edge = bounds.maxX - createPlayerState().radius;
+  for (const speed of [5, 8]) {
+    let state = createPlayerState(32, 0);
+    for (let frame = 0; frame < 120; frame++) {
+      const step = stepPlayer(state, { dx: speed / 60, dy: 0, bounds, colliders: COURTYARD_COLLIDERS });
+      state = step.state;
+      assert.ok(state.x <= edge);
+    }
+    assert.equal(state.x, edge);
+    const slide = stepPlayer(state, { dx: 0.4, dy: 0.3, bounds });
+    assert.equal(slide.collided, true);
+    assert.equal(slide.state.x, edge);
+    assert.equal(slide.state.y, 0.3);
+    const blocked = stepPlayer(slide.state, { dx: 100, dy: 0, bounds });
+    assert.equal(blocked.moved, false);
+    assert.equal(blocked.state.stepAccum, slide.state.stepAccum);
+    assert.equal(blocked.state.vx, 0);
+  }
+});
+
+test('outer dry bounds also contain the player radius and allow retreat from the bank', () => {
+  const bounds = COURTYARD_WALKABLE_BOUNDS;
+  const state = createPlayerState(39.65, 0);
+  const retreat = stepPlayer(state, { dx: -1, dy: 0, bounds });
+  assert.equal(retreat.state.x, 38.65);
+  assert.equal(retreat.collided, false);
+  const corner = stepPlayer(state, { dx: 100, dy: -100, bounds });
+  assert.equal(corner.state.x, bounds.maxX - state.radius);
+  assert.equal(corner.state.y, bounds.minY + state.radius);
 });

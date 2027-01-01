@@ -54,7 +54,7 @@ import {
   COURTYARD_COLLIDERS,
   COURTYARD_SPAWN,
   createPlayerState,
-  DEFAULT_COURTYARD_BOUNDS,
+  COURTYARD_WALKABLE_BOUNDS,
   stepPlayer,
 } from './shell/player.entity.js';
 import { attachBuildingOrbitControls } from '../../../packages/renderer-webgpu/src/camera/render.orbit-controls.js';
@@ -242,6 +242,17 @@ export async function loadPackBinary(url: string, expectedBytes: number): Promis
 function renderMinimapMarkers(container: HTMLElement, targetX: number, targetY: number): void {
   const snapshot = buildCourtyardMinimapMarkers(targetX, targetY);
   container.replaceChildren();
+  for (const area of snapshot.areas) {
+    const region = document.createElement('span');
+    region.className = 'minimap-area minimap-area-' + area.kind;
+    region.title = area.label;
+    region.style.left = `${area.left * 100}%`;
+    region.style.top = `${area.top * 100}%`;
+    region.style.width = `${area.width * 100}%`;
+    region.style.height = `${area.height * 100}%`;
+    container.appendChild(region);
+  }
+  container.dataset.nearWaterBank = String(snapshot.nearWaterBank);
   for (const marker of snapshot.markers) {
     const dot = document.createElement('span');
     dot.className = `minimap-dot minimap-dot-${marker.kind}`;
@@ -386,7 +397,7 @@ export async function bootPackScene(
             const moved = stepPlayer(player, {
               dx: (orbit.targetX ?? 0) - player.x,
               dy: (orbit.targetY ?? 0) - player.y,
-              bounds: DEFAULT_COURTYARD_BOUNDS,
+              bounds: COURTYARD_WALKABLE_BOUNDS,
               colliders: COURTYARD_COLLIDERS,
             });
             player = moved.state;
