@@ -126,3 +126,11 @@ test('south bridge permits dry traversal to the opposite quay and blocks a deep-
   assert.equal(canalGround(41, 0).inWater, true);
   assert.equal(canalGround(41, -27).groundOffset, 0);
 });
+
+test('default spawn has a six metre unobstructed forward street sightline', () => {
+  const { x, y, azimuthDeg } = COURTYARD_SPAWN;
+  const az = azimuthDeg * Math.PI / 180;
+  for (let d = 0; d <= 6; d += 0.25) {
+    assert.ok(minClearanceMeters(x - Math.cos(az) * d, y - Math.sin(az) * d, CANAL_COLLIDERS) >= 1.2);
+  }
+});

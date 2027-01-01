@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMarketCourtyardManifest, buildMarketQuayManifest, MARKET_QUAY, MARKET_BRIDGE } from '../../worldgen/src/tile/tile.market.fixture.mjs';
+import { buildMarketCourtyardManifest, buildMarketQuayManifest, MARKET_QUAY, MARKET_BRIDGE, MARKET_ROADS, MARKET_RAILS, MARKET_QUAY_BUILDINGS } from '../../worldgen/src/tile/tile.market.fixture.mjs';
 import {
   buildBuildingMesh,
   buildPlayerMarkerVertices,
@@ -9,6 +9,7 @@ import {
   withPlazaGroundQuad,
   withPlayerMarker,
   withMarketQuay,
+  withMarketStreets,
 } from '../src/buildings/render.building-mesh.ts';
 
 const manifest = () => ({
@@ -205,4 +206,30 @@ test('quay framing preserves the market vertices and leaves a recessed open cana
   }
   const avatar = withPlayerMarker(quay, -15, 2);
   assert.equal(avatar.povIndexCount, quay.indexCount);
+});
+
+test('street surfaces and twin rail heads match the exact shared metre rectangles', () => {
+  const raw = buildBuildingMesh(buildMarketCourtyardManifest());
+  const market = withAlsatianCourtyardProps(withCobblestonePlaza(raw, 6, 12));
+  const quay = withMarketQuay(market);
+  const street = withMarketStreets(quay);
+  assert.deepEqual(street.vertexData.slice(0, quay.vertexData.length), quay.vertexData);
+  assert.equal(street.buildingCount, 11);
+  const rects = [];
+  for (let i = quay.vertexCount * 7; i < street.vertexData.length; i += 28) {
+    const xs = [0, 7, 14, 21].map(j => street.vertexData[i + j]);
+    const ys = [1, 8, 15, 22].map(j => street.vertexData[i + j]);
+    rects.push({minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys)});
+  }
+  const same = (a, b) => Object.keys(a).every(k => Math.abs(a[k] - b[k]) < 0.00001);
+  for (const rect of [...MARKET_ROADS, ...MARKET_RAILS]) assert.ok(rects.some(r => same(r, rect)));
+  assert.ok(street.indexData.every(i => i < street.vertexCount));
+  const adjacent = buildMarketQuayManifest();
+  let offset = market.vertexCount * 7;
+  for (const [index, building] of adjacent.buildings.entries()) {
+    const points = building.vertices.map((_, i) => [quay.vertexData[offset + i * 7], quay.vertexData[offset + i * 7 + 1]]);
+    const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
+    assert.ok(same({ minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }, MARKET_QUAY_BUILDINGS[index]));
+    offset += building.vertices.length * 7;
+  }
 });

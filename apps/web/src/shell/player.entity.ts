@@ -1,4 +1,4 @@
-import { MARKET_BUILDINGS, MARKET_QUAY, MARKET_BRIDGE, MARKET_DEEP_CHANNEL, MARKET_QUAY_BUILDINGS, MARKET_WADE_DEPTH, MARKET_WORLD_BOUNDS } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
+import { MARKET_BUILDINGS, MARKET_QUAY, MARKET_BRIDGE, MARKET_DEEP_CHANNEL, MARKET_QUAY_BUILDINGS, MARKET_WADE_DEPTH, MARKET_WORLD_BOUNDS, MARKET_SPAWN } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
 
 export interface Aabb2D {
   minX: number;
@@ -67,14 +67,22 @@ export function minClearanceMeters(
 
 export function findCourtyardSpawn(colliders = COURTYARD_COLLIDERS, bounds = DEFAULT_COURTYARD_BOUNDS) {
   const clearance = (x: number, y: number) => Math.min(bounds - Math.abs(x), bounds - Math.abs(y), minClearanceMeters(x, y, colliders));
-  // Prefer the open west lane, then search deterministically if the fixture changes.
-  if (clearance(-15, 2) >= 4) return { x: -15, y: 2, azimuthDeg: 165 };
+  const azimuthDeg = MARKET_SPAWN.azimuthDeg;
+  const az = azimuthDeg * Math.PI / 180;
+  const clearSightline = (x: number, y: number) => {
+    if (clearance(x, y) < 4) return false;
+    for (let distance = 0.5; distance <= 6; distance += 0.5) {
+      if (clearance(x - Math.cos(az) * distance, y - Math.sin(az) * distance) < 1.2) return false;
+    }
+    return true;
+  };
+  if (clearSightline(MARKET_SPAWN.x, MARKET_SPAWN.y)) return { ...MARKET_SPAWN };
   for (let x = -bounds; x <= bounds; x += 1) {
     for (let y = -bounds; y <= bounds; y += 1) {
-      if (clearance(x, y) >= 4) return { x, y, azimuthDeg: 165 };
+      if (clearSightline(x, y)) return { x, y, azimuthDeg };
     }
   }
-  throw new Error('courtyard has no spawn with 4m clearance');
+  throw new Error('courtyard has no spawn with 4m clearance and 6m sightline');
 }
 
 export const COURTYARD_SPAWN = Object.freeze(findCourtyardSpawn());

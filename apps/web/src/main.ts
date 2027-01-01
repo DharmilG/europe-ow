@@ -33,7 +33,7 @@ import {
 } from './shell/multitile.preview.js';
 import { resolveViewMode } from './shell/view.mode.js';
 import type { SliceViewMode } from './shell/view.mode.js';
-import { buildMarketCourtyardManifest, MARKET_QUAY, MARKET_SHALLOW_WIDTH } from '../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
+import { buildMarketCourtyardManifest, MARKET_QUAY, MARKET_SHALLOW_WIDTH, MARKET_ROADS, MARKET_RAILS } from '../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
 import { buildCourtyardMinimapMarkers } from './ui/minimap.markers.js';
 import {
   buildBuildingMesh,
@@ -41,6 +41,7 @@ import {
   withCobblestonePlaza,
   withPlayerMarker,
   withMarketQuay,
+  withMarketStreets,
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
 import type { FrtileManifestJson } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
 import {
@@ -300,7 +301,7 @@ export async function bootPackScene(
     const sceneManifest = options.useCourtyard
       ? (buildMarketCourtyardManifest() as unknown as FrtileManifestJson)
       : manifest;
-    root.dataset.sceneSource = options.useCourtyard ? 'courtyard-8-quay-3' : 'strasbourg-fix';
+    root.dataset.sceneSource = options.useCourtyard ? 'courtyard-8-quay-3-tram' : 'strasbourg-fix';
     const spawnX = options.useCourtyard ? COURTYARD_SPAWN.x : 0;
     const spawnY = options.useCourtyard ? COURTYARD_SPAWN.y : 0;
     const spawnAz = options.useCourtyard ? COURTYARD_SPAWN.azimuthDeg : -54;
@@ -315,7 +316,7 @@ export async function bootPackScene(
     if (spawnMinimap) renderMinimapMarkers(spawnMinimap, spawnX, spawnY);
     const rawMesh = buildBuildingMesh(sceneManifest, options.atlas?.summary);
     const baseWithPlaza = options.useCourtyard
-      ? withMarketQuay(withAlsatianCourtyardProps(withCobblestonePlaza(rawMesh, 6, 12)), options.atlas?.summary)
+      ? withMarketStreets(withMarketQuay(withAlsatianCourtyardProps(withCobblestonePlaza(rawMesh, 6, 12)), options.atlas?.summary))
       : rawMesh;
     const avatarBaseVertex = baseWithPlaza.vertexCount;
     const mesh = options.useCourtyard
@@ -327,6 +328,8 @@ export async function bootPackScene(
       root.dataset.waterSurface = 'skipped';
       root.dataset.waterLut = 'water-retro';
       root.dataset.playerWater = 'dry';
+      root.dataset.tramTracks = String(MARKET_RAILS.length);
+      root.dataset.roadLanes = String(MARKET_ROADS.length);
     }
 
     const gpu = (globalThis.navigator as unknown as { gpu?: GPU } | undefined)?.gpu;

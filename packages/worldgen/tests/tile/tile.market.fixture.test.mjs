@@ -10,6 +10,7 @@ import {
   buildMarketQuayManifest,
   MARKET_QUAY,
   MARKET_QUAY_BLOCK_CENTER,
+  MARKET_QUAY_BUILDINGS, MARKET_ROADS, MARKET_RAILS, MARKET_TRAM_GAUGE, MARKET_BRIDGE, MARKET_WORLD_BOUNDS,
   MARKET_BUILDINGS,
   STRASBOURG_MARKET_COURTYARD_GEOJSON,
 } from '../../src/tile/tile.market.fixture.mjs';
@@ -65,4 +66,25 @@ test('adjacent block validates independently with clear dry banks and an untouch
   const xs = quay.buildings.flatMap(b => b.vertices.map(v => v.pos[0] * quay.vertexLayout.pos.scale));
   const center = (Math.min(...xs) + Math.max(...xs)) / 2;
   assert.ok(Math.min(...xs) - center + MARKET_QUAY_BLOCK_CENTER.x - farLand.minX >= 5.75);
+});
+
+test('shared road and rail layout connects the south bridge without intersecting buildings', () => {
+  const [south, near, far] = MARKET_ROADS;
+  assert.equal(south.minX, MARKET_WORLD_BOUNDS.minX);
+  assert.equal(south.maxX, MARKET_WORLD_BOUNDS.maxX);
+  assert.equal(south.minY, MARKET_BRIDGE.minY);
+  assert.equal(south.maxY, MARKET_BRIDGE.maxY);
+  assert.equal(near.minY, south.maxY);
+  assert.equal(far.minY, south.maxY);
+  const center = r => (r.minY + r.maxY) / 2;
+  assert.ok(Math.abs(center(MARKET_RAILS[1]) - center(MARKET_RAILS[0]) - MARKET_TRAM_GAUGE) < 1e-9);
+  for (const rail of MARKET_RAILS) {
+    assert.equal(rail.minX, south.minX);
+    assert.equal(rail.maxX, south.maxX);
+    assert.ok(rail.minY > south.minY && rail.maxY < south.maxY);
+  }
+  for (const road of MARKET_ROADS) for (const building of [...MARKET_BUILDINGS, ...MARKET_QUAY_BUILDINGS]) {
+    assert.ok(road.maxX <= building.minX || road.minX >= building.maxX ||
+      road.maxY <= building.minY || road.minY >= building.maxY, 'street must not overlap a building footprint');
+  }
 });

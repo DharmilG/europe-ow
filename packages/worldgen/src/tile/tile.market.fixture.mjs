@@ -126,3 +126,19 @@ export const MARKET_QUAY_BUILDINGS = Object.freeze(quayBoxes.map(b => Object.fre
   minY: b.minY - quayCenterY + MARKET_QUAY_BLOCK_CENTER.y,
   maxY: b.maxY - quayCenterY + MARKET_QUAY_BLOCK_CENTER.y, height: b.height,
 })));
+
+// Street surfaces in the same centered frame as the decoded building boxes.
+// One 4 m shared tram street crosses the canal; 5 m and 6 m quay streets
+// connect it to the market lanes and opposite block. Standard gauge 1.435 m.
+export const MARKET_ROADS = Object.freeze([
+  Object.freeze({ minX: MARKET_WORLD_BOUNDS.minX, maxX: MARKET_WORLD_BOUNDS.maxX, minY: MARKET_BRIDGE.minY, maxY: MARKET_BRIDGE.maxY }),
+  Object.freeze({ minX: 31, maxX: 36, minY: MARKET_BRIDGE.maxY, maxY: MARKET_WORLD_BOUNDS.maxY }),
+  Object.freeze({ minX: 54, maxX: 60, minY: MARKET_BRIDGE.maxY, maxY: MARKET_WORLD_BOUNDS.maxY }),
+]);
+export const MARKET_TRAM_GAUGE = 1.435;
+const trackY = (MARKET_BRIDGE.minY + MARKET_BRIDGE.maxY) / 2;
+export const MARKET_RAILS = Object.freeze([-1, 1].map(side => {
+  const y = trackY + side * MARKET_TRAM_GAUGE / 2;
+  return Object.freeze({ minX: MARKET_ROADS[0].minX, maxX: MARKET_ROADS[0].maxX, minY: y - 0.045, maxY: y + 0.045 });
+}));
+export const MARKET_SPAWN = Object.freeze({ x: -15, y: 2, azimuthDeg: 165 });

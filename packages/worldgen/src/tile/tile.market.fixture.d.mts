@@ -29,3 +29,8 @@ export declare const MARKET_WADE_DEPTH: number;
 export declare const MARKET_BRIDGE: MarketRect;
 export declare const MARKET_DEEP_CHANNEL: MarketRect;
 export declare const MARKET_QUAY_BUILDINGS: ReadonlyArray<MarketRect & Readonly<{ height: number }>>;
+
+export declare const MARKET_ROADS: ReadonlyArray<MarketRect>;
+export declare const MARKET_RAILS: ReadonlyArray<MarketRect>;
+export declare const MARKET_TRAM_GAUGE: number;
+export declare const MARKET_SPAWN: Readonly<{ x: number; y: number; azimuthDeg: number }>;
