@@ -69,7 +69,7 @@ export const MARKET_STALL_CENTERS = Object.freeze(MARKET_BUILDINGS.slice(3, 6).m
 // The 14 m canal separates a 10 m near-bank clearance from a 6 m far quay.
 export const MARKET_QUAY = Object.freeze({
   nearLand: Object.freeze({ minX: -36, maxX: 40, minY: -30, maxY: 30 }),
-  water: Object.freeze({ minX: 40, maxX: 54, minY: -30, maxY: 30, dropMeters: 1.2 }),
+  water: Object.freeze({ minX: 40, maxX: 54, minY: -30, maxY: 30, dropMeters: 0.12 }),
   farLand: Object.freeze({ minX: 54, maxX: 80, minY: -30, maxY: 30 }),
 });
 
@@ -92,3 +92,37 @@ export function buildMarketQuayManifest() {
 // The adjacent manifest has its own quantization origin; the renderer places
 // its centered XY mesh at this explicit centre in the market frame.
 export const MARKET_QUAY_BLOCK_CENTER = Object.freeze({ x: 67, y: 0 });
+
+// Dry land and canal use one metre frame. Shallow shelves extend three
+// metres into each bank; the south crossing spans the entire canal.
+export const MARKET_WORLD_BOUNDS = Object.freeze({
+  minX: MARKET_QUAY.nearLand.minX, maxX: MARKET_QUAY.farLand.maxX,
+  minY: MARKET_QUAY.water.minY, maxY: MARKET_QUAY.water.maxY,
+});
+export const MARKET_SHALLOW_WIDTH = 3;
+export const MARKET_WADE_DEPTH = 0.38;
+export const MARKET_BRIDGE = Object.freeze({
+  minX: MARKET_QUAY.water.minX, maxX: MARKET_QUAY.water.maxX, minY: -29, maxY: -25,
+});
+export const MARKET_DEEP_CHANNEL = Object.freeze({
+  minX: MARKET_QUAY.water.minX + MARKET_SHALLOW_WIDTH,
+  maxX: MARKET_QUAY.water.maxX - MARKET_SHALLOW_WIDTH,
+  minY: MARKET_QUAY.water.minY, maxY: MARKET_QUAY.water.maxY,
+});
+
+const quayManifest = buildMarketQuayManifest();
+const quayScale = quayManifest.vertexLayout.pos.scale;
+const quayBoxes = quayManifest.buildings.map(building => {
+  const xs = building.vertices.map(v => v.pos[0] * quayScale);
+  const ys = building.vertices.map(v => v.pos[1] * quayScale);
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys),
+    height: Math.max(...building.vertices.map(v => v.pos[2] * quayScale)) };
+});
+const quayCenterX = (Math.min(...quayBoxes.map(b => b.minX)) + Math.max(...quayBoxes.map(b => b.maxX))) / 2;
+const quayCenterY = (Math.min(...quayBoxes.map(b => b.minY)) + Math.max(...quayBoxes.map(b => b.maxY))) / 2;
+export const MARKET_QUAY_BUILDINGS = Object.freeze(quayBoxes.map(b => Object.freeze({
+  minX: b.minX - quayCenterX + MARKET_QUAY_BLOCK_CENTER.x,
+  maxX: b.maxX - quayCenterX + MARKET_QUAY_BLOCK_CENTER.x,
+  minY: b.minY - quayCenterY + MARKET_QUAY_BLOCK_CENTER.y,
+  maxY: b.maxY - quayCenterY + MARKET_QUAY_BLOCK_CENTER.y, height: b.height,
+})));

@@ -1,4 +1,4 @@
-import { buildMarketQuayManifest, MARKET_BUILDINGS, MARKET_QUAY, MARKET_QUAY_BLOCK_CENTER } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
+import { buildMarketQuayManifest, MARKET_BUILDINGS, MARKET_QUAY, MARKET_QUAY_BLOCK_CENTER, MARKET_BRIDGE, MARKET_SHALLOW_WIDTH, MARKET_WADE_DEPTH } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
 
 export interface FrtileVertexJson {
   pos: number[];
@@ -548,12 +548,24 @@ export function withMarketQuay(mesh: BuildingMeshData, atlas?: AtlasRemapSpec): 
       }
     }
   }
-  // Vertical masonry retaining faces and a narrow coping strip on dry land.
-  for (const [bank, direction] of [[water.minX, -1], [water.maxX, 1]]) {
-    const bottom = z0 - water.dropMeters;
-    quad([[bank, water.minY, bottom], [bank, water.maxY, bottom], [bank, water.maxY, z0], [bank, water.minY, z0]], [0.64, 0.58, 0.51], 0);
-    const edge = bank + direction * 0.32;
-    quad([[bank, water.minY, z0 + 0.015], [edge, water.minY, z0 + 0.015], [edge, water.maxY, z0 + 0.015], [bank, water.maxY, z0 + 0.015]], [0.68, 0.63, 0.54]);
+  // Shallow shelves slope down to the wading floor, with a recessed
+  // channel behind them. The water plane intersects the shore ramp.
+  for (const [bank, direction] of [[water.minX, 1], [water.maxX, -1]]) {
+    const floor = z0 - water.dropMeters - MARKET_WADE_DEPTH;
+    const rampEnd = bank + direction;
+    const shelfEnd = bank + direction * MARKET_SHALLOW_WIDTH;
+    quad([[bank, water.minY, z0], [rampEnd, water.minY, floor], [rampEnd, water.maxY, floor], [bank, water.maxY, z0]], [0.65, 0.58, 0.49], 256);
+    quad([[rampEnd, water.minY, floor], [shelfEnd, water.minY, floor], [shelfEnd, water.maxY, floor], [rampEnd, water.maxY, floor]], [0.54, 0.48, 0.40], 256);
+    quad([[shelfEnd, water.minY, floor], [shelfEnd, water.maxY, floor], [shelfEnd, water.maxY, z0 - 1.2], [shelfEnd, water.minY, z0 - 1.2]], [0.42, 0.39, 0.35], 0);
+  }
+  // South crossing is flush with both quays; the deck occludes water.
+  const bridge = MARKET_BRIDGE;
+  for (let start = bridge.minX; start < bridge.maxX; start += 2) {
+    const end = Math.min(start + 2, bridge.maxX);
+    quad([[start, bridge.minY, z0], [end, bridge.minY, z0], [end, bridge.maxY, z0], [start, bridge.maxY, z0]], [0.62, 0.57, 0.49], 256);
+  }
+  for (const edge of [bridge.minY, bridge.maxY]) {
+    quad([[bridge.minX, edge, z0 - 0.3], [bridge.maxX, edge, z0 - 0.3], [bridge.maxX, edge, z0], [bridge.minX, edge, z0]], [0.57, 0.48, 0.38], 0);
   }
 
   // Use the exact decoded adjacent vertices for roof and facade alignment.

@@ -103,7 +103,7 @@ export function createBuildingPass(
     povIndexCount: mesh.povIndexCount ?? mesh.indexCount,
     halfExtentMeters: mesh.halfExtentMeters,
     depthTexture: null,
-    water: waterSurface ? createWaterPass(device, format, waterSurface) : null,
+    water: waterSurface ? createWaterPass(device, format, waterSurface, atlas) : null,
   };
 }
 
@@ -158,7 +158,7 @@ export function drawBuildingPass(
       depthStoreOp: 'store',
     },
   });
-  if (pass.water) drawWaterPass(device, renderPass, pass.water, viewProj);
+  if (pass.water) drawWaterPass(device, renderPass, pass.water, viewProj, ((orbit?.targetX ?? 0) + (orbit?.targetY ?? 0)) * 0.035);
   renderPass.setPipeline(pass.pipeline);
   renderPass.setBindGroup(0, pass.bindGroup);
   renderPass.setVertexBuffer(0, pass.vertexBuffer);

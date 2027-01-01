@@ -22,3 +22,10 @@ export declare const STRASBOURG_MARKET_QUAY_GEOJSON: Readonly<{
 }>;
 export declare function buildMarketQuayManifest(): Record<string, unknown>;
 export declare const MARKET_QUAY_BLOCK_CENTER: Readonly<{ x: number; y: number }>;
+
+export declare const MARKET_WORLD_BOUNDS: MarketRect;
+export declare const MARKET_SHALLOW_WIDTH: number;
+export declare const MARKET_WADE_DEPTH: number;
+export declare const MARKET_BRIDGE: MarketRect;
+export declare const MARKET_DEEP_CHANNEL: MarketRect;
+export declare const MARKET_QUAY_BUILDINGS: ReadonlyArray<MarketRect & Readonly<{ height: number }>>;

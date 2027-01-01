@@ -8,5 +8,5 @@
     "#2e6b7a",
     "#9fc6c5"
   ],
-  "note": "Calm canal preview palette: deep basin, body tint, sky tint, pale reflection. Referenced by assets/style-lock.json stateParams.water.lutId. status stays \"placeholder\" until the final water palette is approved."
+  "note": "Calm canal preview palette: deep basin, body tint, sky tint, pale reflection. The registered water-ripple atlas region uses these four colors for tiled ripple and shallow caustic shading. Referenced by assets/style-lock.json stateParams.water.lutId. status stays \"placeholder\" until the final water palette is approved."
 }

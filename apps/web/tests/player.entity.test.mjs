@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeGait,
+  canalGround,
+  CANAL_COLLIDERS,
+  CANAL_WALKABLE_BOUNDS,
   COURTYARD_COLLIDERS,
   COURTYARD_WALKABLE_BOUNDS,
   COURTYARD_SPAWN,
@@ -91,4 +94,35 @@ test('outer dry bounds also contain the player radius and allow retreat from the
   const corner = stepPlayer(state, { dx: 100, dy: -100, bounds });
   assert.equal(corner.state.x, bounds.maxX - state.radius);
   assert.equal(corner.state.y, bounds.minY + state.radius);
+});
+
+test('walking and sprinting enter both shallow shelves with damping and cannot tunnel through the deep channel', () => {
+  const opts = { canal: true, bounds: CANAL_WALKABLE_BOUNDS, colliders: CANAL_COLLIDERS };
+  for (const [start, direction] of [[39, 1], [55, -1]]) {
+    let player = createPlayerState(start, 0);
+    for (let i = 0; i < 90; i++) player = stepPlayer(player, { ...opts, dx: direction * 8 / 60, dy: 0 }).state;
+    assert.equal(player.inWater, true);
+    assert.equal(player.groundOffset, -0.5);
+    assert.ok(Math.abs(player.x - (direction > 0 ? 42.65 : 51.35)) < 1e-6);
+    const long = stepPlayer(player, { ...opts, dx: direction * 100, dy: 0 });
+    assert.ok(Math.abs(long.state.x - player.x) < 1e-6);
+    assert.equal(long.collided, true);
+    const lateral = stepPlayer(player, { ...opts, dx: 0, dy: 1 });
+    assert.ok(Math.abs(lateral.state.y - 0.45) < 1e-6);
+    const retreat = stepPlayer(player, { ...opts, dx: -direction * 10, dy: 0 });
+    assert.equal(retreat.state.inWater, false);
+    assert.equal(retreat.state.groundOffset, 0);
+  }
+});
+test('south bridge permits dry traversal to the opposite quay and blocks a deep-side fall', () => {
+  const opts = { canal: true, bounds: CANAL_WALKABLE_BOUNDS, colliders: CANAL_COLLIDERS };
+  const crossing = stepPlayer(createPlayerState(38, -27), { ...opts, dx: 20, dy: 0 });
+  assert.ok(Math.abs(crossing.state.x - 58) < 1e-6);
+  assert.equal(crossing.state.inWater, false);
+  assert.equal(crossing.state.groundOffset, 0);
+  const side = stepPlayer(createPlayerState(47, -27), { ...opts, dx: 0, dy: 10 });
+  assert.ok(side.state.y <= -25.35 + 1e-6);
+  assert.equal(side.state.inWater, false);
+  assert.equal(canalGround(41, 0).inWater, true);
+  assert.equal(canalGround(41, -27).groundOffset, 0);
 });

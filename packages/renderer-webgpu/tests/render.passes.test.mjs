@@ -67,4 +67,6 @@ test('world.surface.wgsl source matches the registry contract', async () => {
   assert.match(wgsl, /@fragment\s+fn fs_water/);
   assert.match(wgsl, /water.viewProj \* vec4<f32>\(position, 1.0\)/);
   assert.doesNotMatch(wgsl, /\btime\s*:/);
+  assert.match(wgsl, /textureSample\(rippleAtlas, rippleSampler/);
+  assert.match(wgsl, /smoothstep\(0.1, water.canal.z, bankDistance\)/);
 });

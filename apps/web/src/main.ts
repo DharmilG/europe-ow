@@ -33,7 +33,7 @@ import {
 } from './shell/multitile.preview.js';
 import { resolveViewMode } from './shell/view.mode.js';
 import type { SliceViewMode } from './shell/view.mode.js';
-import { buildMarketCourtyardManifest, MARKET_QUAY } from '../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
+import { buildMarketCourtyardManifest, MARKET_QUAY, MARKET_SHALLOW_WIDTH } from '../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
 import { buildCourtyardMinimapMarkers } from './ui/minimap.markers.js';
 import {
   buildBuildingMesh,
@@ -51,10 +51,10 @@ import {
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-pass.js';
 import {
   computeGait,
-  COURTYARD_COLLIDERS,
+  CANAL_COLLIDERS,
   COURTYARD_SPAWN,
   createPlayerState,
-  COURTYARD_WALKABLE_BOUNDS,
+  CANAL_WALKABLE_BOUNDS,
   stepPlayer,
 } from './shell/player.entity.js';
 import { attachBuildingOrbitControls } from '../../../packages/renderer-webgpu/src/camera/render.orbit-controls.js';
@@ -326,6 +326,7 @@ export async function bootPackScene(
       root.dataset.waterBank = String(MARKET_QUAY.water.minX);
       root.dataset.waterSurface = 'skipped';
       root.dataset.waterLut = 'water-retro';
+      root.dataset.playerWater = 'dry';
     }
 
     const gpu = (globalThis.navigator as unknown as { gpu?: GPU } | undefined)?.gpu;
@@ -363,7 +364,7 @@ export async function bootPackScene(
         : createPlaceholderAtlasTexture(device);
     root.dataset.atlasMode = atlasBinding.mode;
     const waterSurface = options.useCourtyard
-      ? { ...MARKET_QUAY.water, z: -mesh.halfExtentMeters[2] - MARKET_QUAY.water.dropMeters }
+      ? { ...MARKET_QUAY.water, shallowWidth: MARKET_SHALLOW_WIDTH, z: -mesh.halfExtentMeters[2] - MARKET_QUAY.water.dropMeters }
       : undefined;
     const pass = createBuildingPass(device, format, mesh, atlasBinding, waterSurface);
     const initialViewMode = options.useCourtyard ? 'pov' : 'overview';
@@ -376,6 +377,7 @@ export async function bootPackScene(
     );
     root.dataset.webgpuPass = BUILDING_PASS_NAME;
     if (waterSurface) root.dataset.waterSurface = 'calm';
+    if (waterSurface) root.dataset.waterTexture = atlasBinding.mode === 'image' ? 'water-ripple' : 'palette-fallback';
     root.dataset.cameraMode = initialViewMode;
 
     const status = document.createElement('p');
@@ -397,10 +399,12 @@ export async function bootPackScene(
             const moved = stepPlayer(player, {
               dx: (orbit.targetX ?? 0) - player.x,
               dy: (orbit.targetY ?? 0) - player.y,
-              bounds: COURTYARD_WALKABLE_BOUNDS,
-              colliders: COURTYARD_COLLIDERS,
+              bounds: CANAL_WALKABLE_BOUNDS,
+              canal: true,
+              colliders: CANAL_COLLIDERS,
             });
             player = moved.state;
+            root.dataset.playerWater = player.inWater ? 'wading' : 'dry';
             gait = computeGait(player.stepAccum, moved.moved ? Math.hypot(player.vx, player.vy) / Math.max(dt, 0.001) : 0, viewMode);
             updatePlayerMarkerVertices(
               device,
@@ -408,10 +412,10 @@ export async function bootPackScene(
               avatarBaseVertex,
               player.x,
               player.y,
-              -mesh.halfExtentMeters[2] + 0.05,
+              -mesh.halfExtentMeters[2] + 0.05 + player.groundOffset,
             );
           }
-          const resolvedOrbit = options.useCourtyard ? { ...orbit, targetX: player.x, targetY: player.y, ...gait } : orbit;
+          const resolvedOrbit = options.useCourtyard ? { ...orbit, targetX: player.x, targetY: player.y, groundOffset: player.groundOffset, ...gait } : orbit;
           drawBuildingPass(device, context, pass, resolvedOrbit, viewMode);
           root.dataset.orbitRedraws = String(orbitControls?.redrawCount ?? 0);
           root.dataset.orbitTarget = `${player.x.toFixed(1)},${player.y.toFixed(1)}`;

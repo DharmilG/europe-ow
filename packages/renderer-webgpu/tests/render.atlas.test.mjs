@@ -182,6 +182,15 @@ test('decodeAtlasImage inflates the committed PNG and guards HTTP/stream failure
 
   assert.equal(px(580, 10)[3], 255); // shutter panel
   assert.notDeepEqual(px(580, 10), px(598, 10));
+  const waterLut = JSON.parse(await readFile(new URL('../../../assets/textures/water-retro.lut.json', import.meta.url), 'utf8'));
+  const rippleColors = new Set();
+  for (let y = 0; y < 64; y++) for (let x = 640; x < 704; x++) {
+    const rgba = px(x, y);
+    assert.equal(rgba[3], 255);
+    rippleColors.add('#' + rgba.slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join(''));
+  }
+  assert.deepEqual([...rippleColors].sort(), [...waterLut.colors].sort());
+
 
   const missingFetch = async () => ({ ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) });
   await assert.rejects(

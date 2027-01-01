@@ -1,4 +1,4 @@
-import { MARKET_BUILDINGS, MARKET_QUAY } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
+import { MARKET_BUILDINGS, MARKET_QUAY, MARKET_BRIDGE, MARKET_DEEP_CHANNEL, MARKET_QUAY_BUILDINGS, MARKET_WADE_DEPTH, MARKET_WORLD_BOUNDS } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
 
 export interface Aabb2D {
   minX: number;
@@ -15,6 +15,8 @@ export interface PlayerState {
   vx: number;
   vy: number;
   stepAccum: number;
+  inWater: boolean;
+  groundOffset: number;
 }
 
 export interface PlayerStepResult {
@@ -27,9 +29,26 @@ export interface PlayerStepResult {
 export const DEFAULT_PLAYER_RADIUS = 0.35;
 export const DEFAULT_COURTYARD_BOUNDS = 24;
 export const COURTYARD_WALKABLE_BOUNDS: Readonly<Aabb2D> = MARKET_QUAY.nearLand;
+export const CANAL_WALKABLE_BOUNDS = MARKET_WORLD_BOUNDS;
 
 // Collision boxes follow the decoded fixture rather than a duplicated survey.
 export const COURTYARD_COLLIDERS: ReadonlyArray<Aabb2D> = MARKET_BUILDINGS.map(({ minX, maxX, minY, maxY }) => ({ minX, maxX, minY, maxY }));
+
+export const CANAL_COLLIDERS: ReadonlyArray<Aabb2D> = [
+  ...COURTYARD_COLLIDERS, ...MARKET_QUAY_BUILDINGS,
+  { ...MARKET_DEEP_CHANNEL, maxY: MARKET_BRIDGE.minY },
+  { ...MARKET_DEEP_CHANNEL, minY: MARKET_BRIDGE.maxY },
+];
+
+export function canalGround(x: number, y: number): { inWater: boolean; groundOffset: number } {
+  const { water } = MARKET_QUAY;
+  const bridge = y >= MARKET_BRIDGE.minY && y <= MARKET_BRIDGE.maxY;
+  const distance = Math.min(x - water.minX, water.maxX - x);
+  if (bridge || distance <= 0 || y < water.minY || y > water.maxY) return { inWater: false, groundOffset: 0 };
+  // Ramp from the dry paving to a knee-depth shelf over the first metre.
+  const groundOffset = -Math.min(1, distance) * (water.dropMeters + MARKET_WADE_DEPTH);
+  return { inWater: -groundOffset > water.dropMeters, groundOffset };
+}
 
 export function minClearanceMeters(
   x: number,
@@ -65,7 +84,7 @@ export function createPlayerState(
   y = 0,
   radius = DEFAULT_PLAYER_RADIUS,
 ): PlayerState {
-  return { x, y, yawRad: 0, radius, vx: 0, vy: 0, stepAccum: 0 };
+  return { x, y, yawRad: 0, radius, vx: 0, vy: 0, stepAccum: 0, inWater: false, groundOffset: 0 };
 }
 
 export function resolveCircleAabb(
@@ -105,35 +124,46 @@ export function stepPlayer(
     bounds?: number | Readonly<Aabb2D>;
     colliders?: ReadonlyArray<Aabb2D>;
     stepDistance?: number;
+    canal?: boolean;
   },
 ): PlayerStepResult {
-  const dx = Number.isFinite(options.dx) ? options.dx : 0;
-  const dy = Number.isFinite(options.dy) ? options.dy : 0;
-  const bounds = options.bounds ?? DEFAULT_COURTYARD_BOUNDS;
+  const limit = options.canal ? 200 : Infinity;
+  const dx = Number.isFinite(options.dx) ? Math.max(-limit, Math.min(limit, options.dx)) : 0;
+  const dy = Number.isFinite(options.dy) ? Math.max(-limit, Math.min(limit, options.dy)) : 0;
+  const bounds = options.bounds ?? (options.canal ? CANAL_WALKABLE_BOUNDS : DEFAULT_COURTYARD_BOUNDS);
+  const colliders = options.colliders ?? (options.canal ? CANAL_COLLIDERS : []);
   const stepDistance = options.stepDistance ?? 3.2;
 
-  let nx = state.x + dx;
-  let ny = state.y + dy;
+  // Short swept steps prevent tunnelling into the deep channel or across
+  // the narrow bridge when movement is large (reset and low FPS included).
+  const slices = options.canal ? Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.2)) : 1;
+  let nx = state.x;
+  let ny = state.y;
   let collided = false;
-  for (const box of options.colliders ?? []) {
-    const res = resolveCircleAabb(nx, ny, state.radius, box);
-    if (res.collided) {
-      nx = res.x;
-      ny = res.y;
-      collided = true;
+  for (let i = 0; i < slices; i++) {
+    const damping = options.canal && canalGround(nx, ny).inWater ? 0.45 : 1;
+    nx += dx / slices * damping;
+    ny += dy / slices * damping;
+    for (const box of colliders) {
+      const res = resolveCircleAabb(nx, ny, state.radius, box);
+      if (res.collided) {
+        nx = res.x;
+        ny = res.y;
+        collided = true;
+      }
     }
-  }
-  if (typeof bounds === 'number') {
-    nx = Math.max(-bounds, Math.min(bounds, nx));
-    ny = Math.max(-bounds, Math.min(bounds, ny));
-  } else {
-    // The entire player circle must remain on dry land, even for a long
-    // proposed movement across the canal. Tangential motion is preserved.
-    const dryX = Math.max(bounds.minX + state.radius, Math.min(bounds.maxX - state.radius, nx));
-    const dryY = Math.max(bounds.minY + state.radius, Math.min(bounds.maxY - state.radius, ny));
-    collided ||= dryX !== nx || dryY !== ny;
-    nx = dryX;
-    ny = dryY;
+    if (typeof bounds === 'number') {
+      nx = Math.max(-bounds, Math.min(bounds, nx));
+      ny = Math.max(-bounds, Math.min(bounds, ny));
+    } else {
+      // Keep the entire player circle inside the selected world boundary.
+      // The canal-specific deep-channel colliders preserve bank sliding.
+      const dryX = Math.max(bounds.minX + state.radius, Math.min(bounds.maxX - state.radius, nx));
+      const dryY = Math.max(bounds.minY + state.radius, Math.min(bounds.maxY - state.radius, ny));
+      collided ||= dryX !== nx || dryY !== ny;
+      nx = dryX;
+      ny = dryY;
+    }
   }
 
   const movedX = nx - state.x;
@@ -145,8 +175,9 @@ export function stepPlayer(
   const stepTriggered = stepAccum >= stepDistance;
   if (stepTriggered) stepAccum %= stepDistance;
 
+  const ground = options.canal ? canalGround(nx, ny) : { inWater: false, groundOffset: 0 };
   return {
-    state: { x: nx, y: ny, yawRad, radius: state.radius, vx: movedX, vy: movedY, stepAccum },
+    state: { x: nx, y: ny, yawRad, radius: state.radius, vx: movedX, vy: movedY, stepAccum, ...ground },
     moved,
     collided,
     stepTriggered,

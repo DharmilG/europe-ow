@@ -24,8 +24,12 @@ fn fs_main() -> @location(0) vec4<f32> {
 struct WaterUniforms {
     viewProj: mat4x4<f32>,
     palette: array<vec4<f32>, 4>,
+    canal: vec4<f32>, // bank X bounds, shelf width, input-driven scroll phase
+    atlasRect: vec4<f32>,
 }
 @group(0) @binding(0) var<uniform> water: WaterUniforms;
+@group(0) @binding(1) var rippleAtlas: texture_2d<f32>;
+@group(0) @binding(2) var rippleSampler: sampler;
 
 struct WaterOut {
     @builtin(position) position: vec4<f32>,
@@ -40,11 +44,25 @@ fn vs_water(@location(0) position: vec3<f32>) -> WaterOut {
     return out;
 }
 
+fn ripple(uv: vec2<f32>) -> f32 {
+    let texel = textureSample(rippleAtlas, rippleSampler, water.atlasRect.xy + fract(uv) * water.atlasRect.zw);
+    // Zero-size rect is the explicit placeholder path.
+    return select(0.5, texel.g, water.atlasRect.z > 0.0);
+}
+
 @fragment
 fn fs_water(in: WaterOut) -> @location(0) vec4<f32> {
-    // Broad, quiet sky tint and faint longitudinal bands suggest reflection.
-    let band = 0.5 + 0.5 * sin(in.worldXY.x * 1.8 + 0.15 * sin(in.worldXY.y * 0.22));
-    let basin = mix(water.palette[0].rgb, water.palette[1].rgb, 0.65);
-    let sky = mix(water.palette[2].rgb, water.palette[3].rgb, 0.12);
-    return vec4<f32>(mix(basin, sky, 0.24 + band * 0.09), 1.0);
+    let uv = in.worldXY / 4.0;
+    let phase = water.canal.w;
+    let a = ripple(uv + vec2<f32>(phase, phase * 0.25));
+    let b = ripple(uv * vec2<f32>(0.75, 1.5) - vec2<f32>(phase * 0.4, phase * 0.2));
+    // Two slow scrolling samples approximate small normal changes without
+    // displacing the plane. Scroll advances only on camera input redraws.
+    let sheen = clamp((a + b) * 0.5, 0.0, 1.0);
+    let bankDistance = min(in.worldXY.x - water.canal.x, water.canal.y - in.worldXY.x);
+    let shallow = 1.0 - smoothstep(0.1, water.canal.z, bankDistance);
+    let basin = mix(water.palette[0].rgb, water.palette[1].rgb, 0.52 + shallow * 0.35);
+    let sky = mix(water.palette[2].rgb, water.palette[3].rgb, 0.17 + sheen * 0.18);
+    let caustic = shallow * max(0.0, sheen - 0.35) * 0.28;
+    return vec4<f32>(mix(basin, sky, 0.18 + sheen * 0.26 + caustic), 1.0);
 }

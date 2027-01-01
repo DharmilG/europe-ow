@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMarketCourtyardManifest, buildMarketQuayManifest, MARKET_QUAY } from '../../worldgen/src/tile/tile.market.fixture.mjs';
+import { buildMarketCourtyardManifest, buildMarketQuayManifest, MARKET_QUAY, MARKET_BRIDGE } from '../../worldgen/src/tile/tile.market.fixture.mjs';
 import {
   buildBuildingMesh,
   buildPlayerMarkerVertices,
@@ -198,7 +198,10 @@ test('quay framing preserves the market vertices and leaves a recessed open cana
   const water = MARKET_QUAY.water;
   for (let i = market.vertexCount; i < quay.vertexCount; i++) {
     const x = quay.vertexData[i * 7];
-    assert.ok(x <= water.minX || x >= water.maxX, 'dry geometry must not fill the canal');
+    const y = quay.vertexData[i * 7 + 1];
+    const z = quay.vertexData[i * 7 + 2];
+    assert.ok(x <= water.minX || x >= water.maxX || z < -market.halfExtentMeters[2] ||
+      (y >= MARKET_BRIDGE.minY && y <= MARKET_BRIDGE.maxY), 'only bridge geometry may cross above the canal');
   }
   const avatar = withPlayerMarker(quay, -15, 2);
   assert.equal(avatar.povIndexCount, quay.indexCount);

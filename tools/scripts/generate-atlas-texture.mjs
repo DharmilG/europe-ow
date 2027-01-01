@@ -185,8 +185,24 @@ function paintWindow(region) {
   }
 }
 
+const waterLut = JSON.parse(await readFile(join(root, 'assets', 'textures', 'water-retro.lut.json'), 'utf8'));
+function paintWaterRipple(region) {
+  const colors = waterLut.colors.map(hex);
+  // Periodic, low-frequency elongated ripples; all texels are LUT colors.
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 64; x++) {
+      const u = x * Math.PI * 2 / 64;
+      const v = y * Math.PI * 2 / 64;
+      const ripple = Math.sin(3 * u + Math.sin(2 * v) * 0.9) + 0.55 * Math.sin(u - 3 * v);
+      const index = ripple > 1.42 ? 3 : ripple > 0.65 ? 2 : ripple > -0.65 ? 1 : 0;
+      setPx(region.x + x, region.y + y, colors[index]);
+    }
+  }
+}
+
 const painters = new Map([
   ['window-shutter', paintWindow],
+  ['water-ripple', paintWaterRipple],
   ['trim-brick', paintBrick],
   ['trim-timber', paintTimber],
   ['plaster-cream', paintPlaster],

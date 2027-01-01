@@ -8,6 +8,7 @@ export interface CameraOrbit {
   targetX?: number;
   targetY?: number;
   bobOffset?: number;
+  groundOffset?: number;
   swayOffset?: number;
   gaitPitchDeg?: number;
   sprintFovDeg?: number;
@@ -167,6 +168,7 @@ export function normalizeOrbit(raw?: Partial<CameraOrbit> | null): CameraOrbit {
     ...(targetX !== 0 ? { targetX } : {}),
     ...(targetY !== 0 ? { targetY } : {}),
     ...(bobOffset !== 0 ? { bobOffset } : {}),
+    ...(raw?.groundOffset ? { groundOffset: clamp(pick(raw.groundOffset, 0), -1.2, 0) } : {}),
     ...(raw?.swayOffset ? { swayOffset: clamp(pick(raw.swayOffset, 0), -0.15, 0.15) } : {}),
     ...(raw?.gaitPitchDeg ? { gaitPitchDeg: clamp(pick(raw.gaitPitchDeg, 0), -3, 3) } : {}),
     ...(raw?.sprintFovDeg ? { sprintFovDeg: clamp(pick(raw.sprintFovDeg, 0), 0, 10) } : {}),
@@ -283,7 +285,7 @@ export function viewProjForMode(
   const orbit = normalizeOrbit(rawOrbit);
   const groundZ = -halfExtent[2];
   const bob = orbit.bobOffset ?? 0;
-  const eyeZ = groundZ + POV_EYE_HEIGHT_METERS + bob;
+  const eyeZ = groundZ + POV_EYE_HEIGHT_METERS + bob + (orbit.groundOffset ?? 0);
   const az = toRad(orbit.azimuthDeg);
   const sway = orbit.swayOffset ?? 0;
   const tx = (orbit.targetX ?? 0) - Math.sin(az) * sway;

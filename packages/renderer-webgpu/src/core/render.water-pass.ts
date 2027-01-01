@@ -1,6 +1,8 @@
 /// <reference types="@webgpu/types" />
 import shaderCode from '../shaders/world.surface.wgsl';
 import waterLut from '../../../../assets/textures/water-retro.lut.json';
+import atlasMetadata from '../../../../assets/textures/retro-base.atlas.json';
+import type { AtlasTextureBinding } from '../buildings/render.atlas.js';
 
 export interface WaterSurface {
   minX: number;
@@ -8,6 +10,7 @@ export interface WaterSurface {
   minY: number;
   maxY: number;
   z: number;
+  shallowWidth?: number;
 }
 
 export interface WaterPass {
@@ -40,7 +43,14 @@ export function waterSurfaceVertices(surface: WaterSurface): Float32Array<ArrayB
   ]);
 }
 
-export function createWaterPass(device: GPUDevice, format: GPUTextureFormat, surface: WaterSurface): WaterPass {
+export function waterAtlasRect(atlas: Pick<AtlasTextureBinding, 'mode' | 'atlasId'>): Float32Array<ArrayBuffer> {
+  const region = atlasMetadata.regions.find(r => r.name === 'water-ripple');
+  if (atlas.mode !== 'image' || atlas.atlasId !== atlasMetadata.id || !region) return new Float32Array([0.5, 0.5, 0, 0]);
+  const size = atlasMetadata.maxSize;
+  return new Float32Array([(region.x + 0.5) / size, (region.y + 0.5) / size, (region.width - 1) / size, (region.height - 1) / size]);
+}
+
+export function createWaterPass(device: GPUDevice, format: GPUTextureFormat, surface: WaterSurface, atlas: AtlasTextureBinding): WaterPass {
   const module = device.createShaderModule({ code: shaderCode, label: 'world.surface water' });
   const pipeline = device.createRenderPipeline({
     label: 'world.surface calm water',
@@ -56,20 +66,27 @@ export function createWaterPass(device: GPUDevice, format: GPUTextureFormat, sur
   const data = waterSurfaceVertices(surface);
   const vertices = device.createBuffer({ size: data.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(vertices, 0, data);
-  // mat4 followed by four aligned vec4 palette entries.
-  const uniforms = device.createBuffer({ size: 128, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  // mat4, four palette vec4s, canal bounds/phase and atlas region.
+  const uniforms = device.createBuffer({ size: 160, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(uniforms, 64, waterPaletteUniform(waterLut.colors));
+  device.queue.writeBuffer(uniforms, 128, new Float32Array([surface.minX, surface.maxX, surface.shallowWidth ?? 3, 0]));
+  device.queue.writeBuffer(uniforms, 144, waterAtlasRect(atlas));
   const bindGroup = device.createBindGroup({
     layout: pipeline.getBindGroupLayout(0),
-    entries: [{ binding: 0, resource: { buffer: uniforms } }],
+    entries: [
+      { binding: 0, resource: { buffer: uniforms } },
+      { binding: 1, resource: atlas.texture.createView() },
+      { binding: 2, resource: atlas.sampler },
+    ],
   });
   return { pipeline, vertices, uniforms, bindGroup };
 }
 
 export function drawWaterPass(
-  device: GPUDevice, encoder: GPURenderPassEncoder, pass: WaterPass, viewProj: Float32Array<ArrayBuffer>,
+  device: GPUDevice, encoder: GPURenderPassEncoder, pass: WaterPass, viewProj: Float32Array<ArrayBuffer>, phase = 0,
 ): void {
   device.queue.writeBuffer(pass.uniforms, 0, viewProj);
+  device.queue.writeBuffer(pass.uniforms, 140, new Float32Array([phase]));
   encoder.setPipeline(pass.pipeline);
   encoder.setBindGroup(0, pass.bindGroup);
   encoder.setVertexBuffer(0, pass.vertices);
