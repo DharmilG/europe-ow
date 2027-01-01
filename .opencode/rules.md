@@ -113,6 +113,21 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    GPU status 5 running / 4 pending and fallback 3 running / 6 pending;
    a held-key walk followed by bakery purchase and sale kept the
    collision-resolved target synchronized and the save delta valid.
+   Stage 34 (2027-01-01) adds Shift sprint (8 m/s versus 5 m/s walk),
+   release/blur clearing, rapid idle settling and distance-driven heel
+   compression, recovery, lateral sway and sprint FOV/pitch kick in POV.
+   The synthetic Strasbourg-style 60 x 48 m square assumes 4 x 3 m
+   stalls, minimum 4 m interior pedestrian lanes and 3.2 m storeys
+   (3 to 5 storeys at the perimeter). Shared decoded centered building
+   bounds drive collision, trade reach, minimap and roof placement.
+   Registered procedural shutters, repeated timber/plaster bays,
+   projecting stall counters, a kiosk lantern and denser cobbles supply
+   street-scale depth; the overview avatar is human-height. The
+   original strasbourg-fix HTTP 206 contract and HUD remain intact.
+   Edge headless game/debug checks report 3183 vertices, 10 atlas
+   regions, 5 running / 4 pending on SwiftShader and 3 running / 6
+   pending on fallback. Live walk/sprint and C toggles retain HTTP
+   206 and stop redraws after release.
    Still gated: final art/LUT approval, live portal traversal/audio
    runtime, em++ WASM sim loop, and live multi-tile .pbf streaming (see §6).
 

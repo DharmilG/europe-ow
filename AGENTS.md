@@ -78,7 +78,15 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    facades and registered atlas signage distinguish Bretzel, Bakery,
    and Wine; a proximity-based preview session routes E/F/Q trades
    through item-specific stock, prices and feedback in the existing
-   prompt and save-delta preview. Beyond that, real slice content stays
+   prompt and save-delta preview. Stage 34 (2027-01-01): Shift sprint
+   targets 8 m/s (walk 5 m/s), with collision-resolved distance-driven
+   heel dips, asymmetric recovery, alternating lateral sway, sprint
+   FOV/pitch kick and rapid idle RAF shutdown. The synthetic 60 x 48 m
+   market uses 4 x 3 m stalls, minimum 4 m interior lanes, 3.2 m storeys,
+   and shared decoded bounds for collisions, trade reach, minimap and
+   roofs. Procedural window shutters, timber/plaster bays, projecting
+   counters, a kiosk lantern, denser cobbles and human-scale avatar
+   improve street sightlines. Beyond that, real slice content stays
    gated until separately approved: final art/LUT approval, live
    portal/audio runtime, em++ WASM sim loop, and live multi-tile .pbf
    streaming.
