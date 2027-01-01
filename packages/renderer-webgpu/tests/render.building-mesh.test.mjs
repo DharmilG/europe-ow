@@ -172,4 +172,9 @@ test('withCobblestonePlaza and withAlsatianCourtyardProps add grid tiles, pitche
   assert.equal(props.buildingCount, base.buildingCount);
   assert.ok(props.vertexCount > plaza.vertexCount);
   assert.ok(props.indexCount > plaza.indexCount);
+  assert.equal(props.vertexCount - plaza.vertexCount, 9 * 6 + 3 * 2 * 12 * 4);
+  for (const offset of [384, 448, 512]) {
+    const u = (offset + 0.5) / 2048;
+    assert.ok(props.uvData.includes(u), `missing sign region at ${offset}`);
+  }
 });

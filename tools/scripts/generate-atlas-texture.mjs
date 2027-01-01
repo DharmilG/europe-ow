@@ -151,6 +151,28 @@ function paintAwning(region) {
   }
 }
 
+const glyphs = {
+  A: [14,17,17,31,17,17,17], B: [30,17,17,30,17,17,30], E: [31,16,16,30,16,16,31],
+  I: [31,4,4,4,4,4,31], K: [17,18,20,24,20,18,17], L: [16,16,16,16,16,16,31],
+  N: [17,25,21,19,17,17,17], R: [30,17,17,30,20,18,17], T: [31,4,4,4,4,4,4],
+  W: [17,17,17,21,21,27,17], Y: [17,17,10,4,4,4,4], Z: [31,1,2,4,8,16,31],
+};
+
+function paintSign(region, label, background) {
+  const ink = hex('#f2e6cf');
+  const start = Math.floor((region.width - (label.length * 6 - 1)) / 2);
+  for (let y = 0; y < region.height; y++) {
+    for (let x = 0; x < region.width; x++) {
+      const column = x - start;
+      const glyph = glyphs[label[Math.floor(column / 6)]];
+      const row = Math.floor((y - 18) / 4);
+      const letter = glyph && column >= 0 && column % 6 < 5 && row >= 0 && row < 7 && (glyph[row] & (1 << (4 - column % 6)));
+      const border = x < 2 || x >= region.width - 2 || y < 3 || y >= region.height - 3;
+      setPx(region.x + x, region.y + y, letter || border ? ink : background);
+    }
+  }
+}
+
 const painters = new Map([
   ['trim-brick', paintBrick],
   ['trim-timber', paintTimber],
@@ -158,6 +180,9 @@ const painters = new Map([
   ['roof-terracotta', paintTerracotta],
   ['plaza-cobble', paintCobble],
   ['awning-striped', paintAwning],
+  ['sign-bretzel', region => paintSign(region, 'BRETZEL', hex('#6b4f3a'))],
+  ['sign-bakery', region => paintSign(region, 'BAKERY', hex('#8f6844'))],
+  ['sign-wine', region => paintSign(region, 'WINE', hex('#3a2e39'))],
 ]);
 for (const region of atlas.regions) {
   const paint = painters.get(region.name);

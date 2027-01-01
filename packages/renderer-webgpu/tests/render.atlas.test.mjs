@@ -173,6 +173,12 @@ test('decodeAtlasImage inflates the committed PNG and guards HTTP/stream failure
   assert.equal(px(8, 4)[3], 255); // inside trim-brick: opaque
   assert.deepEqual(px(64, 10), [58, 46, 57, 255]); // timber seam column
   assert.deepEqual(px(500, 500), [0, 0, 0, 0]); // outside regions: transparent
+  const signBackgrounds = [384, 448, 512].map(x => px(x + 4, 10));
+  assert.equal(new Set(signBackgrounds.map(color => color.join(','))).size, 3);
+  for (const x of [384, 448, 512]) {
+    assert.deepEqual(px(x, 20), [242, 230, 207, 255]);
+    assert.ok(Array.from({ length: 60 }, (_, i) => px(x + i + 2, 22)).some(color => color.join(',') === '242,230,207,255'));
+  }
 
   const missingFetch = async () => ({ ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) });
   await assert.rejects(

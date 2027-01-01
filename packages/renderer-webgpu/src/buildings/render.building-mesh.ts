@@ -415,6 +415,43 @@ export function withAlsatianCourtyardProps(mesh: BuildingMeshData): BuildingMesh
   pushPitchedCap(62.5, -52.5, 59.0, 66.2, z0 + 6.4, 3.8, [1.0, 0.92, 0.86]);                 // House B (terracotta)
   pushPitchedCap(22.0, -5.0, 3.2, 3.2, z0 + 1.8, 2.6, [0.98, 0.92, 0.78], 0.064, 0.092);     // Plaza lantern pedestal (plaster)
 
+  // West and north faces facing the open courtyard, with signs in the registered atlas.
+  const stalls = [
+    { x: 11, y: -21.625, height: 3.25, sign: 384, trim: [0.55, 0.25, 0.15] },
+    { x: -18.5, y: -10.625, height: 6.5, sign: 448, trim: [0.72, 0.49, 0.19] },
+    { x: 36.75, y: 11.625, height: 6.5, sign: 512, trim: [0.38, 0.18, 0.32] },
+  ];
+  for (const stall of stalls) {
+    for (const west of [true, false]) {
+      const faceLength = west ? 19.75 : 18.5;
+      const quad = (left: number, right: number, bottom: number, top: number, depth: number, color: number[], region?: number) => {
+        for (const [u, z] of [[left, bottom], [right, bottom], [right, top], [left, top]]) {
+          const x = west ? stall.x - depth : stall.x + faceLength - u;
+          const y = west ? stall.y - u : stall.y + depth;
+          verts.push(x, y, z0 + z, ...color, 1);
+        }
+        if (region === undefined) uvs.push(-1, -1, -1, -1, -1, -1, -1, -1);
+        else {
+          const lo = (region + 0.5) / 2048, hi = (region + 63.5) / 2048;
+          uvs.push(lo, 63.5 / 2048, hi, 63.5 / 2048, hi, 0.5 / 2048, lo, 0.5 / 2048);
+        }
+        indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        base += 4;
+      };
+      quad(0, faceLength, 0, stall.height, 0.025, [1, 1, 1], 128);
+      quad(0, faceLength, 0, 0.35, 0.05, stall.trim);
+      quad(0, 0.35, 0, stall.height, 0.05, stall.trim);
+      quad(faceLength - 0.35, faceLength, 0, stall.height, 0.05, stall.trim);
+      quad(7.5, 10.5, 0, 2.25, 0.06, stall.trim);
+      for (const left of [2, 12]) {
+        quad(left, left + 4, 0.65, 2.25, 0.06, stall.trim);
+        quad(left + 0.2, left + 3.8, 0.85, 2.05, 0.08, [0.16, 0.24, 0.32]);
+        quad(left + 1.9, left + 2.1, 0.85, 2.05, 0.1, stall.trim);
+      }
+      quad(faceLength / 2 - 4, faceLength / 2 + 4, 2.25, 3.25, 0.08, [1, 1, 1], stall.sign);
+    }
+  }
+
   if (base > MAX_UINT16_INDEX + 1) fail('courtyard props exceed u16 index space');
   return appendGeometry(mesh, verts, uvs, indices);
 }
