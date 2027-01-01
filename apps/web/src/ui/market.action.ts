@@ -8,12 +8,15 @@ export interface MarketItem {
   itemRef: string;
   label: string;
   priceMinorUnits: number;
+  sellPriceMinorUnits?: number;
+  consumeVerb?: 'Eat' | 'Drink';
 }
 
 export interface MarketState {
   balanceMinorUnits: number;
   currency: string;
   inventoryCount: number;
+  inventory: Record<string, number>;
   transactions: MarketTransaction[];
   lastReason: string;
 }
@@ -24,6 +27,27 @@ export const MARKET_STALL_ITEM: Readonly<MarketItem> = Object.freeze({
   priceMinorUnits: 350,
 });
 
+export const MARKET_STALLS = [
+  { id: 'stall-bretzel', label: 'Bretzel Stall', x: 20.25, y: -31.5, item: MARKET_STALL_ITEM },
+  { id: 'stall-bakery', label: 'Bakery Booth', x: -9.25, y: -20.5, item: { itemRef: 'market:bread', label: 'Bread', priceMinorUnits: 450, sellPriceMinorUnits: 300 } },
+  { id: 'stall-wine', label: 'Wine Stall', x: 46.05, y: 1.6, item: { itemRef: 'market:wine', label: 'Wine', priceMinorUnits: 700, sellPriceMinorUnits: 490, consumeVerb: 'Drink' as const } },
+] as const;
+
+export type MarketStall = typeof MARKET_STALLS[number];
+
+export function nearestMarketStall(x: number, y: number): MarketStall | undefined {
+  let nearest: MarketStall | undefined;
+  let distance = 26;
+  for (const stall of MARKET_STALLS) {
+    const d = Math.hypot(x - stall.x, y - stall.y);
+    if (d <= distance && (!nearest || d < distance)) {
+      nearest = stall;
+      distance = d;
+    }
+  }
+  return nearest;
+}
+
 export function createMarketState(
   balanceMinorUnits = 2350,
   currency = 'EUR',
@@ -32,6 +56,7 @@ export function createMarketState(
     balanceMinorUnits,
     currency,
     inventoryCount: 0,
+    inventory: {},
     transactions: [],
     lastReason: 'none',
   };
@@ -59,14 +84,15 @@ export function buyMarketItem(
       balanceMinorUnits: state.balanceMinorUnits - item.priceMinorUnits,
       currency: state.currency,
       inventoryCount: state.inventoryCount + 1,
+      inventory: { ...state.inventory, [item.itemRef]: (state.inventory[item.itemRef] ?? 0) + 1 },
       transactions: [...state.transactions, tx],
       lastReason: 'purchase',
     },
   };
 }
 
-export function eatMarketItem(state: MarketState): { ok: boolean; state: MarketState } {
-  if (state.inventoryCount < 1) {
+export function eatMarketItem(state: MarketState, item: MarketItem = MARKET_STALL_ITEM): { ok: boolean; state: MarketState } {
+  if ((state.inventory[item.itemRef] ?? 0) < 1) {
     return { ok: false, state: { ...state, lastReason: 'none-held' } };
   }
   return {
@@ -74,7 +100,8 @@ export function eatMarketItem(state: MarketState): { ok: boolean; state: MarketS
     state: {
       ...state,
       inventoryCount: state.inventoryCount - 1,
-      lastReason: 'ate-bretzel',
+      inventory: { ...state.inventory, [item.itemRef]: state.inventory[item.itemRef] - 1 },
+      lastReason: `${item.consumeVerb === 'Drink' ? 'drank' : 'ate'}-${item.label.toLowerCase()}`,
     },
   };
 }
@@ -83,10 +110,10 @@ export function sellMarketItem(
   state: MarketState,
   item: MarketItem = MARKET_STALL_ITEM,
 ): { ok: boolean; state: MarketState } {
-  if (state.inventoryCount < 1) {
+  if ((state.inventory[item.itemRef] ?? 0) < 1) {
     return { ok: false, state: { ...state, lastReason: 'none-held' } };
   }
-  const credit = Math.round(item.priceMinorUnits * 0.7);
+  const credit = item.sellPriceMinorUnits ?? Math.round(item.priceMinorUnits * 0.7);
   const tx: MarketTransaction = {
     amountMinorUnits: credit,
     reason: 'sale',
@@ -98,6 +125,7 @@ export function sellMarketItem(
       balanceMinorUnits: state.balanceMinorUnits + credit,
       currency: state.currency,
       inventoryCount: state.inventoryCount - 1,
+      inventory: { ...state.inventory, [item.itemRef]: state.inventory[item.itemRef] - 1 },
       transactions: [...state.transactions, tx],
       lastReason: 'sale',
     },
@@ -110,13 +138,22 @@ export function formatMarketPrompt(
   options: { nearStall?: boolean } = {},
 ): string {
   if (options.nearStall === false) return '';
-  if (state.inventoryCount > 0) {
-    const sellPrice = `${(Math.round(item.priceMinorUnits * 0.7) / 100).toFixed(2)} ${state.currency}`;
-    return `[F] Eat ${item.label} (${state.inventoryCount}) · [Q] Sell (${sellPrice})`;
+  const count = state.inventory[item.itemRef] ?? 0;
+  if (count > 0) {
+    const sellPrice = `${((item.sellPriceMinorUnits ?? Math.round(item.priceMinorUnits * 0.7)) / 100).toFixed(2)} ${state.currency}`;
+    return `[F] ${item.consumeVerb ?? 'Eat'} ${item.label} (${count}) · [Q] Sell (${sellPrice})`;
   }
   const price = `${(item.priceMinorUnits / 100).toFixed(2)} ${state.currency}`;
   if (state.balanceMinorUnits >= item.priceMinorUnits) {
     return `[E] Buy ${item.label} (${price})`;
   }
   return `Insufficient funds (${price})`;
+}
+
+export function interactWithStall(state: MarketState, stall: MarketStall | undefined, action: 'buy' | 'consume' | 'sell') {
+  if (!stall) return { ok: false, state, feedback: 'Approach a stall' };
+  const item = stall.item;
+  const result = action === 'buy' ? buyMarketItem(state, item) : action === 'consume' ? eatMarketItem(state, item) : sellMarketItem(state, item);
+  const feedback = result.ok ? `${action === 'buy' ? 'Bought' : action === 'sell' ? 'Sold' : ('consumeVerb' in item && item.consumeVerb === 'Drink' ? 'Drank' : 'Ate')} ${item.label}` : result.state.lastReason === 'insufficient-funds' ? 'Insufficient funds' : `No ${item.label} held`;
+  return { ...result, feedback };
 }

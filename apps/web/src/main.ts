@@ -21,13 +21,10 @@ import {
   validateSaveDeltaShape,
 } from './ui/snapshot.preview.js';
 import {
-  buyMarketItem,
-  createMarketState,
-  eatMarketItem,
   formatMarketPrompt,
-  MARKET_STALL_ITEM,
-  sellMarketItem,
+  nearestMarketStall,
 } from './ui/market.action.js';
+import { createStallSession } from './shell/stall.session.js';
 import { formatCameraPan, formatPortalStatusLine } from './ui/readout.format.js';
 import {
   createMultiTilePreviewState,
@@ -295,6 +292,15 @@ export async function bootPackScene(
     const spawnX = options.useCourtyard ? COURTYARD_SPAWN.x : 0;
     const spawnY = options.useCourtyard ? COURTYARD_SPAWN.y : 0;
     const spawnAz = options.useCourtyard ? COURTYARD_SPAWN.azimuthDeg : -54;
+    const publishStall = (x: number, y: number) => {
+      const id = nearestMarketStall(x, y)?.id ?? '';
+      if (root.dataset.activeStall === id) return;
+      root.dataset.activeStall = id;
+      root.dispatchEvent(new Event('stall-proximity'));
+    };
+    publishStall(spawnX, spawnY);
+    const spawnMinimap = root.querySelector<HTMLElement>('.minimap-widget');
+    if (spawnMinimap) renderMinimapMarkers(spawnMinimap, spawnX, spawnY);
     const rawMesh = buildBuildingMesh(sceneManifest, options.atlas?.summary);
     const baseWithPlaza = options.useCourtyard
       ? withAlsatianCourtyardProps(withCobblestonePlaza(rawMesh, 12, 4))
@@ -391,12 +397,13 @@ export async function bootPackScene(
           root.dataset.cameraMode = viewMode;
           const minimap = root.querySelector<HTMLElement>('.minimap-widget');
           if (minimap) renderMinimapMarkers(minimap, player.x, player.y);
+          publishStall(player.x, player.y);
           renderSceneStatus(formatCameraPan({ targetX: player.x, targetY: player.y }), viewMode);
           if (options.useCourtyard) return { targetX: player.x, targetY: player.y };
         } catch {
           root.dataset.webgpuPass = 'failed';
         }
-      }, { initialViewMode, initialOrbit: options.useCourtyard ? { azimuthDeg: spawnAz, targetX: spawnX, targetY: spawnY } : null, canYawWithTradeKeys: () => !buildCourtyardMinimapMarkers(player.x, player.y).nearBretzelStall });
+      }, { initialViewMode, initialOrbit: options.useCourtyard ? { azimuthDeg: spawnAz, targetX: spawnX, targetY: spawnY } : null, canYawWithTradeKeys: () => !nearestMarketStall(player.x, player.y) });
       root.dataset.orbitRedraws = '0';
       root.dataset.orbitTarget = `${spawnX},${spawnY}`;
       const minimapInit = root.querySelector<HTMLElement>('.minimap-widget');
@@ -567,10 +574,11 @@ export function bootSnapshotPreview(
     autoInspect?: boolean;
   },
 ): void {
-  let market = createMarketState(
+  const session = createStallSession(
     options.initialBalanceMinorUnits ?? 2350,
     options.currency ?? 'EUR',
   );
+  let market = session.market;
 
   const line = document.createElement('p');
   line.className = 'snapshot-debug';
@@ -579,11 +587,13 @@ export function bootSnapshotPreview(
   root.dataset.marketLastReason = market.lastReason;
   root.dataset.marketInventory = String(market.inventoryCount);
 
-  const isNearStall = () => (root.querySelector<HTMLElement>('.minimap-widget')?.dataset.nearStall ?? 'true') === 'true';
+  session.setActiveStall(root.dataset.activeStall ?? '');
+  const activeStall = session.activeStall;
   const prompt = document.createElement('p');
   prompt.className = 'stall-prompt';
   const syncPrompt = () => {
-    const text = formatMarketPrompt(market, MARKET_STALL_ITEM, { nearStall: isNearStall() });
+    const stall = activeStall();
+    const text = stall ? `${stall.label} · ${formatMarketPrompt(market, stall.item)}${session.feedback ? ` · ${session.feedback}` : ''}` : '';
     prompt.textContent = text;
     prompt.hidden = text === '';
   };
@@ -595,7 +605,13 @@ export function bootSnapshotPreview(
   const buyButton = document.createElement('button');
   buyButton.type = 'button';
   buyButton.className = 'market-buy-button';
-  buyButton.textContent = `Buy ${MARKET_STALL_ITEM.label} (${formatCurrency({ balanceMinorUnits: MARKET_STALL_ITEM.priceMinorUnits, currency: market.currency })})`;
+  const syncBuyButton = () => {
+    const stall = activeStall();
+    buyButton.disabled = !stall;
+    buyButton.textContent = stall ? `Buy ${stall.item.label} (${formatCurrency({ balanceMinorUnits: stall.item.priceMinorUnits, currency: market.currency })})` : 'Approach a stall';
+  };
+  syncBuyButton();
+  root.addEventListener('stall-proximity', () => { session.setActiveStall(root.dataset.activeStall ?? ''); syncPrompt(); syncBuyButton(); });
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -606,7 +622,7 @@ export function bootSnapshotPreview(
     const packId = options.packSummary?.packId ?? 'strasbourg-fix';
     const snapshot = buildPreviewSaveDelta({
       packId,
-      deltaIndex: Math.max(1, market.transactions.length),
+      deltaIndex: Math.max(1, session.deltaIndex),
       interiorId: options.portalSummary?.interiorId ?? null,
       sectorId: root.dataset.portalSector ?? options.portalSummary?.sectors[0]?.id ?? null,
       balanceMinorUnits: market.balanceMinorUnits,
@@ -617,7 +633,7 @@ export function bootSnapshotPreview(
     root.dataset.snapshotState = validation.valid ? 'valid' : 'invalid';
     root.dataset.snapshotPack = packId;
     const reasonNote = market.lastReason !== 'none' ? ` · wallet ${market.lastReason}` : '';
-    line.textContent = `${formatSnapshotReadout(snapshot, validation)}${reasonNote}`;
+    line.textContent = `${formatSnapshotReadout(snapshot, validation)}${reasonNote}${session.feedback ? ` · ${session.feedback}` : ''}`;
     const menuStatus = root.querySelector<HTMLElement>('.esc-menu-status');
     if (menuStatus) menuStatus.textContent = line.textContent;
   };
@@ -636,42 +652,33 @@ export function bootSnapshotPreview(
     inspect();
   };
 
-  const triggerBuy = () => {
-    if (!isNearStall()) return;
-    market = buyMarketItem(market, MARKET_STALL_ITEM).state;
+  const trade = (action: 'buy' | 'consume' | 'sell') => {
+    const stall = activeStall();
+    if (!stall) return;
+    session.trade(action);
+    market = session.market;
     syncMarketUi();
   };
 
-  const triggerEat = () => {
-    if (!isNearStall()) return;
-    market = eatMarketItem(market).state;
-    syncMarketUi();
-  };
-
-  const triggerSell = () => {
-    if (!isNearStall()) return;
-    market = sellMarketItem(market, MARKET_STALL_ITEM).state;
-    syncMarketUi();
-  };
-
-  buyButton.addEventListener('click', triggerBuy);
+  buyButton.addEventListener('click', () => trade('buy'));
   button.addEventListener('click', inspect);
 
   if (typeof window !== 'undefined') {
     window.addEventListener('keydown', (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
+      if (event.repeat || !activeStall()) return;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
         return;
       }
       if (event.key === 'e' || event.key === 'E') {
         event.preventDefault();
-        triggerBuy();
+        trade('buy');
       } else if (event.key === 'f' || event.key === 'F') {
         event.preventDefault();
-        triggerEat();
+        trade('consume');
       } else if (event.key === 'q' || event.key === 'Q') {
         event.preventDefault();
-        triggerSell();
+        trade('sell');
       }
     });
   }
