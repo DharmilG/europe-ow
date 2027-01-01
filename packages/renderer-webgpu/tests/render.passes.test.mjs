@@ -39,6 +39,8 @@ test('building descriptor carries the footprint-pass entry points', async () => 
   assert.match(wgsl, /@location\(2\) uv: vec2<f32>/);
   assert.match(wgsl, /dpdx\(out\.worldPos\)/);
   assert.match(wgsl, /fogColor/);
+  assert.match(wgsl, /submergedDistance/);
+  assert.match(wgsl, /uniforms.waterFog.rgb/);
 });
 
 test('validatePassDescriptor rejects stage/name mismatches', () => {
@@ -68,5 +70,6 @@ test('world.surface.wgsl source matches the registry contract', async () => {
   assert.match(wgsl, /water.viewProj \* vec4<f32>\(position, 1.0\)/);
   assert.doesNotMatch(wgsl, /\btime\s*:/);
   assert.match(wgsl, /textureSample\(rippleAtlas, rippleSampler/);
+  assert.match(wgsl, /mix\(surface, underside, water.camera.w\)/);
   assert.match(wgsl, /smoothstep\(0.1, water.canal.z, bankDistance\)/);
 });

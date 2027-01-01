@@ -1,3 +1,5 @@
+import { MARKET_EYE_HEIGHT_METERS } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
+
 // Pure view/projection math for building.surface.wgsl. No GPU objects and
 // no shader imports, so node --test can execute it directly.
 
@@ -9,6 +11,7 @@ export interface CameraOrbit {
   targetY?: number;
   bobOffset?: number;
   groundOffset?: number;
+  waterlineOffset?: number;
   swayOffset?: number;
   gaitPitchDeg?: number;
   sprintFovDeg?: number;
@@ -168,7 +171,8 @@ export function normalizeOrbit(raw?: Partial<CameraOrbit> | null): CameraOrbit {
     ...(targetX !== 0 ? { targetX } : {}),
     ...(targetY !== 0 ? { targetY } : {}),
     ...(bobOffset !== 0 ? { bobOffset } : {}),
-    ...(raw?.groundOffset ? { groundOffset: clamp(pick(raw.groundOffset, 0), -1.2, 0) } : {}),
+    ...(raw?.groundOffset ? { groundOffset: clamp(pick(raw.groundOffset, 0), -4, 0) } : {}),
+    ...(raw?.waterlineOffset !== undefined ? { waterlineOffset: clamp(pick(raw.waterlineOffset, 0), -4, 0) } : {}),
     ...(raw?.swayOffset ? { swayOffset: clamp(pick(raw.swayOffset, 0), -0.15, 0.15) } : {}),
     ...(raw?.gaitPitchDeg ? { gaitPitchDeg: clamp(pick(raw.gaitPitchDeg, 0), -3, 3) } : {}),
     ...(raw?.sprintFovDeg ? { sprintFovDeg: clamp(pick(raw.sprintFovDeg, 0), 0, 10) } : {}),
@@ -271,8 +275,23 @@ export function viewProjFor(
   return mat4Multiply(projection, view);
 }
 
-export const POV_EYE_HEIGHT_METERS = 1.75;
+export const POV_EYE_HEIGHT_METERS = MARKET_EYE_HEIGHT_METERS;
 export const POV_FOV_Y_DEG = 62;
+
+// Use the same eye calculation for projection, underwater fog and diagnostics.
+export function povEyePosition(halfExtent: readonly [number, number, number], rawOrbit?: Partial<CameraOrbit> | null): [number, number, number] {
+  const orbit = normalizeOrbit(rawOrbit);
+  const nominal = POV_EYE_HEIGHT_METERS + (orbit.groundOffset ?? 0);
+  let eyeOffset = nominal + (orbit.bobOffset ?? 0);
+  if (orbit.waterlineOffset !== undefined) {
+    const line = orbit.waterlineOffset;
+    eyeOffset = nominal < line ? Math.min(eyeOffset, line - 0.04) : Math.max(eyeOffset, line + 0.04);
+  }
+  const az = toRad(orbit.azimuthDeg);
+  const sway = orbit.swayOffset ?? 0;
+  return [(orbit.targetX ?? 0) - Math.sin(az) * sway,
+    (orbit.targetY ?? 0) + Math.cos(az) * sway, -halfExtent[2] + eyeOffset];
+}
 
 export function viewProjForMode(
   halfExtent: readonly [number, number, number],
@@ -283,16 +302,11 @@ export function viewProjForMode(
 ): Mat4 {
   if (mode !== 'pov') return viewProjFor(halfExtent, width, height, rawOrbit);
   const orbit = normalizeOrbit(rawOrbit);
-  const groundZ = -halfExtent[2];
-  const bob = orbit.bobOffset ?? 0;
-  const eyeZ = groundZ + POV_EYE_HEIGHT_METERS + bob + (orbit.groundOffset ?? 0);
+  const eye = povEyePosition(halfExtent, orbit);
+  const [tx, ty, eyeZ] = eye;
   const az = toRad(orbit.azimuthDeg);
-  const sway = orbit.swayOffset ?? 0;
-  const tx = (orbit.targetX ?? 0) - Math.sin(az) * sway;
-  const ty = (orbit.targetY ?? 0) + Math.cos(az) * sway;
   const fwdX = -Math.cos(az);
   const fwdY = -Math.sin(az);
-  const eye = [tx, ty, eyeZ];
   // Gentle upward look keeps pitched roofs and awnings inside the street-level frame.
   const target = [tx + fwdX * 28, ty + fwdY * 28, eyeZ + 28 * Math.tan(toRad((orbit.pitchDeg ?? 4) + (orbit.gaitPitchDeg ?? 0)))];
   const view = mat4LookAt(eye, target, [0, 0, 1]);

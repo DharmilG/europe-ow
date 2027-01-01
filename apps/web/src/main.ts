@@ -241,7 +241,7 @@ export async function loadPackBinary(url: string, expectedBytes: number): Promis
  * (building.surface.wgsl|failed). Never throws; every failure appends
  * exactly one explanatory line so the host page stays self-describing.
  */
-function renderMinimapMarkers(container: HTMLElement, targetX: number, targetY: number, inWater = false): void {
+function renderMinimapMarkers(container: HTMLElement, targetX: number, targetY: number, waterState: 'dry' | 'wading' | 'submerged' = 'dry'): void {
   const snapshot = buildCourtyardMinimapMarkers(targetX, targetY);
   container.replaceChildren();
   for (const area of snapshot.areas) {
@@ -255,7 +255,7 @@ function renderMinimapMarkers(container: HTMLElement, targetX: number, targetY: 
     container.appendChild(region);
   }
   container.dataset.nearWaterBank = String(snapshot.nearWaterBank);
-  container.dataset.playerWater = inWater ? 'wading' : 'dry';
+  container.dataset.playerWater = waterState;
   for (const marker of snapshot.markers) {
     const dot = document.createElement('span');
     dot.className = `minimap-dot minimap-dot-${marker.kind}`;
@@ -331,6 +331,7 @@ export async function bootPackScene(
       root.dataset.waterTexture = 'skipped';
       root.dataset.waterLut = 'water-retro';
       root.dataset.playerWater = 'dry';
+      root.dataset.cameraWater = 'dry';
       root.dataset.tramTracks = String(MARKET_RAILS.length);
       root.dataset.roadLanes = String(MARKET_ROADS.length);
     }
@@ -411,7 +412,8 @@ export async function bootPackScene(
               colliders: CANAL_COLLIDERS,
             });
             player = moved.state;
-            root.dataset.playerWater = player.inWater ? 'wading' : 'dry';
+            root.dataset.playerWater = player.submerged ? 'submerged' : player.inWater ? 'wading' : 'dry';
+            root.dataset.cameraWater = viewMode === 'pov' ? root.dataset.playerWater : 'dry';
             gait = computeGait(player.stepAccum, moved.moved ? Math.hypot(player.vx, player.vy) / Math.max(dt, 0.001) : 0, viewMode);
             updatePlayerMarkerVertices(
               device,
@@ -422,13 +424,13 @@ export async function bootPackScene(
               -mesh.halfExtentMeters[2] + 0.05 + player.groundOffset,
             );
           }
-          const resolvedOrbit = options.useCourtyard ? { ...orbit, targetX: player.x, targetY: player.y, groundOffset: player.groundOffset, ...gait } : orbit;
+          const resolvedOrbit = options.useCourtyard ? { ...orbit, targetX: player.x, targetY: player.y, groundOffset: player.groundOffset, waterlineOffset: player.inWater ? -MARKET_QUAY.water.dropMeters : undefined, ...gait } : orbit;
           drawBuildingPass(device, context, pass, resolvedOrbit, viewMode);
           root.dataset.orbitRedraws = String(orbitControls?.redrawCount ?? 0);
           root.dataset.orbitTarget = `${player.x.toFixed(1)},${player.y.toFixed(1)}`;
           root.dataset.cameraMode = viewMode;
           const minimap = root.querySelector<HTMLElement>('.minimap-widget');
-          if (minimap) renderMinimapMarkers(minimap, player.x, player.y, player.inWater);
+          if (minimap) renderMinimapMarkers(minimap, player.x, player.y, player.submerged ? 'submerged' : player.inWater ? 'wading' : 'dry');
           publishStall(player.x, player.y);
           renderSceneStatus(formatCameraPan({ targetX: player.x, targetY: player.y }), viewMode);
           if (options.useCourtyard) return { targetX: player.x, targetY: player.y };

@@ -99,18 +99,20 @@ test('outer dry bounds also contain the player radius and allow retreat from the
 test('walking and sprinting enter both shallow shelves with damping and cannot tunnel through the deep channel', () => {
   const opts = { canal: true, bounds: CANAL_WALKABLE_BOUNDS, colliders: CANAL_COLLIDERS };
   for (const [start, direction] of [[39, 1], [55, -1]]) {
-    let player = createPlayerState(start, 0);
+    let player = createPlayerState(start, -13);
     for (let i = 0; i < 90; i++) player = stepPlayer(player, { ...opts, dx: direction * 8 / 60, dy: 0 }).state;
     assert.equal(player.inWater, true);
-    assert.equal(player.groundOffset, -0.5);
+    assert.ok(Math.abs(player.groundOffset + 2.95) < 1e-9);
+    assert.equal(player.submerged, true);
     assert.ok(Math.abs(player.x - (direction > 0 ? 42.65 : 51.35)) < 1e-6);
     const long = stepPlayer(player, { ...opts, dx: direction * 100, dy: 0 });
     assert.ok(Math.abs(long.state.x - player.x) < 1e-6);
     assert.equal(long.collided, true);
     const lateral = stepPlayer(player, { ...opts, dx: 0, dy: 1 });
-    assert.ok(Math.abs(lateral.state.y - 0.45) < 1e-6);
+    assert.ok(Math.abs(lateral.state.y - (-13 + 0.45)) < 1e-6);
     const retreat = stepPlayer(player, { ...opts, dx: -direction * 10, dy: 0 });
     assert.equal(retreat.state.inWater, false);
+    assert.equal(retreat.state.submerged, false);
     assert.equal(retreat.state.groundOffset, 0);
   }
 });
@@ -133,4 +135,15 @@ test('default spawn has a six metre unobstructed forward street sightline', () =
   for (let d = 0; d <= 6; d += 0.25) {
     assert.ok(minClearanceMeters(x - Math.cos(az) * d, y - Math.sin(az) * d, CANAL_COLLIDERS) >= 1.2);
   }
+});
+
+test('vertical retaining walls gate entry to ramp openings; submerged eye follows the recessed shelf', () => {
+  const blocked = stepPlayer(createPlayerState(39, 0), { canal: true, dx: 10, dy: 0 });
+  assert.equal(blocked.state.inWater, false);
+  assert.ok(blocked.state.x < 40);
+  const ramp = canalGround(40.8, -13);
+  assert.equal(ramp.inWater, true);
+  assert.equal(ramp.submerged, false);
+  assert.equal(canalGround(42.5, -13).submerged, true);
+  assert.equal(canalGround(42.5, -27).submerged, false);
 });

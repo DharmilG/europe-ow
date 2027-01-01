@@ -1,4 +1,4 @@
-import { MARKET_BUILDINGS, MARKET_QUAY, MARKET_BRIDGE, MARKET_DEEP_CHANNEL, MARKET_QUAY_BUILDINGS, MARKET_WADE_DEPTH, MARKET_WORLD_BOUNDS, MARKET_SPAWN } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
+import { MARKET_BUILDINGS, MARKET_QUAY, MARKET_BRIDGE, MARKET_DEEP_CHANNEL, MARKET_QUAY_BUILDINGS, MARKET_WADE_DEPTH, MARKET_WORLD_BOUNDS, MARKET_SPAWN, MARKET_CANAL_ACCESS, MARKET_EYE_HEIGHT_METERS } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
 
 export interface Aabb2D {
   minX: number;
@@ -16,6 +16,7 @@ export interface PlayerState {
   vy: number;
   stepAccum: number;
   inWater: boolean;
+  submerged: boolean;
   groundOffset: number;
 }
 
@@ -34,20 +35,29 @@ export const CANAL_WALKABLE_BOUNDS = MARKET_WORLD_BOUNDS;
 // Collision boxes follow the decoded fixture rather than a duplicated survey.
 export const COURTYARD_COLLIDERS: ReadonlyArray<Aabb2D> = MARKET_BUILDINGS.map(({ minX, maxX, minY, maxY }) => ({ minX, maxX, minY, maxY }));
 
+// Retaining walls have explicit access bays and a bridge opening,
+// so swimmers cannot walk through vertical masonry to reach dry grade.
+const bankWalls = [MARKET_QUAY.water.minX, MARKET_QUAY.water.maxX].flatMap(x =>
+  [[MARKET_QUAY.water.minY, MARKET_BRIDGE.minY], [MARKET_BRIDGE.maxY, MARKET_CANAL_ACCESS.minY],
+    [MARKET_CANAL_ACCESS.maxY, MARKET_QUAY.water.maxY]].map(([minY, maxY]) =>
+      ({ minX: x - 0.04, maxX: x + 0.04, minY, maxY })));
+
 export const CANAL_COLLIDERS: ReadonlyArray<Aabb2D> = [
-  ...COURTYARD_COLLIDERS, ...MARKET_QUAY_BUILDINGS,
+  ...COURTYARD_COLLIDERS, ...MARKET_QUAY_BUILDINGS, ...bankWalls,
   { ...MARKET_DEEP_CHANNEL, maxY: MARKET_BRIDGE.minY },
   { ...MARKET_DEEP_CHANNEL, minY: MARKET_BRIDGE.maxY },
 ];
 
-export function canalGround(x: number, y: number): { inWater: boolean; groundOffset: number } {
+export function canalGround(x: number, y: number): { inWater: boolean; submerged: boolean; groundOffset: number } {
   const { water } = MARKET_QUAY;
   const bridge = y >= MARKET_BRIDGE.minY && y <= MARKET_BRIDGE.maxY;
   const distance = Math.min(x - water.minX, water.maxX - x);
-  if (bridge || distance <= 0 || y < water.minY || y > water.maxY) return { inWater: false, groundOffset: 0 };
-  // Ramp from the dry paving to a knee-depth shelf over the first metre.
-  const groundOffset = -Math.min(1, distance) * (water.dropMeters + MARKET_WADE_DEPTH);
-  return { inWater: -groundOffset > water.dropMeters, groundOffset };
+  if (bridge || distance <= 0 || y < water.minY || y > water.maxY) return { inWater: false, submerged: false, groundOffset: 0 };
+  const inAccess = y >= MARKET_CANAL_ACCESS.minY && y <= MARKET_CANAL_ACCESS.maxY;
+  const floorDepth = water.dropMeters + MARKET_WADE_DEPTH;
+  const groundOffset = -(inAccess ? Math.min(1, distance / MARKET_CANAL_ACCESS.rampMeters) : 1) * floorDepth;
+  const inWater = -groundOffset > water.dropMeters;
+  return { inWater, submerged: inWater && groundOffset + MARKET_EYE_HEIGHT_METERS < -water.dropMeters, groundOffset };
 }
 
 export function minClearanceMeters(
@@ -92,7 +102,7 @@ export function createPlayerState(
   y = 0,
   radius = DEFAULT_PLAYER_RADIUS,
 ): PlayerState {
-  return { x, y, yawRad: 0, radius, vx: 0, vy: 0, stepAccum: 0, inWater: false, groundOffset: 0 };
+  return { x, y, yawRad: 0, radius, vx: 0, vy: 0, stepAccum: 0, inWater: false, submerged: false, groundOffset: 0 };
 }
 
 export function resolveCircleAabb(
@@ -183,7 +193,7 @@ export function stepPlayer(
   const stepTriggered = stepAccum >= stepDistance;
   if (stepTriggered) stepAccum %= stepDistance;
 
-  const ground = options.canal ? canalGround(nx, ny) : { inWater: false, groundOffset: 0 };
+  const ground = options.canal ? canalGround(nx, ny) : { inWater: false, submerged: false, groundOffset: 0 };
   return {
     state: { x: nx, y: ny, yawRad, radius: state.radius, vx: movedX, vy: movedY, stepAccum, ...ground },
     moved,

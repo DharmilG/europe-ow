@@ -26,6 +26,7 @@ struct WaterUniforms {
     palette: array<vec4<f32>, 4>,
     canal: vec4<f32>, // bank X bounds, shelf width, input-driven scroll phase
     atlasRect: vec4<f32>,
+    camera: vec4<f32>, // w: submerged POV flag
 }
 @group(0) @binding(0) var<uniform> water: WaterUniforms;
 @group(0) @binding(1) var rippleAtlas: texture_2d<f32>;
@@ -64,5 +65,8 @@ fn fs_water(in: WaterOut) -> @location(0) vec4<f32> {
     let basin = mix(water.palette[0].rgb, water.palette[1].rgb, 0.52 + shallow * 0.35);
     let sky = mix(water.palette[2].rgb, water.palette[3].rgb, 0.17 + sheen * 0.18);
     let caustic = shallow * max(0.0, sheen - 0.35) * 0.28;
-    return vec4<f32>(mix(basin, sky, 0.18 + sheen * 0.26 + caustic), 1.0);
+    let surface = mix(basin, sky, 0.18 + sheen * 0.26 + caustic);
+    // When seen from below, the calm surface is a softly lit ceiling.
+    let underside = mix(water.palette[0].rgb, surface, 0.55);
+    return vec4<f32>(mix(surface, underside, water.camera.w), 1.0);
 }

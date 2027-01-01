@@ -10,6 +10,7 @@ import {
   orbitForViewMode,
   toggleCameraViewMode,
   viewProjForMode,
+  povEyePosition,
   POV_EYE_HEIGHT_METERS,
   POV_ORBIT,
   OVERVIEW_ORBIT,
@@ -195,4 +196,13 @@ test('toggleCameraViewMode and orbitForViewMode switch POV and overview preservi
   assert.equal(orthoOverview[7], 0);
   assert.equal(orthoOverview[11], 0);
   assert.equal(orthoOverview[15], 1);
+});
+
+test('submerged POV eye follows the shelf and cannot bob across the waterline', () => {
+  const half = [80, 30, 8];
+  const dry = povEyePosition(half, { targetX: 39, targetY: -13 });
+  const submerged = povEyePosition(half, { targetX: 42.65, targetY: -13, groundOffset: -2.95, waterlineOffset: -0.9 });
+  assert.ok(Math.abs(dry[2] - (-8 + 1.75)) < 1e-9);
+  assert.ok(submerged[2] < -8.9);
+  assert.ok(povEyePosition(half, { groundOffset: -2.66, waterlineOffset: -0.9, bobOffset: 0.2 })[2] <= -8.94);
 });

@@ -1,5 +1,7 @@
 struct Uniforms {
     viewProj: mat4x4<f32>,
+    camera: vec4<f32>, // xyz: POV eye; w: submerged
+    waterFog: vec4<f32>,
 }
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
 @group(0) @binding(1) var atlasTex: texture_2d<f32>;
@@ -39,5 +41,9 @@ fn fs_main(out: VSOut) -> @location(0) vec4<f32> {
     let shaded = out.color.rgb * out.color.a * albedo * hemi * (0.68 + 0.42 * ndotl);
     let fogFactor = clamp((out.position.z - 0.80) / 0.20, 0.0, 0.32);
     let fogColor = vec3<f32>(0.18, 0.24, 0.34);
-    return vec4<f32>(mix(shaded, fogColor, fogFactor), 1.0);
+    let air = mix(shaded, fogColor, fogFactor);
+    let submergedDistance = length(out.worldPos - uniforms.camera.xyz);
+    let underwaterFog = clamp(0.18 + submergedDistance / 14.0, 0.18, 0.96);
+    let underwater = mix(shaded * vec3<f32>(0.65, 0.90, 0.94), uniforms.waterFog.rgb, underwaterFog);
+    return vec4<f32>(mix(air, underwater, uniforms.camera.w), 1.0);
 }

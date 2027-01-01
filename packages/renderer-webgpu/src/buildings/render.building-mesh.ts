@@ -1,4 +1,4 @@
-import { buildMarketQuayManifest, MARKET_BUILDINGS, MARKET_QUAY, MARKET_QUAY_BLOCK_CENTER, MARKET_BRIDGE, MARKET_WADE_DEPTH, MARKET_ROADS, MARKET_RAILS, MARKET_QUAY_BUILDINGS, MARKET_WORLD_BOUNDS, MARKET_QUAY_PAVING, MARKET_SHALLOWS } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
+import { buildMarketQuayManifest, MARKET_BUILDINGS, MARKET_QUAY, MARKET_QUAY_BLOCK_CENTER, MARKET_BRIDGE, MARKET_WADE_DEPTH, MARKET_ROADS, MARKET_RAILS, MARKET_QUAY_BUILDINGS, MARKET_WORLD_BOUNDS, MARKET_QUAY_PAVING, MARKET_SHALLOWS, MARKET_CANAL_ACCESS, MARKET_DEEP_DEPTH } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
 
 export interface FrtileVertexJson {
   pos: number[];
@@ -584,16 +584,33 @@ export function withMarketQuay(mesh: BuildingMeshData, atlas?: AtlasRemapSpec): 
       }
     }
   }
-  // Shallow shelves slope down to the wading floor, with a recessed
-  // channel behind them. The water plane intersects the shore ramp.
+  // Recessed canal. Masonry retaining faces run from street grade to
+  // shelf floor, interrupted only by the access ramps and south bridge.
+  const access = MARKET_CANAL_ACCESS;
+  const floor = z0 - water.dropMeters - MARKET_WADE_DEPTH;
+  const deepFloor = z0 - water.dropMeters - MARKET_DEEP_DEPTH;
   for (const [bank, direction] of [[water.minX, 1], [water.maxX, -1]]) {
-    const floor = z0 - water.dropMeters - MARKET_WADE_DEPTH;
-    const rampEnd = bank + direction;
+    const rampEnd = bank + direction * access.rampMeters;
     const shelfEnd = direction > 0 ? MARKET_SHALLOWS[0].maxX : MARKET_SHALLOWS[1].minX;
-    quad([[bank, water.minY, z0], [rampEnd, water.minY, floor], [rampEnd, water.maxY, floor], [bank, water.maxY, z0]], [0.65, 0.58, 0.49], 256);
-    quad([[rampEnd, water.minY, floor], [shelfEnd, water.minY, floor], [shelfEnd, water.maxY, floor], [rampEnd, water.maxY, floor]], [0.54, 0.48, 0.40], 256);
-    quad([[shelfEnd, water.minY, floor], [shelfEnd, water.maxY, floor], [shelfEnd, water.maxY, z0 - 1.2], [shelfEnd, water.minY, z0 - 1.2]], [0.42, 0.39, 0.35], 0);
+    const stone = [0.66, 0.58, 0.48];
+    for (const [bottom, top] of [[water.minY, MARKET_BRIDGE.minY], [MARKET_BRIDGE.maxY, access.minY], [access.maxY, water.maxY]]) {
+      quad([[bank, bottom, floor], [bank, top, floor], [bank, top, z0], [bank, bottom, z0]], stone, 0);
+      quad([[bank, bottom, floor], [shelfEnd, bottom, floor], [shelfEnd, top, floor], [bank, top, floor]], [0.57, 0.50, 0.43], 256);
+      const coping = bank - direction * 0.25;
+      quad([[bank, bottom, z0 + 0.02], [coping, bottom, z0 + 0.02], [coping, top, z0 + 0.02], [bank, top, z0 + 0.02]], [0.68, 0.63, 0.54]);
+    }
+    quad([[bank, access.minY, z0], [rampEnd, access.minY, floor], [rampEnd, access.maxY, floor], [bank, access.maxY, z0]], stone, 256);
+    quad([[rampEnd, access.minY, floor], [shelfEnd, access.minY, floor], [shelfEnd, access.maxY, floor], [rampEnd, access.maxY, floor]], [0.57, 0.50, 0.43], 256);
+    // Close the vertical edges of the sloped access bay.
+    for (const y of [access.minY, access.maxY]) {
+      quad([[bank, y, z0], [rampEnd, y, floor], [rampEnd, y, floor], [bank, y, floor]], stone, 0);
+    }
+    quad([[bank, MARKET_BRIDGE.minY, floor], [shelfEnd, MARKET_BRIDGE.minY, floor], [shelfEnd, MARKET_BRIDGE.maxY, floor], [bank, MARKET_BRIDGE.maxY, floor]], [0.57, 0.50, 0.43], 256);
+    quad([[shelfEnd, water.minY, floor], [shelfEnd, water.maxY, floor], [shelfEnd, water.maxY, deepFloor], [shelfEnd, water.minY, deepFloor]], [0.45, 0.42, 0.36], 0);
   }
+  quad([[MARKET_SHALLOWS[0].maxX, water.minY, deepFloor], [MARKET_SHALLOWS[1].minX, water.minY, deepFloor],
+    [MARKET_SHALLOWS[1].minX, water.maxY, deepFloor], [MARKET_SHALLOWS[0].maxX, water.maxY, deepFloor]], [0.42, 0.40, 0.36], 256);
+
   // South crossing is flush with both quays; the deck occludes water.
   const bridge = MARKET_BRIDGE;
   for (let start = bridge.minX; start < bridge.maxX; start += 2) {

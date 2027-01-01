@@ -4,12 +4,12 @@
 // uniform, and draws single-shot (no render loop) on top of the clear
 // color from render.clear-pass.ts.
 import shaderCode from '../shaders/building.surface.wgsl';
-import { createWaterPass, drawWaterPass } from '../core/render.water-pass.js';
+import { createWaterPass, drawWaterPass, SUBMERGED_COLOR } from '../core/render.water-pass.js';
 import type { WaterPass, WaterSurface } from '../core/render.water-pass.js';
 import { CLEAR_COLOR } from '../core/render.clear-pass.js';
 import { buildPlayerMarkerVertices } from './render.building-mesh.js';
 import type { BuildingMeshData } from './render.building-mesh.js';
-import { DEFAULT_ORBIT, viewProjForMode } from '../camera/render.camera.js';
+import { DEFAULT_ORBIT, viewProjForMode, povEyePosition } from '../camera/render.camera.js';
 import type { CameraOrbit, CameraViewMode } from '../camera/render.camera.js';
 import { createPlaceholderAtlasTexture } from './render.atlas.js';
 import type { AtlasTextureBinding } from './render.atlas.js';
@@ -80,7 +80,7 @@ export function createBuildingPass(
   });
   device.queue.writeBuffer(indexBuffer, 0, mesh.indexData);
   const uniformBuffer = device.createBuffer({
-    size: 64,
+    size: 96,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const bindGroup = device.createBindGroup({
@@ -145,11 +145,17 @@ export function drawBuildingPass(
     viewMode,
   );
   device.queue.writeBuffer(pass.uniformBuffer, 0, viewProj);
+  const eye = viewMode === 'pov' ? povEyePosition(pass.halfExtentMeters, orbit) : [0, 0, 0];
+  const submerged = viewMode === 'pov' && !!pass.water &&
+    orbit?.waterlineOffset !== undefined && eye[2] < pass.water.surfaceZ;
+  device.queue.writeBuffer(pass.uniformBuffer, 64, new Float32Array([
+    ...eye, submerged ? 1 : 0, SUBMERGED_COLOR.r, SUBMERGED_COLOR.g, SUBMERGED_COLOR.b, 1,
+  ]));
 
   const encoder = device.createCommandEncoder();
   const renderPass = encoder.beginRenderPass({
     colorAttachments: [
-      { view: colorTexture.createView(), loadOp: 'clear', clearValue: CLEAR_COLOR, storeOp: 'store' },
+      { view: colorTexture.createView(), loadOp: 'clear', clearValue: submerged ? SUBMERGED_COLOR : CLEAR_COLOR, storeOp: 'store' },
     ],
     depthStencilAttachment: {
       view: depth.createView(),
@@ -158,7 +164,7 @@ export function drawBuildingPass(
       depthStoreOp: 'store',
     },
   });
-  if (pass.water) drawWaterPass(device, renderPass, pass.water, viewProj, ((orbit?.targetX ?? 0) + (orbit?.targetY ?? 0)) * 0.035);
+  if (pass.water) drawWaterPass(device, renderPass, pass.water, viewProj, ((orbit?.targetX ?? 0) + (orbit?.targetY ?? 0)) * 0.035, submerged);
   renderPass.setPipeline(pass.pipeline);
   renderPass.setBindGroup(0, pass.bindGroup);
   renderPass.setVertexBuffer(0, pass.vertexBuffer);

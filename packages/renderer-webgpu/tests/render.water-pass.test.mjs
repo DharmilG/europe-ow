@@ -8,7 +8,7 @@ const bundle = await build({
   entryPoints: [fileURLToPath(new URL('../src/core/render.water-pass.ts', import.meta.url))],
   bundle: true, format: 'esm', write: false, loader: { '.wgsl': 'text' },
 });
-const { waterPaletteUniform, waterSurfaceVertices, createWaterPass, drawWaterPass, waterAtlasRect } =
+const { waterPaletteUniform, waterSurfaceVertices, createWaterPass, drawWaterPass, waterAtlasRect, SUBMERGED_COLOR } =
   await import('data:text/javascript;base64,' + Buffer.from(bundle.outputFiles[0].text).toString('base64'));
 
 const surface = { minX: 36, maxX: 50, minY: -30, maxY: 30, z: -9 };
@@ -53,11 +53,14 @@ test('water pass uploads committed LUT and draws once with shared camera matrix 
     const camera = new Float32Array(16);
     drawWaterPass(device, {
       setPipeline() {}, setBindGroup() {}, setVertexBuffer() {}, draw(count) { draws.push(count); },
-    }, pass, camera, 0.25);
+    }, pass, camera, 0.25, true);
     assert.equal(writes[4].offset, 0);
     assert.equal(writes[4].data, camera);
     assert.equal(writes[5].offset, 140);
     assert.equal(writes[5].data[0], 0.25);
+    assert.equal(writes[6].offset, 160);
+    assert.equal(writes[6].data[3], 1);
+    assert.equal(SUBMERGED_COLOR.r, waterPaletteUniform(lut.colors)[0]);
     assert.deepEqual(draws, [6]);
   } finally {
     if (original === undefined) delete globalThis.GPUBufferUsage;

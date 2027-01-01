@@ -38,3 +38,7 @@ export declare const MARKET_SPAWN: Readonly<{ x: number; y: number; azimuthDeg: 
 export declare const MARKET_MAP_TRANSFORM: Readonly<{ centerX: number; centerY: number; span: number; usable: number }>;
 export declare const MARKET_QUAY_PAVING: ReadonlyArray<MarketRect>;
 export declare const MARKET_SHALLOWS: ReadonlyArray<MarketRect>;
+
+export declare const MARKET_CANAL_ACCESS: Readonly<{ minY: number; maxY: number; rampMeters: number }>;
+export declare const MARKET_DEEP_DEPTH: number;
+export declare const MARKET_EYE_HEIGHT_METERS: number;

@@ -101,7 +101,8 @@ body.mode-game .minimap-widget {
   border: 1px solid #141a26;
 }
 
-.minimap-widget[data-player-water="wading"] .minimap-dot-player {
+.minimap-widget[data-player-water="wading"] .minimap-dot-player,
+.minimap-widget[data-player-water="submerged"] .minimap-dot-player {
   background: #9fc6c5;
 }
 

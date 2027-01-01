@@ -14,6 +14,7 @@ export interface WaterSurface {
 }
 
 export interface WaterPass {
+  surfaceZ: number;
   pipeline: GPURenderPipeline;
   vertices: GPUBuffer;
   uniforms: GPUBuffer;
@@ -31,6 +32,15 @@ export function waterPaletteUniform(colors: readonly string[]): Float32Array<Arr
     1,
   ]));
 }
+
+// Same deep-water palette entry drives submerged clear and distance fog.
+const palette = waterPaletteUniform(waterLut.colors);
+export const SUBMERGED_COLOR = Object.freeze({
+  r: palette[0],
+  g: palette[1],
+  b: palette[2],
+  a: 1,
+});
 
 export function waterSurfaceVertices(surface: WaterSurface): Float32Array<ArrayBuffer> {
   const { minX, maxX, minY, maxY, z } = surface;
@@ -67,8 +77,8 @@ export function createWaterPass(device: GPUDevice, format: GPUTextureFormat, sur
   const vertices = device.createBuffer({ size: data.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
   device.queue.writeBuffer(vertices, 0, data);
   // mat4, four palette vec4s, canal bounds/phase and atlas region.
-  const uniforms = device.createBuffer({ size: 160, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  device.queue.writeBuffer(uniforms, 64, waterPaletteUniform(waterLut.colors));
+  const uniforms = device.createBuffer({ size: 176, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(uniforms, 64, palette);
   device.queue.writeBuffer(uniforms, 128, new Float32Array([surface.minX, surface.maxX, surface.shallowWidth ?? 3, 0]));
   device.queue.writeBuffer(uniforms, 144, waterAtlasRect(atlas));
   const bindGroup = device.createBindGroup({
@@ -79,14 +89,15 @@ export function createWaterPass(device: GPUDevice, format: GPUTextureFormat, sur
       { binding: 2, resource: atlas.sampler },
     ],
   });
-  return { pipeline, vertices, uniforms, bindGroup };
+  return { pipeline, vertices, uniforms, bindGroup, surfaceZ: surface.z };
 }
 
 export function drawWaterPass(
-  device: GPUDevice, encoder: GPURenderPassEncoder, pass: WaterPass, viewProj: Float32Array<ArrayBuffer>, phase = 0,
+  device: GPUDevice, encoder: GPURenderPassEncoder, pass: WaterPass, viewProj: Float32Array<ArrayBuffer>, phase = 0, submerged = false,
 ): void {
   device.queue.writeBuffer(pass.uniforms, 0, viewProj);
   device.queue.writeBuffer(pass.uniforms, 140, new Float32Array([phase]));
+  device.queue.writeBuffer(pass.uniforms, 160, new Float32Array([0, 0, 0, submerged ? 1 : 0]));
   encoder.setPipeline(pass.pipeline);
   encoder.setBindGroup(0, pass.bindGroup);
   encoder.setVertexBuffer(0, pass.vertices);

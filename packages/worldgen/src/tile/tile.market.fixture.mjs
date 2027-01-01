@@ -69,7 +69,7 @@ export const MARKET_STALL_CENTERS = Object.freeze(MARKET_BUILDINGS.slice(3, 6).m
 // The 14 m canal separates a 10 m near-bank clearance from a 6 m far quay.
 export const MARKET_QUAY = Object.freeze({
   nearLand: Object.freeze({ minX: -36, maxX: 40, minY: -30, maxY: 30 }),
-  water: Object.freeze({ minX: 40, maxX: 54, minY: -30, maxY: 30, dropMeters: 0.12 }),
+  water: Object.freeze({ minX: 40, maxX: 54, minY: -30, maxY: 30, dropMeters: 0.9 }),
   farLand: Object.freeze({ minX: 54, maxX: 80, minY: -30, maxY: 30 }),
 });
 
@@ -100,7 +100,10 @@ export const MARKET_WORLD_BOUNDS = Object.freeze({
   minY: MARKET_QUAY.water.minY, maxY: MARKET_QUAY.water.maxY,
 });
 export const MARKET_SHALLOW_WIDTH = 3;
-export const MARKET_WADE_DEPTH = 0.38;
+// Recessed submersible shelves: 0.9 m freeboard, 2.05 m water depth.
+export const MARKET_WADE_DEPTH = 2.05;
+export const MARKET_CANAL_ACCESS = Object.freeze({ minY: -18, maxY: -8, rampMeters: 1.8 });
+export const MARKET_DEEP_DEPTH = 3.2;
 export const MARKET_BRIDGE = Object.freeze({
   minX: MARKET_QUAY.water.minX, maxX: MARKET_QUAY.water.maxX, minY: -29, maxY: -25,
 });
@@ -158,3 +161,5 @@ export const MARKET_SHALLOWS = Object.freeze([
   Object.freeze({ ...MARKET_QUAY.water, maxX: MARKET_DEEP_CHANNEL.minX }),
   Object.freeze({ ...MARKET_QUAY.water, minX: MARKET_DEEP_CHANNEL.maxX }),
 ]);
+
+export const MARKET_EYE_HEIGHT_METERS = 1.75;
