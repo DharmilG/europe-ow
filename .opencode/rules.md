@@ -169,6 +169,31 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    settled at redraw 167, and C toggled overview and POV. The player
    then crossed dry from (39.0, -27.1) to (57.0, -28.1); redraws
    settled at 361 with HTTP 206 and the same status counts.
+   Stage 37 (2027-01-02) recesses the canal waterline 0.9 m below
+   plaza grade, with vertical stone retaining walls, two 1.8 m
+   sloped access bays, 2.05 m water depth over the shelves and
+   3.2 m deep-channel water depth. The south bridge remains dry.
+   The player preview derives submerged state from the resolved floor
+   and 1.75 m eye height, preserves 45% movement drag, and shares
+   actual eye position between projection and LUT-based submerged clear,
+   surface underside tint and distance fog. Overview stays above water.
+   Building/stall AABBs pad the decoded footprints by 0.22 m facade
+   projection and 0.20 m near-plane clearance before the player radius;
+   swept contact normals preserve tangential travel at corners. POV
+   uses a 0.08 m near plane, 0.035 m maximum sway, 0.12 m maximum bob
+   and a 110-degree horizontal FOV limit. Varied decoded roof bays,
+   ridge axes/heights, eaves, closed gables, fascia, cornices, shopfront
+   frames and stone sills reuse registered atlas materials within tile
+   budgets. The existing minimap adds the two exact access rectangles
+   to the shared transform (26 areas and four markers).
+   All four Edge game/debug dumps report HTTP 206, 11 buildings,
+   18229 mesh vertices, 11 atlas regions, SwiftShader 5 running /
+   4 pending and fallback 3 running / 6 pending. Live wall contact
+   held x=-19.2 while y advanced 3.2 to 3.8, settling at redraw 50;
+   after reset, sprint reached submerged (42.6, -13.4) and idled
+   at redraw 213. C toggled above-water overview and submerged POV at
+   the same target. The two HUD toggles and input-only redraw contract
+   are preserved.
    Still gated: player rig, NPC schedules/traffic, real multi-tile
    .osm.pbf streaming, em++ WASM sim loop, final art/LUT approval and
    live portal traversal/audio runtime (see section 6).

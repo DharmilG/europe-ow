@@ -109,8 +109,22 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    One north-up metre transform projects 24 scene areas (land, water,
    shelves, quays, roads, crossing, rail and 11 building footprints)
    and four markers on the existing minimap. HTTP 206, the two HUD
-   toggles and input-only redraws remain intact. Beyond that, real slice
-   content stays gated until separately approved: player rig, NPC
+   toggles and input-only redraws remain intact. Stage 37 (2027-01-02):
+   the canal is recessed 0.9 m below plaza grade with vertical masonry
+   walls, two sloped access bays, 2.05 m submerged shelf depth and a
+   deeper channel. The south crossing remains dry. The player and POV
+   track submerged state; the shared eye calculation keeps bob on the
+   correct side of the waterline and applies deep LUT tint/distance fog
+   and a muted surface underside without geometric waves. Radius-expanded
+   building/stall bounds reserve facade projection and near-plane
+   clearance, swept contact normals preserve sliding, and bounded
+   sway/bob/FOV prevent wall and corner peek-through. Alternating roof
+   ridges, eaves, fascia, cornices and framed shopfronts strengthen
+   the Strasbourg-style silhouettes; two access rectangles join the
+   same minimap world transform (26 areas, four markers). HTTP 206,
+   existing HUD toggles and non-looping idle behavior remain intact.
+   Beyond that, real slice content stays gated until separately approved:
+   player rig, NPC
    schedules/traffic, real multi-tile .osm.pbf streaming, em++ WASM
    sim loop, final art/LUT approval and live portal/audio runtime.
 2. **No numeric folder prefixes** (`01-`, `02-` … are banned). Folders use
