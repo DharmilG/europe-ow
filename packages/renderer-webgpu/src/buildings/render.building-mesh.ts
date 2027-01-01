@@ -1,4 +1,5 @@
-import { buildMarketQuayManifest, MARKET_BUILDINGS, MARKET_QUAY, MARKET_QUAY_BLOCK_CENTER, MARKET_BRIDGE, MARKET_WADE_DEPTH, MARKET_ROADS, MARKET_RAILS, MARKET_QUAY_BUILDINGS, MARKET_WORLD_BOUNDS, MARKET_QUAY_PAVING, MARKET_SHALLOWS, MARKET_CANAL_ACCESS, MARKET_DEEP_DEPTH } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
+import type { MarketRoofBay } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
+import { buildMarketQuayManifest, MARKET_BUILDINGS, MARKET_QUAY, MARKET_QUAY_BLOCK_CENTER, MARKET_BRIDGE, MARKET_WADE_DEPTH, MARKET_ROADS, MARKET_RAILS, MARKET_QUAY_BUILDINGS, MARKET_WORLD_BOUNDS, MARKET_QUAY_PAVING, MARKET_SHALLOWS, MARKET_CANAL_ACCESS, MARKET_CANAL_ACCESS_RECTS, MARKET_DEEP_DEPTH, MARKET_ROOF_BAYS, MARKET_QUAY_ROOF_BAYS } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
 
 export interface FrtileVertexJson {
   pos: number[];
@@ -366,6 +367,37 @@ export function withCobblestonePlaza(
 type FacadeBox = { minX: number; maxX: number; minY: number; maxY: number; height: number };
 type SurfaceWriter = (points: number[][], color: number[], region?: number) => void;
 
+// Two textured slopes, closed gables, a narrow ridge cap and projecting
+// fascia/soffit bands. Rotation is in plan, so alternating roof axes
+// share the same decoded wall bounds and street-level collision envelope.
+function roofBay(bay: MarketRoofBay, ground: number, surface: SurfaceWriter, variation: number) {
+  const swap = bay.ridgeAxis === 'x';
+  const crossMin = swap ? bay.minY : bay.minX, crossMax = swap ? bay.maxY : bay.maxX;
+  const alongMin = swap ? bay.minX : bay.minY, alongMax = swap ? bay.maxX : bay.maxY;
+  const ridge = crossMin + (crossMax - crossMin) * bay.ridgeFraction;
+  const z = ground + bay.baseHeight;
+  const peak = z + bay.rise;
+  const p = (cross: number, along: number, height: number) => swap ? [along, cross, height] : [cross, along, height];
+  const roofColor = [[1, 0.88, 0.76], [0.84, 0.77, 0.73], [1, 0.95, 0.83]][variation % 3];
+  const region = bay.stall ? 320 : 192;
+  surface([p(crossMin, alongMin, z), p(ridge, alongMin, peak), p(ridge, alongMax, peak), p(crossMin, alongMax, z)], roofColor, region);
+  surface([p(ridge, alongMin, peak), p(crossMax, alongMin, z), p(crossMax, alongMax, z), p(ridge, alongMax, peak)], roofColor, region);
+  for (const along of [alongMin, alongMax]) {
+    surface([p(crossMin, along, z), p(crossMax, along, z), p(ridge, along, peak)], bay.stall ? roofColor : [0.88, 0.78, 0.64], bay.stall ? 320 : 128);
+    if (!bay.stall) {
+      const depth = along === alongMin ? -0.012 : 0.012;
+      surface([p(crossMin, along + depth, z), p(crossMin + 0.15, along + depth, z), p(ridge + 0.04, along + depth, peak), p(ridge - 0.10, along + depth, peak)], [0.28, 0.17, 0.11]);
+      surface([p(crossMax - 0.15, along + depth, z), p(crossMax, along + depth, z), p(ridge + 0.10, along + depth, peak), p(ridge - 0.04, along + depth, peak)], [0.28, 0.17, 0.11]);
+    }
+  }
+  if (!bay.stall) {
+    for (const cross of [crossMin, crossMax]) {
+      surface([p(cross, alongMin, z), p(cross, alongMax, z), p(cross, alongMax, z - 0.16), p(cross, alongMin, z - 0.16)], [0.30, 0.19, 0.12]);
+    }
+    surface([p(ridge - 0.09, alongMin, peak - 0.02), p(ridge + 0.09, alongMin, peak - 0.02), p(ridge + 0.09, alongMax, peak - 0.02), p(ridge - 0.09, alongMax, peak - 0.02)], [0.64, 0.30, 0.20]);
+  }
+}
+
 // Repeated ~3 m bays use the same plaster, dark timber, window and roof trim
 // throughout the market and quay. Sloping braces make the colombage legible
 // on every exposed side, including the south tram street.
@@ -381,6 +413,11 @@ function articulateAlsatianFacades(b: FacadeBox, ground: number, surface: Surfac
       surface([point(left, bottom, depth), point(right, bottom, depth), point(right, top, depth), point(left, top, depth)], color, region);
     };
     const timber = [0.25, 0.15, 0.10];
+    const ledge = (bottom: number, top: number, depth: number, color: number[]) => {
+      panel(0, length, bottom, top, depth, color);
+      surface([point(0, top, 0.02), point(length, top, 0.02), point(length, top, depth), point(0, top, depth)], color);
+      surface([point(0, bottom, 0.02), point(length, bottom, 0.02), point(length, bottom, depth), point(0, bottom, depth)], color);
+    };
     const plaster = [[1, 0.94, 0.81], [0.92, 0.79, 0.66], [0.86, 0.91, 0.80]];
     for (let bay = 0; bay < bays; bay++) {
       const start = bay * span, end = (bay + 1) * span;
@@ -389,8 +426,22 @@ function articulateAlsatianFacades(b: FacadeBox, ground: number, surface: Surfac
         const z = floor * 3.2;
         panel(start, start + 0.14, z, Math.min(z + 3.2, b.height), 0.07, timber);
         const center = (start + end) / 2;
-        if (floor === 0 && bay % 3 === 1) {
-          panel(center - 0.56, center + 0.56, z, z + 2.35, 0.09, [0.43, 0.30, 0.21], 64);
+        if (floor === 0) {
+          // Recessed door or display bay within a visible timber pilaster,
+          // lintel, lower kick panel and stone sill. Keep all trim <= 0.22 m.
+          panel(start + 0.18, end - 0.18, 0.10, 2.60, 0.10, timber);
+          const door = bay % 3 === 1;
+          if (door) {
+            panel(center - 0.56, center + 0.56, 0.02, 2.30, 0.12, [0.62, 0.49, 0.36], 64);
+            panel(center - 0.08, center + 0.08, 1.0, 1.14, 0.17, [0.70, 0.51, 0.23]);
+          } else {
+            panel(start + 0.36, end - 0.36, 0.78, 2.28, 0.12, [0.92, 0.97, 1], 576);
+            panel(start + 0.34, end - 0.34, 0.18, 0.75, 0.14, [0.62, 0.49, 0.36], 64);
+            panel(start + 0.25, end - 0.25, 0.69, 0.79, 0.20, [0.66, 0.59, 0.49]);
+          }
+          panel(start + 0.18, start + 0.34, 0.1, 2.60, 0.18, timber);
+          panel(end - 0.34, end - 0.18, 0.1, 2.60, 0.18, timber);
+          panel(start + 0.18, end - 0.18, 2.38, 2.60, 0.18, [0.46, 0.29, 0.17]);
         } else {
           panel(center - 0.64, center + 0.64, z + 0.82, z + 2.36, 0.09, [1, 1, 1], 576);
           panel(center - 0.73, center + 0.73, z + 0.73, z + 0.85, 0.15, timber);
@@ -411,6 +462,8 @@ function articulateAlsatianFacades(b: FacadeBox, ground: number, surface: Surfac
       panel(0, length, z, z + 0.16, 0.08, timber);
     }
     panel(length - 0.14, length, 0, b.height, 0.08, timber);
+    ledge(2.77, 2.94, 0.20, [0.62, 0.52, 0.40]);
+    ledge(b.height - 0.23, b.height - 0.06, 0.18, [0.56, 0.41, 0.29]);
   }
 }
 
@@ -423,13 +476,16 @@ export function withAlsatianCourtyardProps(mesh: BuildingMeshData): BuildingMesh
 
   const surface = (points: number[][], color: number[], region?: number) => {
     for (const point of points) verts.push(...point, ...color, 1);
-    if (region === undefined) uvs.push(...Array(8).fill(-1));
+    if (region === undefined) uvs.push(...Array(points.length * 2).fill(-1));
     else {
       const lo = (region + 0.5) / 2048, hi = (region + 63.5) / 2048;
-      uvs.push(lo, 63.5 / 2048, hi, 63.5 / 2048, hi, 0.5 / 2048, lo, 0.5 / 2048);
+      uvs.push(lo, 63.5 / 2048, hi, 63.5 / 2048);
+      if (points.length === 3) uvs.push((lo + hi) / 2, 0.5 / 2048);
+      else uvs.push(hi, 0.5 / 2048, lo, 0.5 / 2048);
     }
-    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    base += 4;
+    indices.push(base, base + 1, base + 2);
+    if (points.length === 4) indices.push(base, base + 2, base + 3);
+    base += points.length;
   };
   const box = (x: number, y: number, w: number, d: number, bottom: number, top: number, color: number[]) => {
     const corners = [[x, y], [x + w, y], [x + w, y + d], [x, y + d]];
@@ -476,27 +532,15 @@ export function withAlsatianCourtyardProps(mesh: BuildingMeshData): BuildingMesh
     base += 6;
   };
 
-  for (const [i, bounds] of MARKET_BUILDINGS.entries()) {
-    const stall = i >= 3 && i <= 5;
-    const w = bounds.maxX - bounds.minX, d = bounds.maxY - bounds.minY;
-    const longX = w >= d;
-    const sections = stall || i === 2 ? 1 : Math.max(1, Math.round(Math.max(w, d) / 10));
-    for (let section = 0; section < sections; section++) {
-      const width = longX ? w / sections : w, depth = longX ? d : d / sections;
-      const cx = bounds.minX + width * (longX ? section + 0.5 : 0.5);
-      const cy = bounds.minY + depth * (longX ? 0.5 : section + 0.5);
-      const peak = stall ? 0.8 : Math.min(5, Math.max(2.2, width * 0.42));
-      pushPitchedCap(cx, cy, width, depth, z0 + bounds.height,
-        peak, stall ? [[1, 0.92, 0.86], [0.80, 0.92, 0.74], [0.90, 0.75, 0.95]][i - 3] : [1, 0.88, 0.78],
-        stall ? 0.157 : 0.095, stall ? 0.186 : 0.124);
-    }
+  for (const [i, bays] of MARKET_ROOF_BAYS.entries()) {
+    for (const [section, bay] of bays.entries()) roofBay(bay, z0, surface, i + section);
   }
   // Lantern attached to the kiosk corner, keeping the pedestrian lane clear.
   const kiosk = MARKET_BUILDINGS[2];
   const lanternX = kiosk.maxX - 0.5, lanternY = kiosk.minY;
   box(lanternX, lanternY - 0.18, 0.12, 0.18, 2.2, 2.35, [0.21, 0.18, 0.16]);
-  box(lanternX - 0.08, lanternY - 0.28, 0.28, 0.28, 1.85, 2.2, [0.95, 0.76, 0.37]);
-  pushPitchedCap(lanternX + 0.06, lanternY - 0.14, 0.36, 0.36, z0 + 2.2, 0.15, [0.45, 0.34, 0.23]);
+  box(lanternX - 0.05, lanternY - 0.18, 0.22, 0.18, 1.85, 2.2, [0.95, 0.76, 0.37]);
+  pushPitchedCap(lanternX + 0.06, lanternY - 0.09, 0.26, 0.26, z0 + 2.2, 0.15, [0.45, 0.34, 0.23]);
 
   const stalls = MARKET_BUILDINGS.slice(3, 6).map((box, i) => ({
     x: box.minX, y: box.maxY, width: box.maxX - box.minX, depth: box.maxY - box.minY,
@@ -563,13 +607,16 @@ export function withMarketQuay(mesh: BuildingMeshData, atlas?: AtlasRemapSpec): 
   let base = mesh.vertexCount + adjacent.vertexCount;
   const quad = (points: number[][], color: number[], region?: number) => {
     for (const point of points) verts.push(...point, ...color, 1);
-    if (region === undefined) uvs.push(...Array(8).fill(-1));
+    if (region === undefined) uvs.push(...Array(points.length * 2).fill(-1));
     else {
       const lo = (region + 0.5) / 2048, hi = (region + 63.5) / 2048;
-      uvs.push(lo, 63.5 / 2048, hi, 63.5 / 2048, hi, 0.5 / 2048, lo, 0.5 / 2048);
+      uvs.push(lo, 63.5 / 2048, hi, 63.5 / 2048);
+      if (points.length === 3) uvs.push((lo + hi) / 2, 0.5 / 2048);
+      else uvs.push(hi, 0.5 / 2048, lo, 0.5 / 2048);
     }
-    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    base += 4;
+    indices.push(base, base + 1, base + 2);
+    if (points.length === 4) indices.push(base, base + 2, base + 3);
+    base += points.length;
   };
 
   const { water, farLand } = MARKET_QUAY;
@@ -590,7 +637,7 @@ export function withMarketQuay(mesh: BuildingMeshData, atlas?: AtlasRemapSpec): 
   const floor = z0 - water.dropMeters - MARKET_WADE_DEPTH;
   const deepFloor = z0 - water.dropMeters - MARKET_DEEP_DEPTH;
   for (const [bank, direction] of [[water.minX, 1], [water.maxX, -1]]) {
-    const rampEnd = bank + direction * access.rampMeters;
+    const rampEnd = direction > 0 ? MARKET_CANAL_ACCESS_RECTS[0].maxX : MARKET_CANAL_ACCESS_RECTS[1].minX;
     const shelfEnd = direction > 0 ? MARKET_SHALLOWS[0].maxX : MARKET_SHALLOWS[1].minX;
     const stone = [0.66, 0.58, 0.48];
     for (const [bottom, top] of [[water.minY, MARKET_BRIDGE.minY], [MARKET_BRIDGE.maxY, access.minY], [access.maxY, water.maxY]]) {
@@ -603,7 +650,7 @@ export function withMarketQuay(mesh: BuildingMeshData, atlas?: AtlasRemapSpec): 
     quad([[rampEnd, access.minY, floor], [shelfEnd, access.minY, floor], [shelfEnd, access.maxY, floor], [rampEnd, access.maxY, floor]], [0.57, 0.50, 0.43], 256);
     // Close the vertical edges of the sloped access bay.
     for (const y of [access.minY, access.maxY]) {
-      quad([[bank, y, z0], [rampEnd, y, floor], [rampEnd, y, floor], [bank, y, floor]], stone, 0);
+      quad([[bank, y, z0], [rampEnd, y, floor], [bank, y, floor]], stone, 0);
     }
     quad([[bank, MARKET_BRIDGE.minY, floor], [shelfEnd, MARKET_BRIDGE.minY, floor], [shelfEnd, MARKET_BRIDGE.maxY, floor], [bank, MARKET_BRIDGE.maxY, floor]], [0.57, 0.50, 0.43], 256);
     quad([[shelfEnd, water.minY, floor], [shelfEnd, water.maxY, floor], [shelfEnd, water.maxY, deepFloor], [shelfEnd, water.minY, deepFloor]], [0.45, 0.42, 0.36], 0);
@@ -621,19 +668,8 @@ export function withMarketQuay(mesh: BuildingMeshData, atlas?: AtlasRemapSpec): 
     quad([[bridge.minX, edge, z0 - 0.3], [bridge.maxX, edge, z0 - 0.3], [bridge.maxX, edge, z0], [bridge.minX, edge, z0]], [0.57, 0.48, 0.38], 0);
   }
 
-  for (const bounds of MARKET_QUAY_BUILDINGS) {
-    const { minX: left, maxX: right, minY: bottom, maxY: top } = bounds;
-    const roof = z0 + bounds.height;
-    const ridge = (left + right) / 2, peak = roof + 4.8;
-    quad([[left, bottom, roof], [ridge, bottom, peak], [ridge, top, peak], [left, top, roof]], [0.92, 0.79, 0.68], 192);
-    quad([[ridge, bottom, peak], [right, bottom, roof], [right, top, roof], [ridge, top, peak]], [0.92, 0.79, 0.68], 192);
-    for (const end of [bottom, top]) {
-      const triangle = [[left, end, roof], [right, end, roof], [ridge, end, peak]];
-      for (const point of triangle) verts.push(...point, 0.85, 0.78, 0.64, 1);
-      uvs.push(...Array(6).fill(-1));
-      indices.push(base, base + 1, base + 2);
-      base += 3;
-    }
+  for (const [i, bounds] of MARKET_QUAY_BUILDINGS.entries()) {
+    for (const [section, bay] of MARKET_QUAY_ROOF_BAYS[i].entries()) roofBay(bay, z0, quad, i + section + 8);
     articulateAlsatianFacades(bounds, z0, quad);
   }
 

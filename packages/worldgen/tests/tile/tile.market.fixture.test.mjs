@@ -11,6 +11,7 @@ import {
   MARKET_QUAY,
   MARKET_QUAY_BLOCK_CENTER,
   MARKET_QUAY_BUILDINGS, MARKET_ROADS, MARKET_RAILS, MARKET_TRAM_GAUGE, MARKET_BRIDGE, MARKET_WORLD_BOUNDS,
+  MARKET_ROOF_BAYS, MARKET_QUAY_ROOF_BAYS, MARKET_FACADE_PROJECTION_METERS, MARKET_CANAL_ACCESS_RECTS, MARKET_CANAL_ACCESS,
   MARKET_BUILDINGS,
   STRASBOURG_MARKET_COURTYARD_GEOJSON,
 } from '../../src/tile/tile.market.fixture.mjs';
@@ -86,5 +87,34 @@ test('shared road and rail layout connects the south bridge without intersecting
   for (const road of MARKET_ROADS) for (const building of [...MARKET_BUILDINGS, ...MARKET_QUAY_BUILDINGS]) {
     assert.ok(road.maxX <= building.minX || road.minX >= building.maxX ||
       road.maxY <= building.minY || road.minY >= building.maxY, 'street must not overlap a building footprint');
+  }
+});
+
+test('roof profiles vary ridge axes and rises within the decoded footprint envelope', () => {
+  const profiles = [...MARKET_ROOF_BAYS, ...MARKET_QUAY_ROOF_BAYS];
+  const buildings = [...MARKET_BUILDINGS, ...MARKET_QUAY_BUILDINGS];
+  assert.equal(profiles.length, buildings.length);
+  const roofAxes = new Set(), rises = new Set();
+  for (const [i, bays] of profiles.entries()) {
+    const b = buildings[i];
+    assert.ok(bays.length >= 1);
+    for (const bay of bays) {
+      roofAxes.add(bay.ridgeAxis);
+      rises.add(bay.rise);
+      assert.equal(bay.baseHeight, b.height);
+      assert.ok(bay.eave <= MARKET_FACADE_PROJECTION_METERS);
+      assert.ok(bay.minX >= b.minX - MARKET_FACADE_PROJECTION_METERS && bay.maxX <= b.maxX + MARKET_FACADE_PROJECTION_METERS);
+      assert.ok(bay.minY >= b.minY - MARKET_FACADE_PROJECTION_METERS && bay.maxY <= b.maxY + MARKET_FACADE_PROJECTION_METERS);
+      assert.ok(bay.ridgeFraction >= 0.44 && bay.ridgeFraction <= 0.56);
+    }
+  }
+  assert.equal(roofAxes.size, 2);
+  assert.ok(rises.size >= 5);
+  assert.ok(MARKET_ROOF_BAYS[7].length > 1);
+  assert.equal(MARKET_CANAL_ACCESS_RECTS.length, 2);
+  for (const rect of MARKET_CANAL_ACCESS_RECTS) {
+    assert.ok(Math.abs(rect.maxX - rect.minX - MARKET_CANAL_ACCESS.rampMeters) < 1e-9);
+    assert.equal(rect.minY, MARKET_CANAL_ACCESS.minY);
+    assert.equal(rect.maxY, MARKET_CANAL_ACCESS.maxY);
   }
 });

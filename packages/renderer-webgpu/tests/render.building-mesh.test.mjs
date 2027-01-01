@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMarketCourtyardManifest, buildMarketQuayManifest, MARKET_QUAY, MARKET_BRIDGE, MARKET_ROADS, MARKET_RAILS, MARKET_QUAY_BUILDINGS } from '../../worldgen/src/tile/tile.market.fixture.mjs';
+import { buildMarketCourtyardManifest, buildMarketQuayManifest, MARKET_QUAY, MARKET_BRIDGE, MARKET_ROADS, MARKET_RAILS, MARKET_QUAY_BUILDINGS, MARKET_ROOF_BAYS, MARKET_QUAY_ROOF_BAYS } from '../../worldgen/src/tile/tile.market.fixture.mjs';
 import {
   buildBuildingMesh,
   buildPlayerMarkerVertices,
@@ -232,4 +232,32 @@ test('street surfaces and twin rail heads match the exact shared metre rectangle
     assert.ok(same({ minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }, MARKET_QUAY_BUILDINGS[index]));
     offset += building.vertices.length * 7;
   }
+});
+
+test('actual mesh includes each shared roof ridge, recessed floor and bridge without index overflow', () => {
+  const raw = buildBuildingMesh(buildMarketCourtyardManifest());
+  const market = withAlsatianCourtyardProps(withCobblestonePlaza(raw, 6, 12));
+  const quay = withMarketQuay(market);
+  const ground = -raw.halfExtentMeters[2];
+  for (const bay of [...MARKET_ROOF_BAYS, ...MARKET_QUAY_ROOF_BAYS].flat()) {
+    const swap = bay.ridgeAxis === 'x';
+    const cross = swap ? bay.minY + (bay.maxY - bay.minY) * bay.ridgeFraction : bay.minX + (bay.maxX - bay.minX) * bay.ridgeFraction;
+    const point = swap ? [bay.minX, cross, ground + bay.baseHeight + bay.rise] : [cross, bay.minY, ground + bay.baseHeight + bay.rise];
+    let found = false;
+    for (let i = 0; i < quay.vertexData.length; i += 7) {
+      if (point.every((v, axis) => Math.abs(v - quay.vertexData[i + axis]) < 0.00002)) { found = true; break; }
+    }
+    assert.ok(found, 'shared roof ridge must be in mesh');
+  }
+  assert.ok(quay.indexData.every(i => i < quay.vertexCount));
+  assert.ok(quay.indexCount / 3 <= 60000, 'tile LOD0 budget');
+  let recessed = false, dryBridge = false;
+  for (let i = market.vertexData.length; i < quay.vertexData.length; i += 7) {
+    const [x,y,z] = quay.vertexData.slice(i,i+3);
+    if (x > MARKET_QUAY.water.minX && x < MARKET_QUAY.water.maxX) {
+      if (z < ground - 2.9) recessed = true;
+      if (y >= MARKET_BRIDGE.minY && y <= MARKET_BRIDGE.maxY && Math.abs(z-ground)<1e-6) dryBridge = true;
+    }
+  }
+  assert.ok(recessed && dryBridge);
 });

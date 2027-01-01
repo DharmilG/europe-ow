@@ -1,4 +1,4 @@
-import { MARKET_QUAY, MARKET_STALL_CENTERS, MARKET_MAP_TRANSFORM, MARKET_QUAY_PAVING, MARKET_SHALLOWS, MARKET_BRIDGE, MARKET_ROADS, MARKET_RAILS, MARKET_BUILDINGS, MARKET_QUAY_BUILDINGS } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
+import { MARKET_QUAY, MARKET_STALL_CENTERS, MARKET_MAP_TRANSFORM, MARKET_QUAY_PAVING, MARKET_SHALLOWS, MARKET_BRIDGE, MARKET_ROADS, MARKET_RAILS, MARKET_BUILDINGS, MARKET_QUAY_BUILDINGS, MARKET_CANAL_ACCESS_RECTS } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
 
 export interface MinimapMarker {
   id: string;
@@ -9,7 +9,7 @@ export interface MinimapMarker {
 }
 
 export interface MinimapArea {
-  kind: 'land' | 'water' | 'quay' | 'shallow' | 'road' | 'bridge' | 'rail' | 'building';
+  kind: 'land' | 'water' | 'quay' | 'shallow' | 'access' | 'road' | 'bridge' | 'rail' | 'building';
   label: string;
   left: number;
   top: number;
@@ -61,6 +61,7 @@ const AREAS = [
   mapArea('land', 'Opposite block', farLand),
   mapArea('water', 'Canal', water),
   ...MARKET_SHALLOWS.map((rect, i) => mapArea('shallow', i ? 'Opposite shallows' : 'Market shallows', rect)),
+  ...MARKET_CANAL_ACCESS_RECTS.map((rect, i) => mapArea('access', i ? 'Opposite canal access' : 'Market canal access', rect)),
   ...MARKET_QUAY_PAVING.map((rect, i) => mapArea('quay', i ? 'Opposite quay' : 'Market quay', rect)),
   ...MARKET_ROADS.map((rect, i) => mapArea('road', ['South tram street', 'Market quay street', 'Opposite quay street'][i], rect)),
   mapArea('bridge', 'South crossing', MARKET_BRIDGE),

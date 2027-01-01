@@ -43,3 +43,10 @@ export declare const MARKET_CANAL_ACCESS: Readonly<{ minY: number; maxY: number;
 export declare const MARKET_DEEP_DEPTH: number;
 export declare const MARKET_EYE_HEIGHT_METERS: number;
 export declare const MARKET_FACADE_PROJECTION_METERS: number;
+
+export declare const MARKET_CANAL_ACCESS_RECTS: ReadonlyArray<MarketRect>;
+export type MarketRoofBay = MarketRect & Readonly<{
+  baseHeight: number; rise: number; ridgeAxis: 'x' | 'y'; ridgeFraction: number; eave: number; stall: boolean;
+}>;
+export declare const MARKET_ROOF_BAYS: ReadonlyArray<ReadonlyArray<MarketRoofBay>>;
+export declare const MARKET_QUAY_ROOF_BAYS: ReadonlyArray<ReadonlyArray<MarketRoofBay>>;

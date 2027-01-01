@@ -166,3 +166,43 @@ export const MARKET_EYE_HEIGHT_METERS = 1.75;
 
 // Maximum street-level facade projection (stall counter depth).
 export const MARKET_FACADE_PROJECTION_METERS = 0.22;
+
+// The access rectangles also drive the minimap; grade and water depth
+// remain independent of the north-up plan transform.
+export const MARKET_CANAL_ACCESS_RECTS = Object.freeze([
+  Object.freeze({ minX: MARKET_QUAY.water.minX, maxX: MARKET_QUAY.water.minX + MARKET_CANAL_ACCESS.rampMeters,
+    minY: MARKET_CANAL_ACCESS.minY, maxY: MARKET_CANAL_ACCESS.maxY }),
+  Object.freeze({ minX: MARKET_QUAY.water.maxX - MARKET_CANAL_ACCESS.rampMeters, maxX: MARKET_QUAY.water.maxX,
+    minY: MARKET_CANAL_ACCESS.minY, maxY: MARKET_CANAL_ACCESS.maxY }),
+]);
+
+// Roof bays mirror narrow Strasbourg-style frontages without changing
+// the collision footprints. Eaves are confined to the reserved projection
+// envelope; alternate ridge directions and rises break the uniform skyline.
+function roofBays(bounds, index, stall = false, kiosk = false) {
+  const width = bounds.maxX - bounds.minX, depth = bounds.maxY - bounds.minY;
+  const longX = width >= depth;
+  const count = stall || kiosk ? 1 : Math.max(1, Math.round(Math.max(width, depth) / (index % 2 ? 8 : 10)));
+  const eave = stall ? 0.10 : [0.12, 0.18, 0.20][index % 3];
+  return Object.freeze(Array.from({ length: count }, (_, section) => {
+    const segmentX = longX ? width / count : width;
+    const segmentY = longX ? depth : depth / count;
+    const minX = bounds.minX + (longX ? section * segmentX : 0);
+    const minY = bounds.minY + (longX ? 0 : section * segmentY);
+    const maxX = minX + segmentX, maxY = minY + segmentY;
+    const ridgeAxis = stall ? 'y' : (index + section) % 3 === 0 ? 'x' : 'y';
+    const crossSpan = ridgeAxis === 'x' ? segmentY : segmentX;
+    const rise = stall ? 0.8 : kiosk ? 2.4 : Math.min(5.8, Math.max(2.8, crossSpan * [0.42, 0.50, 0.58][(index + section) % 3]));
+    return Object.freeze({
+      minX: minX - (minX === bounds.minX ? eave : 0),
+      maxX: maxX + (maxX >= bounds.maxX - 1e-8 ? eave : 0),
+      minY: minY - (minY === bounds.minY ? eave : 0),
+      maxY: maxY + (maxY >= bounds.maxY - 1e-8 ? eave : 0),
+      baseHeight: bounds.height, rise, ridgeAxis, ridgeFraction: [0.44, 0.5, 0.56][(index + section) % 3],
+      eave, stall,
+    });
+  }));
+}
+
+export const MARKET_ROOF_BAYS = Object.freeze(MARKET_BUILDINGS.map((b, i) => roofBays(b, i, i >= 3 && i <= 5, i === 2)));
+export const MARKET_QUAY_ROOF_BAYS = Object.freeze(MARKET_QUAY_BUILDINGS.map((b, i) => roofBays(b, i + 8)));
