@@ -19,7 +19,7 @@ function rectFeature(osmId, name, levels, minLon, minLat, maxLon, maxLat) {
 }
 
 // Synthetic Strasbourg-style square, not surveyed GIS. Metres: 4 x 3 m
-// vendor huts, 10?12 m deep perimeter houses, 3.2 m storeys and
+// vendor huts, 10 to 12 m deep perimeter houses, 3.2 m storeys and
 // clear pedestrian lanes of at least 4 m between the interior buildings.
 const layout = [
   [880001, 'South House A', 3, -19, -24, -4, -14],

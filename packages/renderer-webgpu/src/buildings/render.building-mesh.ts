@@ -238,8 +238,8 @@ export function buildPlayerMarkerVertices(
   x: number,
   y: number,
   z0: number,
-  radius = 1.2,
-  height = 3.2,
+  radius = 0.35,
+  height = 1.75,
 ): Float32Array<ArrayBuffer> {
   const z1 = z0 + height;
   return new Float32Array([
@@ -255,8 +255,8 @@ export function withPlayerMarker(
   mesh: BuildingMeshData,
   x: number,
   y: number,
-  radius = 1.2,
-  height = 3.2,
+  radius = 0.35,
+  height = 1.75,
 ): BuildingMeshData {
   const base = mesh.vertexCount;
   if (base + 5 > MAX_UINT16_INDEX + 1) fail('player marker exceeds u16 index space');
@@ -370,6 +370,25 @@ export function withAlsatianCourtyardProps(mesh: BuildingMeshData): BuildingMesh
   const indices: number[] = [];
   let base = mesh.vertexCount;
 
+  const surface = (points: number[][], color: number[], region?: number) => {
+    for (const point of points) verts.push(...point, ...color, 1);
+    if (region === undefined) uvs.push(...Array(8).fill(-1));
+    else {
+      const lo = (region + 0.5) / 2048, hi = (region + 63.5) / 2048;
+      uvs.push(lo, 63.5 / 2048, hi, 63.5 / 2048, hi, 0.5 / 2048, lo, 0.5 / 2048);
+    }
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    base += 4;
+  };
+  const box = (x: number, y: number, w: number, d: number, bottom: number, top: number, color: number[]) => {
+    const corners = [[x, y], [x + w, y], [x + w, y + d], [x, y + d]];
+    for (let i = 0; i < 4; i++) {
+      const a = corners[i], b = corners[(i + 1) % 4];
+      surface([[...a, z0 + bottom], [...b, z0 + bottom], [...b, z0 + top], [...a, z0 + top]], color);
+    }
+    surface(corners.map(p => [...p, z0 + top]), color);
+  };
+
   const pushPitchedCap = (
     cx: number,
     cy: number,
@@ -412,7 +431,12 @@ export function withAlsatianCourtyardProps(mesh: BuildingMeshData): BuildingMesh
       box.maxX - box.minX, box.maxY - box.minY, z0 + box.height,
       stall ? 0.8 : 2.8, [1, 0.92, 0.86], stall ? 0.157 : 0.095, stall ? 0.186 : 0.124);
   }
-  pushPitchedCap(3, -2, 0.8, 0.8, z0 + 1.8, 0.5, [0.98, 0.92, 0.78], 0.064, 0.092);
+  // Lantern attached to the kiosk corner, keeping the pedestrian lane clear.
+  const kiosk = MARKET_BUILDINGS[2];
+  const lanternX = kiosk.maxX - 0.5, lanternY = kiosk.minY;
+  box(lanternX, lanternY - 0.18, 0.12, 0.18, 2.2, 2.35, [0.21, 0.18, 0.16]);
+  box(lanternX - 0.08, lanternY - 0.28, 0.28, 0.28, 1.85, 2.2, [0.95, 0.76, 0.37]);
+  pushPitchedCap(lanternX + 0.06, lanternY - 0.14, 0.36, 0.36, z0 + 2.2, 0.15, [0.45, 0.34, 0.23]);
 
   const stalls = MARKET_BUILDINGS.slice(3, 6).map((box, i) => ({
     x: box.minX, y: box.maxY, width: box.maxX - box.minX, depth: box.maxY - box.minY,
@@ -420,6 +444,9 @@ export function withAlsatianCourtyardProps(mesh: BuildingMeshData): BuildingMesh
     trim: [[0.55, 0.25, 0.15], [0.72, 0.49, 0.19], [0.38, 0.18, 0.32]][i],
   }));
   for (const stall of stalls) {
+    // Projecting counter and shelf; they remain within the player's collision radius.
+    box(stall.x + 0.25, stall.y, stall.width - 0.5, 0.22, 0.85, 1.05, stall.trim);
+    box(stall.x - 0.22, stall.y - stall.depth + 0.25, 0.22, stall.depth - 0.5, 0.85, 1.05, stall.trim);
     for (const west of [true, false]) {
       const faceLength = west ? stall.depth : stall.width;
       const quad = (left: number, right: number, bottom: number, top: number, depth: number, color: number[], region?: number) => {
@@ -446,7 +473,35 @@ export function withAlsatianCourtyardProps(mesh: BuildingMeshData): BuildingMesh
         quad(left + 0.2, left + 0.7, 0.85, 2.05, 0.08, [0.16, 0.24, 0.32]);
         quad(left + 0.35, left + 0.45, 0.85, 2.05, 0.1, stall.trim);
       }
-      quad(faceLength / 2 - 0.9, faceLength / 2 + 0.9, 2.25, 3.25, 0.08, [1, 1, 1], stall.sign);
+      quad(faceLength / 2 - 0.9, faceLength / 2 + 0.9, 2.45, 2.95, 0.08, [1, 1, 1], stall.sign);
+    }
+  }
+
+  // Street-facing plaster bays, timber mullions, and window atlas panels.
+  // Each storey has a human-size 1.1 x 1.45 m window, repeated every ~3 m.
+  for (const i of [0, 1, 6, 7]) {
+    const b = MARKET_BUILDINGS[i];
+    const vertical = i === 6;
+    const inward = i === 7 ? -1 : 1;
+    const length = vertical ? b.maxY - b.minY : b.maxX - b.minX;
+    const bays = Math.floor(length / 3);
+    const span = length / bays;
+    const panel = (left: number, right: number, bottom: number, top: number, depth: number, color: number[], region?: number) => {
+      const point = (u: number, z: number) => vertical
+        ? [b.maxX + depth, b.minY + u, z0 + z]
+        : [b.minX + u, (inward > 0 ? b.maxY : b.minY) + inward * depth, z0 + z];
+      surface([point(left, bottom), point(right, bottom), point(right, top), point(left, top)], color, region);
+    };
+    panel(0, length, 0, b.height, 0.02, [1, 1, 1], 128);
+    for (let floor = 0; floor < Math.round(b.height / 3.2); floor++) {
+      const z = floor * 3.2;
+      panel(0, length, z, z + 0.14, 0.08, [0.38, 0.24, 0.16], 64);
+      for (let bay = 0; bay < bays; bay++) {
+        const center = (bay + 0.5) * span;
+        panel(bay * span, bay * span + 0.14, z, z + 3.2, 0.07, [0.48, 0.32, 0.22], 64);
+        panel(center - 0.62, center + 0.62, z + 0.85, z + 2.4, 0.09, [1, 1, 1], 576);
+        panel(center - 0.72, center + 0.72, z + 0.79, z + 0.88, 0.16, [0.43, 0.31, 0.22]);
+      }
     }
   }
 

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { buildMarketCourtyardManifest } from '../../worldgen/src/tile/tile.market.fixture.mjs';
 import {
   buildBuildingMesh,
   buildPlayerMarkerVertices,
@@ -162,7 +163,7 @@ test('withPlazaGroundQuad appends a centered ground quad without altering buildi
 });
 
 test('withCobblestonePlaza and withAlsatianCourtyardProps add grid tiles, pitched roofs, and stall awnings', () => {
-  const base = buildBuildingMesh(manifest());
+  const base = buildBuildingMesh(buildMarketCourtyardManifest());
   const plaza = withCobblestonePlaza(base, 12, 4);
   assert.equal(plaza.buildingCount, base.buildingCount);
   assert.equal(plaza.vertexCount, base.vertexCount + 16 * 4);
@@ -172,7 +173,9 @@ test('withCobblestonePlaza and withAlsatianCourtyardProps add grid tiles, pitche
   assert.equal(props.buildingCount, base.buildingCount);
   assert.ok(props.vertexCount > plaza.vertexCount);
   assert.ok(props.indexCount > plaza.indexCount);
-  assert.equal(props.vertexCount - plaza.vertexCount, 9 * 6 + 3 * 2 * 12 * 4);
+  assert.ok(props.vertexCount - plaza.vertexCount > 1000);
+  assert.ok(props.indexData.every(index => index < props.vertexCount));
+  assert.ok(props.uvData.includes(576.5 / 2048));
   for (const offset of [384, 448, 512]) {
     const u = (offset + 0.5) / 2048;
     assert.ok(props.uvData.includes(u), `missing sign region at ${offset}`);

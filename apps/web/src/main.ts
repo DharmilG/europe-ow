@@ -303,7 +303,7 @@ export async function bootPackScene(
     if (spawnMinimap) renderMinimapMarkers(spawnMinimap, spawnX, spawnY);
     const rawMesh = buildBuildingMesh(sceneManifest, options.atlas?.summary);
     const baseWithPlaza = options.useCourtyard
-      ? withAlsatianCourtyardProps(withCobblestonePlaza(rawMesh, 12, 4))
+      ? withAlsatianCourtyardProps(withCobblestonePlaza(rawMesh, 6, 12))
       : rawMesh;
     const avatarBaseVertex = baseWithPlaza.vertexCount;
     const mesh = options.useCourtyard
@@ -360,7 +360,7 @@ export async function bootPackScene(
     const status = document.createElement('p');
     status.className = 'pack-scene pack-scene-ready';
     const scenePrefix = `${mesh.buildingCount} buildings · ${mesh.vertexCount} vertices drawn via ${BUILDING_PASS_NAME} (pack ${summary.packId}, ${rangeSummary}; atlas ${atlasBinding.mode}).`;
-    const sceneHint = 'Drag to orbit · wheel to zoom · WASD/Arrows move ? Shift sprint · C toggle POV/overview · double-click or R resets.';
+    const sceneHint = 'Drag to orbit · wheel to zoom · WASD/Arrows move \u00b7 Shift sprint · C toggle POV/overview · double-click or R resets.';
     const renderSceneStatus = (panText: string, mode = 'overview') => {
       status.textContent = `${scenePrefix} ${panText} · view ${mode}. ${sceneHint}`;
     };

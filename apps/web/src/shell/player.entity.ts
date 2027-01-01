@@ -48,10 +48,10 @@ export function minClearanceMeters(
 export function findCourtyardSpawn(colliders = COURTYARD_COLLIDERS, bounds = DEFAULT_COURTYARD_BOUNDS) {
   const clearance = (x: number, y: number) => Math.min(bounds - Math.abs(x), bounds - Math.abs(y), minClearanceMeters(x, y, colliders));
   // Prefer the open west lane, then search deterministically if the fixture changes.
-  if (clearance(-15, 2) >= 4) return { x: -15, y: 2, azimuthDeg: -118 };
+  if (clearance(-15, 2) >= 4) return { x: -15, y: 2, azimuthDeg: 165 };
   for (let x = -bounds; x <= bounds; x += 1) {
     for (let y = -bounds; y <= bounds; y += 1) {
-      if (clearance(x, y) >= 4) return { x, y, azimuthDeg: -118 };
+      if (clearance(x, y) >= 4) return { x, y, azimuthDeg: 165 };
     }
   }
   throw new Error('courtyard has no spawn with 4m clearance');

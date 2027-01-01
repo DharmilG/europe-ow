@@ -173,7 +173,20 @@ function paintSign(region, label, background) {
   }
 }
 
+function paintWindow(region) {
+  const timber = hex('#6b4f3a');
+  const glass = hex('#3a4a58');
+  const shutter = hex('#76726c');
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 64; x++) {
+      const frame = x < 3 || x > 60 || y < 3 || y > 60 || Math.abs(x - 32) < 2 || Math.abs(y - 32) < 2;
+      setPx(region.x + x, region.y + y, frame ? timber : x < 13 || x > 50 ? shutter : glass);
+    }
+  }
+}
+
 const painters = new Map([
+  ['window-shutter', paintWindow],
   ['trim-brick', paintBrick],
   ['trim-timber', paintTimber],
   ['plaster-cream', paintPlaster],

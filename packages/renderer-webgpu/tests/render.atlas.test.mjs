@@ -180,6 +180,9 @@ test('decodeAtlasImage inflates the committed PNG and guards HTTP/stream failure
     assert.ok(Array.from({ length: 60 }, (_, i) => px(x + i + 2, 22)).some(color => color.join(',') === '242,230,207,255'));
   }
 
+  assert.equal(px(580, 10)[3], 255); // shutter panel
+  assert.notDeepEqual(px(580, 10), px(598, 10));
+
   const missingFetch = async () => ({ ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) });
   await assert.rejects(
     () => decodeAtlasImage('https://example.invalid/nope.png', missingFetch),
