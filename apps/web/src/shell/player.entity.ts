@@ -156,11 +156,12 @@ export function computeWalkBob(
     mode?: 'pov' | 'overview';
     amplitude?: number;
     cycleMeters?: number;
+    speed?: number;
   } = {},
 ): number {
   if (!options.active || options.mode !== 'pov') return 0;
   const accum = Number.isFinite(stepAccum) ? stepAccum : 0;
-  const amplitude = options.amplitude ?? 0.25;
+  const amplitude = (options.amplitude ?? 0.25) * Math.min(1, Math.max(0, (options.speed ?? 5) / 5));
   const cycleMeters = options.cycleMeters ?? 3.2;
   if (cycleMeters <= 0 || amplitude === 0) return 0;
   const value = Math.sin((accum / cycleMeters) * Math.PI * 2) * amplitude;

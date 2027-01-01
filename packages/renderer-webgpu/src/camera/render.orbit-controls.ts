@@ -26,7 +26,7 @@ export interface OrbitControlsHandle {
 
 export function attachBuildingOrbitControls(
   canvas: HTMLCanvasElement,
-  redraw: (orbit: CameraOrbit, viewMode: CameraViewMode) => void | { targetX: number; targetY: number },
+  redraw: (orbit: CameraOrbit, viewMode: CameraViewMode, dt: number) => void | { targetX: number; targetY: number },
   options: {
     initialOrbit?: Partial<CameraOrbit> | null;
     initialViewMode?: CameraViewMode;
@@ -45,6 +45,17 @@ export function attachBuildingOrbitControls(
   let activePointer: number | null = null;
   let lastX = 0;
   let lastY = 0;
+  const held = new Map<string, { right: number; forward: number }>();
+  let rightVelocity = 0;
+  let forwardVelocity = 0;
+  let lastFrame: number | undefined;
+  const clearMovement = () => {
+    const wasMoving = held.size > 0 || rightVelocity !== 0 || forwardVelocity !== 0;
+    held.clear();
+    rightVelocity = forwardVelocity = 0;
+    lastFrame = undefined;
+    if (wasMoving) schedule();
+  };
 
   if (canvas.style) canvas.style.touchAction = 'none';
   if (canvas.tabIndex < 0) canvas.tabIndex = 0;
@@ -52,18 +63,36 @@ export function attachBuildingOrbitControls(
   const schedule = () => {
     if (destroyed || pending) return;
     pending = true;
-    const run = () => {
+    const run = (timestamp = 0) => {
       pending = false;
       if (destroyed) return;
       redrawCount++;
+      const dt = lastFrame === undefined ? 1 / 60 : Math.max(0, Math.min(0.05, (timestamp - lastFrame) / 1000));
+      lastFrame = timestamp;
+      let right = 0, forward = 0;
+      for (const action of held.values()) {
+        right += action.right;
+        forward += action.forward;
+      }
+      right = Math.sign(right);
+      forward = Math.sign(forward);
+      const magnitude = Math.hypot(right, forward);
+      const targetRight = magnitude ? 5 * right / magnitude : 0;
+      const targetForward = magnitude ? 5 * forward / magnitude : 0;
+      const blend = 1 - Math.exp(-dt * (magnitude ? 12 : 18));
+      rightVelocity += (targetRight - rightVelocity) * blend;
+      forwardVelocity += (targetForward - forwardVelocity) * blend;
+      if (!magnitude && Math.hypot(rightVelocity, forwardVelocity) < 0.025) rightVelocity = forwardVelocity = 0;
+      if (rightVelocity || forwardVelocity) current = panOrbitRelative(current, rightVelocity * dt, forwardVelocity * dt);
       const fraction = settling > 0 ? 1 / settling : 1;
       displayed = { ...current, azimuthDeg: displayed.azimuthDeg + (current.azimuthDeg - displayed.azimuthDeg) * fraction };
       if (viewMode === 'pov') displayed.pitchDeg = (previousPitch + ((current.pitchDeg ?? 4) - previousPitch) * fraction);
       previousPitch = displayed.pitchDeg ?? 4;
-      const resolved = redraw({ ...displayed }, viewMode);
+      const resolved = redraw({ ...displayed }, viewMode, dt);
       if (resolved) current = { ...current, ...resolved };
       if (settling > 0) settling--;
-      if (settling > 0) schedule();
+      if (typeof requestAnimationFrame === 'function' && (settling > 0 || held.size > 0 || rightVelocity || forwardVelocity)) schedule();
+      else lastFrame = undefined;
     };
     if (typeof requestAnimationFrame === 'function') {
       rafId = requestAnimationFrame(run);
@@ -120,12 +149,6 @@ export function attachBuildingOrbitControls(
     schedule();
   };
 
-  const panRelative = (rightStep: number, forwardStep: number) => {
-    if (destroyed) return;
-    current = panOrbitRelative(current, rightStep, forwardStep);
-    schedule();
-  };
-
   const reset = () => {
     if (destroyed) return;
     current = viewMode === 'pov' ? { ...initial } : resetOrbit();
@@ -151,13 +174,20 @@ export function attachBuildingOrbitControls(
     const action = resolveCameraKeyAction(key, event.target as { tagName?: string; isContentEditable?: boolean } | null);
     if (!action) return;
     event.preventDefault();
+    if (event.repeat && action.type !== 'pan') return;
     if (action.type === 'reset') reset();
     else if (action.type === 'toggle-camera') toggleViewMode();
     else if (action.type === 'yaw') {
       current = normalizeOrbit({ ...current, azimuthDeg: current.azimuthDeg + action.deltaDeg });
       if (viewMode === 'pov') settling = 4;
       schedule();
-    } else panRelative(action.right, action.forward);
+    } else {
+      held.set(event.key.toLowerCase(), action);
+      schedule();
+    }
+  };
+  const onKeyUp = (event: KeyboardEvent) => {
+    if (held.delete(event.key.toLowerCase())) schedule();
   };
 
   const keyTarget: Pick<EventTarget, 'addEventListener' | 'removeEventListener'> =
@@ -170,6 +200,9 @@ export function attachBuildingOrbitControls(
   canvas.addEventListener('wheel', onWheel, { passive: false });
   canvas.addEventListener('dblclick', onDoubleClick);
   keyTarget.addEventListener('keydown', onKeyDown as EventListener);
+  keyTarget.addEventListener('keyup', onKeyUp as EventListener);
+  keyTarget.addEventListener('blur', clearMovement);
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', clearMovement);
 
   return {
     getOrbit: () => ({ ...current }),
@@ -191,6 +224,9 @@ export function attachBuildingOrbitControls(
       canvas.removeEventListener('wheel', onWheel);
       canvas.removeEventListener('dblclick', onDoubleClick);
       keyTarget.removeEventListener('keydown', onKeyDown as EventListener);
+      keyTarget.removeEventListener('keyup', onKeyUp as EventListener);
+      keyTarget.removeEventListener('blur', clearMovement);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', clearMovement);
     },
     get redrawCount() {
       return redrawCount;

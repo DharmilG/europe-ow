@@ -53,3 +53,35 @@ test('POV yaw settles in four input-triggered frames then stops', () => {
     delete globalThis.cancelAnimationFrame;
   }
 });
+
+test('held movement accelerates without key repeats, decays on release and clears on blur', () => {
+  const canvas = new EventTarget();
+  canvas.style = {};
+  const frames = [];
+  let now = 0;
+  const positions = [];
+  globalThis.requestAnimationFrame = callback => (frames.push(callback), frames.length);
+  globalThis.cancelAnimationFrame = () => {};
+  const frame = () => frames.shift()(now += 16.667);
+  const key = (type, value) => {
+    const event = new Event(type, { cancelable: true });
+    Object.defineProperty(event, 'key', { value });
+    canvas.dispatchEvent(event);
+  };
+  try {
+    const controls = attachBuildingOrbitControls(canvas, orbit => { positions.push(orbit.targetX ?? 0); }, { initialOrbit: { azimuthDeg: 0 } });
+    key('keydown', 'w');
+    for (let i = 0; i < 60; i++) frame();
+    assert.ok(positions.at(-1) < -4 && positions.at(-1) > -5);
+    key('keyup', 'w');
+    for (let i = 0; frames.length && i < 90; i++) frame();
+    assert.equal(frames.length, 0);
+    key('keydown', 'ArrowUp'); frame();
+    canvas.dispatchEvent(new Event('blur')); frame();
+    assert.equal(frames.length, 0);
+    controls.destroy();
+  } finally {
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+  }
+});

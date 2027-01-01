@@ -363,7 +363,7 @@ export async function bootPackScene(
     let player = createPlayerState(spawnX, spawnY);
     let orbitControls: OrbitControlsHandle | null = null;
     if (canvas) {
-      orbitControls = attachBuildingOrbitControls(canvas, (orbit, viewMode) => {
+      orbitControls = attachBuildingOrbitControls(canvas, (orbit, viewMode, dt) => {
         try {
           let bobOffset = 0;
           if (options.useCourtyard) {
@@ -374,7 +374,7 @@ export async function bootPackScene(
               colliders: COURTYARD_COLLIDERS,
             });
             player = moved.state;
-            bobOffset = computeWalkBob(player.stepAccum, { active: moved.moved, mode: viewMode });
+            bobOffset = computeWalkBob(player.stepAccum, { active: moved.moved, mode: viewMode, speed: Math.hypot(player.vx, player.vy) / Math.max(dt, 0.001) });
             updatePlayerMarkerVertices(
               device,
               pass,

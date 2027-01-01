@@ -49,3 +49,13 @@ test('computeWalkBob is active only while moving in pov mode', () => {
   assert.ok(Math.abs(computeWalkBob(0.8, { active: true, mode: 'pov', amplitude: 0.25, cycleMeters: 3.2 }) - 0.25) < 1e-6);
   assert.ok(Math.abs(computeWalkBob(2.4, { active: true, mode: 'pov', amplitude: 0.25, cycleMeters: 3.2 }) + 0.25) < 1e-6);
 });
+
+test('small held-key steps slide along a wall and bob scales with speed', () => {
+  const box = { minX: 2, maxX: 5, minY: -5, maxY: 5 };
+  let player = createPlayerState(1.2, 0);
+  for (let i = 0; i < 20; i++) player = stepPlayer(player, { dx: 0.05, dy: 0.05, colliders: [box] }).state;
+  assert.ok(Math.abs(player.x - 1.2) < 1e-6);
+  assert.ok(player.y > 0.9);
+  assert.equal(computeWalkBob(0.8, { active: true, mode: 'pov', speed: 0 }), 0);
+  assert.ok(Math.abs(computeWalkBob(0.8, { active: true, mode: 'pov', speed: 2.5 }) - 0.125) < 1e-6);
+});
