@@ -102,9 +102,19 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    E/W/C input changed the camera target and view, with HTTP 206 and
    the 5-running / 4-pending status retained. GPU fallback reports
    3-running / 6-pending. No final art or runtime milestone is approved.
-   Still gated: stall facade/signage identity, final art/LUT approval,
-   live portal traversal/audio runtime, em++ WASM sim loop, and live
-   multi-tile .pbf streaming (see §6).
+   Stage 33 (2027-01-01) adds held WASD/Arrow camera-relative velocity
+   acceleration and damping, AABB sliding, speed-scaled walk bob,
+   blur/visibility clearing and automatic idle RAF shutdown. Procedural
+   lane-facing Alsatian facades and registered atlas signage distinguish
+   Bretzel, Bakery, and Wine. The proximity-based preview trade session
+   routes E/F/Q to item-specific stock, prices and feedback in the
+   existing prompt and save-delta preview. Headless Edge verified both
+   game/debug modes with HTTP 206, 479 mesh vertices, nine atlas regions,
+   GPU status 5 running / 4 pending and fallback 3 running / 6 pending;
+   a held-key walk followed by bakery purchase and sale kept the
+   collision-resolved target synchronized and the save delta valid.
+   Still gated: final art/LUT approval, live portal traversal/audio
+   runtime, em++ WASM sim loop, and live multi-tile .pbf streaming (see §6).
 
 ## 1. Architecture
 

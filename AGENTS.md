@@ -71,10 +71,17 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    camera targets, adds clamped pointer pitch and four-frame input-only
    yaw/pitch settling (Q/E outside stall reach, J/L also available),
    excludes the avatar from POV draws, and caps the central kiosk with
-   a procedural terracotta roof. Beyond that, real slice content stays
-   gated until separately approved: stall facade/signage identity,
-   final art/LUT approval, live traversal/audio runtime, em++ WASM sim
-   loop, and live multi-tile .pbf streaming.
+   a procedural terracotta roof; Stage 33 (2027-01-01): held WASD/Arrow
+   input accelerates and damps camera-relative velocity, slides against
+   fixture AABBs, scales walk bob by resolved speed, and stops RAF at
+   idle (clears on blur/visibility change). Procedural Alsatian stall
+   facades and registered atlas signage distinguish Bretzel, Bakery,
+   and Wine; a proximity-based preview session routes E/F/Q trades
+   through item-specific stock, prices and feedback in the existing
+   prompt and save-delta preview. Beyond that, real slice content stays
+   gated until separately approved: final art/LUT approval, live
+   portal/audio runtime, em++ WASM sim loop, and live multi-tile .pbf
+   streaming.
 2. **No numeric folder prefixes** (`01-`, `02-` … are banned). Folders use
    explicit role names only.
 3. **File naming — explicit role suffixes, no monolithic dumps:**
