@@ -86,10 +86,20 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    and shared decoded bounds for collisions, trade reach, minimap and
    roofs. Procedural window shutters, timber/plaster bays, projecting
    counters, a kiosk lantern, denser cobbles and human-scale avatar
-   improve street sightlines. Beyond that, real slice content stays
-   gated until separately approved: final art/LUT approval, live
-   portal/audio runtime, em++ WASM sim loop, and live multi-tile .pbf
-   streaming.
+   improve street sightlines. Stage 35 (2027-01-02): the smoke scene
+   keeps the eight market buildings and adds a three-building adjacent
+   block across a 14 m canal, stone banks, a 4 m near-quay paving strip
+   and 6 m opposite quay. The planar water path in
+   `world.surface.wgsl` uploads the registered `water-retro` LUT and
+   shares camera/depth with the building pass; static tint bands
+   suggest calm sky reflection with no displacement or idle redraws.
+   Player-circle bounds use the shared dry near-land rectangle and
+   slide along the bank; the existing minimap projects water, both
+   quays and bank proximity. HTTP 206, the two HUD toggles and
+   non-looping idle behavior are preserved. Beyond that, real slice
+   content stays gated until separately approved: player rig, NPC
+   schedules/traffic, real multi-tile .osm.pbf streaming, em++ WASM
+   sim loop, final art/LUT approval and live portal/audio runtime.
 2. **No numeric folder prefixes** (`01-`, `02-` … are banned). Folders use
    explicit role names only.
 3. **File naming — explicit role suffixes, no monolithic dumps:**

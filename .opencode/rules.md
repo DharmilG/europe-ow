@@ -128,8 +128,26 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    regions, 5 running / 4 pending on SwiftShader and 3 running / 6
    pending on fallback. Live walk/sprint and C toggles retain HTTP
    206 and stop redraws after release.
-   Still gated: final art/LUT approval, live portal traversal/audio
-   runtime, em++ WASM sim loop, and live multi-tile .pbf streaming (see §6).
+   Stage 35 (2027-01-02) keeps the eight-building market fixture and
+   adds an independently quantized three-building adjacent block across
+   a synthetic 14 m canal. A 4 m near-quay paving strip, 6 m opposite
+   quay and masonry retaining faces share the original ground datum.
+   The optional depth-tested `world.surface.wgsl` canal entry points
+   upload the four registered `water-retro` LUT colours. Flat triangles
+   and static world-space tint bands suggest calm sky reflection;
+   no geometric waves, clock input or autonomous redraws are added.
+   The existing player preview uses radius-inset bounds on the shared
+   near-land rectangle, preserves bank sliding and syncs the water and
+   quay areas into the existing minimap. Both game/debug Edge dumps
+   report HTTP 206, 11 buildings, 3957 mesh vertices, 10 atlas regions,
+   5 running / 4 pending on SwiftShader and 3 running / 6 pending on
+   fallback. A live held sprint reached the bank at x=39.6 m, slid
+   along it and settled at redraw 162 after release; C toggles retained
+   the same target and pass. The two HUD toggles and binding-free clear
+   entry points are preserved.
+   Still gated: player rig, NPC schedules/traffic, real multi-tile
+   .osm.pbf streaming, em++ WASM sim loop, final art/LUT approval and
+   live portal traversal/audio runtime (see section 6).
 
 ## 1. Architecture
 
