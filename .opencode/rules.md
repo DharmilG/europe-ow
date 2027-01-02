@@ -194,9 +194,37 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    at redraw 213. C toggled above-water overview and submerged POV at
    the same target. The two HUD toggles and input-only redraw contract
    are preserved.
-   Still gated: player rig, NPC schedules/traffic, real multi-tile
-   .osm.pbf streaming, em++ WASM sim loop, final art/LUT approval and
-   live portal traversal/audio runtime (see section 6).
+   Stage 38 (2027-01-02) uses an unwrapped distance cadence with
+   continuous periodic heel and recovery curves, speed damping on
+   release, and no airborne gait. Space queues one dry jump edge with
+   0.10 s coyote grace, 0.12 s jump buffer, 4.8 m/s impulse and
+   14 m/s^2 gravity; resolved terrain/elevation drives water state,
+   landing compression decays, and RAF only continues until settled.
+   Roof soffits and fascia return to decoded walls, ridge caps conform
+   to slopes, projecting cornices, door frames and sills have closed
+   returns, and road, curb, sleeper and rail faces reach support grade.
+   All registered atlas strips have an extruded one-texel inner gutter;
+   decoded and procedural UVs and water sample guarded interior centers.
+   The anti-peek padding and tile index/triangle budgets remain intact.
+   A second north footbridge, independently quantized two-building
+   secondary square, seated tram stop/shelter and extended rails bring
+   the synthetic world to three linked blocks and 13 buildings. The
+   shared map covers 31 areas and four markers. A proximity-gated
+   secondary-hall hook evaluates the existing frint portal without
+   moving the player. Three NPC schedule tables and two lane samples
+   use a deterministic preview minute, advancing only on the opt-in
+   debug step (15 minutes per click); no live actor runtime is approved.
+   All four headless Edge game/debug dumps report HTTP 206, 40863 mesh
+   vertices, 13 buildings, 11 atlas regions, SwiftShader 5 running /
+   4 pending and fallback 3 running / 6 pending. Live jump traced
+   peak 0.71 m and settled at redraw 23 after landing; a separate
+   sprint reached submerged (42.6, -13.9), elevation -2.95 m, and
+   stopped at redraw 188. C toggles kept the same target. Debug world
+   step advanced minute 480 to 495 with redraw count zero. Existing
+   minimap/currency toggles and input-only redraws remain intact.
+   Still gated: em++ WASM sim loop, final art/LUT approval, live
+   multi-tile .osm.pbf streaming, player rig, live NPC schedules/traffic
+   and live portal traversal/audio runtime (see section 6).
 
 ## 1. Architecture
 

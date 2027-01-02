@@ -123,10 +123,22 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    the Strasbourg-style silhouettes; two access rectangles join the
    same minimap world transform (26 areas, four markers). HTTP 206,
    existing HUD toggles and non-looping idle behavior remain intact.
+   Stage 38 (2027-01-02): unwrapped distance cadence, smooth periodic
+   heel strikes and damped gait speed eliminate phase-reset hitches.
+   Space is a dry-ground jump edge (0.10 s coyote grace, 0.12 s buffer,
+   4.8 m/s impulse, 14 m/s^2 gravity); airborne gait is suppressed,
+   landing compression decays and RAF stops when settled. Roof soffits,
+   ridge caps, cornices, doors and sleepers have seated return faces;
+   registered atlas regions extrude a one-texel gutter and sample
+   guarded interior texel centers, including water. A north footbridge,
+   two secondary houses and a tram platform/shelter extend the shared
+   world frame to three connected blocks, 13 buildings and 31 minimap
+   areas. A read-only proximity-gated frint hook and three NPC schedules
+   plus two traffic/tram lane samples use an opt-in 15-minute debug
+   preview step, with no autonomous clock, actor runtime or HUD toggle.
    Beyond that, real slice content stays gated until separately approved:
-   player rig, NPC
-   schedules/traffic, real multi-tile .osm.pbf streaming, em++ WASM
-   sim loop, final art/LUT approval and live portal/audio runtime.
+   em++ WASM sim loop, final art/LUT approval, live multi-tile .osm.pbf
+   streaming, player rig, live NPC/traffic and live portal/audio runtime.
 2. **No numeric folder prefixes** (`01-`, `02-` … are banned). Folders use
    explicit role names only.
 3. **File naming — explicit role suffixes, no monolithic dumps:**
