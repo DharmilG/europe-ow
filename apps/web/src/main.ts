@@ -52,6 +52,7 @@ import {
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-pass.js';
 import {
   computeGait,
+  playerMotionActive,
   CANAL_COLLIDERS,
   COURTYARD_SPAWN,
   createPlayerState,
@@ -332,6 +333,8 @@ export async function bootPackScene(
       root.dataset.waterLut = 'water-retro';
       root.dataset.playerWater = 'dry';
       root.dataset.cameraWater = 'dry';
+      root.dataset.playerGrounded = 'true';
+      root.dataset.playerElevation = '0.00';
       root.dataset.tramTracks = String(MARKET_RAILS.length);
       root.dataset.roadLanes = String(MARKET_ROADS.length);
     }
@@ -391,7 +394,7 @@ export async function bootPackScene(
     const status = document.createElement('p');
     status.className = 'pack-scene pack-scene-ready';
     const scenePrefix = `${mesh.buildingCount} buildings · ${mesh.vertexCount} vertices drawn via ${BUILDING_PASS_NAME} (pack ${summary.packId}, ${rangeSummary}; atlas ${atlasBinding.mode}).${waterSurface ? ' Calm canal (water-retro).' : ''}`;
-    const sceneHint = 'Drag to orbit · wheel to zoom · WASD/Arrows move \u00b7 Shift sprint · C toggle POV/overview · double-click or R resets.';
+    const sceneHint = 'Drag to orbit · wheel to zoom · WASD/Arrows move \u00b7 Shift sprint · Space jump · C toggle POV/overview · double-click or R resets.';
     const renderSceneStatus = (panText: string, mode = 'overview') => {
       status.textContent = `${scenePrefix} ${panText} · view ${mode}. ${sceneHint}`;
     };
@@ -400,7 +403,7 @@ export async function bootPackScene(
     let player = createPlayerState(spawnX, spawnY);
     let orbitControls: OrbitControlsHandle | null = null;
     if (canvas) {
-      orbitControls = attachBuildingOrbitControls(canvas, (orbit, viewMode, dt) => {
+      orbitControls = attachBuildingOrbitControls(canvas, (orbit, viewMode, dt, jumpPressed) => {
         try {
           let gait = computeGait(0, 0, viewMode);
           if (options.useCourtyard) {
@@ -410,21 +413,24 @@ export async function bootPackScene(
               bounds: CANAL_WALKABLE_BOUNDS,
               canal: true,
               colliders: CANAL_COLLIDERS,
+              dt, jumpPressed,
             });
             player = moved.state;
             root.dataset.playerWater = player.submerged ? 'submerged' : player.inWater ? 'wading' : 'dry';
             root.dataset.cameraWater = viewMode === 'pov' ? root.dataset.playerWater : 'dry';
-            gait = computeGait(player.stepAccum, moved.moved ? Math.hypot(player.vx, player.vy) / Math.max(dt, 0.001) : 0, viewMode);
+            root.dataset.playerGrounded = String(player.grounded);
+            root.dataset.playerElevation = player.elevation.toFixed(2);
+            gait = computeGait(player.stepAccum, player.gaitSpeed, viewMode, !player.grounded, player.landingCompression);
             updatePlayerMarkerVertices(
               device,
               pass,
               avatarBaseVertex,
               player.x,
               player.y,
-              -mesh.halfExtentMeters[2] + 0.05 + player.groundOffset,
+              -mesh.halfExtentMeters[2] + 0.05 + player.elevation,
             );
           }
-          const resolvedOrbit = options.useCourtyard ? { ...orbit, targetX: player.x, targetY: player.y, groundOffset: player.groundOffset, waterlineOffset: player.inWater ? -MARKET_QUAY.water.dropMeters : undefined, ...gait } : orbit;
+          const resolvedOrbit = options.useCourtyard ? { ...orbit, targetX: player.x, targetY: player.y, groundOffset: player.elevation, waterlineOffset: player.inWater ? -MARKET_QUAY.water.dropMeters : undefined, ...gait } : orbit;
           drawBuildingPass(device, context, pass, resolvedOrbit, viewMode);
           root.dataset.orbitRedraws = String(orbitControls?.redrawCount ?? 0);
           root.dataset.orbitTarget = `${player.x.toFixed(1)},${player.y.toFixed(1)}`;
@@ -433,7 +439,7 @@ export async function bootPackScene(
           if (minimap) renderMinimapMarkers(minimap, player.x, player.y, player.submerged ? 'submerged' : player.inWater ? 'wading' : 'dry');
           publishStall(player.x, player.y);
           renderSceneStatus(formatCameraPan({ targetX: player.x, targetY: player.y }), viewMode);
-          if (options.useCourtyard) return { targetX: player.x, targetY: player.y };
+          if (options.useCourtyard) return { targetX: player.x, targetY: player.y, continueAnimation: playerMotionActive(player) };
         } catch {
           root.dataset.webgpuPass = 'failed';
         }

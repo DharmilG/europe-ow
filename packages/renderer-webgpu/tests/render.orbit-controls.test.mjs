@@ -92,3 +92,41 @@ test('held movement accelerates without key repeats, decays on release and clear
     delete globalThis.cancelAnimationFrame;
   }
 });
+
+import { createPlayerState, stepPlayer, playerMotionActive } from '../../../apps/web/src/shell/player.entity.ts';
+
+test('Space drives finite jump and landing RAF frames and ignores repeated keydowns', () => {
+  const canvas = new EventTarget(); canvas.style = {};
+  const frames = [];
+  let now = 0, state = createPlayerState(), jumps = 0, peak = 0;
+  globalThis.requestAnimationFrame = callback => (frames.push(callback), frames.length);
+  globalThis.cancelAnimationFrame = () => {};
+  const key = repeat => {
+    const event = new Event('keydown', { cancelable: true });
+    Object.defineProperties(event, { key: { value: ' ' }, repeat: { value: repeat } });
+    canvas.dispatchEvent(event);
+  };
+  try {
+    const controls = attachBuildingOrbitControls(canvas, (orbit, mode, dt, jumpPressed) => {
+      jumps += Number(jumpPressed);
+      state = stepPlayer(state, { dx: 0, dy: 0, dt, jumpPressed }).state;
+      peak = Math.max(peak, state.elevation);
+      return { targetX: 0, targetY: 0, continueAnimation: playerMotionActive(state) };
+    }, { initialViewMode: 'pov' });
+    assert.equal(frames.length, 0);
+    assert.deepEqual(resolveCameraKeyAction(' '), { type: 'jump' });
+    assert.equal(resolveCameraKeyAction(' ', { tagName: 'INPUT' }), null);
+    key(false);
+    for (let i = 0; frames.length && i < 120; i++) {
+      if (i === 10) key(true);
+      frames.shift()(now += 16.667);
+    }
+    assert.equal(jumps, 1);
+    assert.ok(peak > 0.65);
+    assert.equal(state.grounded, true);
+    assert.equal(frames.length, 0);
+    controls.destroy();
+  } finally {
+    delete globalThis.requestAnimationFrame; delete globalThis.cancelAnimationFrame;
+  }
+});

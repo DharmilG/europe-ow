@@ -70,6 +70,7 @@ const WHEEL_ZOOM_PER_DELTA = 0.001;
 
 export type CameraKeyAction =
   | { type: 'sprint' }
+  | { type: 'jump' }
   | { type: 'reset' }
   | { type: 'toggle-camera' }
   | { type: 'yaw'; deltaDeg: number }
@@ -84,6 +85,7 @@ export function resolveCameraKeyAction(
     return null;
   }
   if (key === 'Shift') return { type: 'sprint' };
+  if (key === ' ' || key === 'Spacebar') return { type: 'jump' };
   if (key === 'r' || key === 'R' || key === '0') return { type: 'reset' };
   if (key === 'c' || key === 'C') return { type: 'toggle-camera' };
   if (key === 'w' || key === 'W' || key === 'ArrowUp') return { type: 'pan', right: 0, forward: DEFAULT_PAN_STEP };
@@ -172,7 +174,7 @@ export function normalizeOrbit(raw?: Partial<CameraOrbit> | null): CameraOrbit {
     ...(targetX !== 0 ? { targetX } : {}),
     ...(targetY !== 0 ? { targetY } : {}),
     ...(bobOffset !== 0 ? { bobOffset } : {}),
-    ...(raw?.groundOffset ? { groundOffset: clamp(pick(raw.groundOffset, 0), -4, 0) } : {}),
+    ...(raw?.groundOffset ? { groundOffset: clamp(pick(raw.groundOffset, 0), -4, 2) } : {}),
     ...(raw?.waterlineOffset !== undefined ? { waterlineOffset: clamp(pick(raw.waterlineOffset, 0), -4, 0) } : {}),
     ...(raw?.swayOffset ? { swayOffset: clamp(pick(raw.swayOffset, 0), -0.15, 0.15) } : {}),
     ...(raw?.gaitPitchDeg ? { gaitPitchDeg: clamp(pick(raw.gaitPitchDeg, 0), -3, 3) } : {}),

@@ -26,7 +26,7 @@ export interface OrbitControlsHandle {
 
 export function attachBuildingOrbitControls(
   canvas: HTMLCanvasElement,
-  redraw: (orbit: CameraOrbit, viewMode: CameraViewMode, dt: number) => void | { targetX: number; targetY: number },
+  redraw: (orbit: CameraOrbit, viewMode: CameraViewMode, dt: number, jumpPressed: boolean) => void | { targetX: number; targetY: number; continueAnimation?: boolean },
   options: {
     initialOrbit?: Partial<CameraOrbit> | null;
     initialViewMode?: CameraViewMode;
@@ -50,10 +50,12 @@ export function attachBuildingOrbitControls(
   let rightVelocity = 0;
   let forwardVelocity = 0;
   let lastFrame: number | undefined;
+  let jumpPressed = false;
   const clearMovement = () => {
     const wasMoving = held.size > 0 || rightVelocity !== 0 || forwardVelocity !== 0;
     held.clear();
     sprintKeys.clear();
+    jumpPressed = false;
     rightVelocity = forwardVelocity = 0;
     lastFrame = undefined;
     if (wasMoving) schedule();
@@ -91,10 +93,12 @@ export function attachBuildingOrbitControls(
       displayed = { ...current, azimuthDeg: displayed.azimuthDeg + (current.azimuthDeg - displayed.azimuthDeg) * fraction };
       if (viewMode === 'pov') displayed.pitchDeg = (previousPitch + ((current.pitchDeg ?? 4) - previousPitch) * fraction);
       previousPitch = displayed.pitchDeg ?? 4;
-      const resolved = redraw({ ...displayed }, viewMode, dt);
-      if (resolved) current = { ...current, ...resolved };
+      const requestedJump = jumpPressed;
+      jumpPressed = false;
+      const resolved = redraw({ ...displayed }, viewMode, dt, requestedJump);
+      if (resolved) current = { ...current, targetX: resolved.targetX, targetY: resolved.targetY };
       if (settling > 0) settling--;
-      if (typeof requestAnimationFrame === 'function' && (settling > 0 || held.size > 0 || rightVelocity || forwardVelocity)) schedule();
+      if (typeof requestAnimationFrame === 'function' && (settling > 0 || held.size > 0 || rightVelocity || forwardVelocity || resolved?.continueAnimation)) schedule();
       else lastFrame = undefined;
     };
     if (typeof requestAnimationFrame === 'function') {
@@ -181,6 +185,9 @@ export function attachBuildingOrbitControls(
     if (action.type === 'sprint') {
       sprintKeys.add(event.code || event.key);
       if (held.size) schedule();
+    } else if (action.type === 'jump') {
+      jumpPressed = true;
+      schedule();
     } else if (action.type === 'reset') reset();
     else if (action.type === 'toggle-camera') toggleViewMode();
     else if (action.type === 'yaw') {

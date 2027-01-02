@@ -19,6 +19,13 @@ export interface PlayerState {
   inWater: boolean;
   submerged: boolean;
   groundOffset: number;
+  elevation: number;
+  verticalVelocity: number;
+  grounded: boolean;
+  coyoteRemaining: number;
+  jumpBufferRemaining: number;
+  landingCompression: number;
+  gaitSpeed: number;
 }
 
 export interface PlayerStepResult {
@@ -114,7 +121,7 @@ export function createPlayerState(
   y = 0,
   radius = DEFAULT_PLAYER_RADIUS,
 ): PlayerState {
-  return { x, y, yawRad: 0, radius, vx: 0, vy: 0, stepAccum: 0, inWater: false, submerged: false, groundOffset: 0 };
+  return { x, y, yawRad: 0, radius, vx: 0, vy: 0, stepAccum: 0, inWater: false, submerged: false, groundOffset: 0, elevation: 0, verticalVelocity: 0, grounded: true, coyoteRemaining: 0.10, jumpBufferRemaining: 0, landingCompression: 0, gaitSpeed: 0 };
 }
 
 export function resolveCircleAabb(
@@ -214,6 +221,60 @@ export function sweepPlayerSlide(
   return { x, y, collided };
 }
 
+export const JUMP_COYOTE_SECONDS = 0.10;
+export const JUMP_BUFFER_SECONDS = 0.12;
+export const JUMP_GRAVITY = 14;
+export const JUMP_IMPULSE = 4.8;
+
+type VerticalMotion = Pick<PlayerState, 'elevation' | 'verticalVelocity' | 'grounded' |
+  'coyoteRemaining' | 'jumpBufferRemaining' | 'landingCompression'>;
+
+// A short input-driven preview step. Small ramp/curb height changes track
+// the ground, while a larger downward edge begins a gravity fall.
+export function advanceVerticalMotion(
+  state: VerticalMotion, floor: number, wetFloor: boolean, dt: number, jumpPressed = false,
+): VerticalMotion {
+  const elapsed = Math.max(0, Math.min(0.05, Number.isFinite(dt) ? dt : 0));
+  let { elevation, verticalVelocity, grounded, coyoteRemaining, jumpBufferRemaining, landingCompression } = state;
+  landingCompression *= Math.exp(-elapsed * 14);
+  if (landingCompression < 0.002) landingCompression = 0;
+  jumpBufferRemaining = jumpPressed ? JUMP_BUFFER_SECONDS : Math.max(0, jumpBufferRemaining - elapsed);
+  if (grounded && elevation - floor <= 0.30) {
+    elevation = floor;
+    coyoteRemaining = JUMP_COYOTE_SECONDS;
+  } else {
+    grounded = false;
+    coyoteRemaining = Math.max(0, coyoteRemaining - elapsed);
+  }
+  const launch = () => {
+    grounded = false;
+    verticalVelocity = JUMP_IMPULSE;
+    jumpBufferRemaining = coyoteRemaining = 0;
+    landingCompression = 0;
+  };
+  // Space is a dry-ground action; an airborne entry into water still
+  // falls to the resolved canal floor and uses the existing water drag.
+  if (wetFloor) jumpBufferRemaining = 0;
+  if (!wetFloor && jumpBufferRemaining > 0 && (grounded || coyoteRemaining > 0)) launch();
+  if (!grounded) {
+    verticalVelocity -= JUMP_GRAVITY * elapsed;
+    elevation += verticalVelocity * elapsed;
+    if (elevation <= floor && verticalVelocity <= 0) {
+      landingCompression = Math.min(0.11, -verticalVelocity * 0.022);
+      elevation = floor;
+      verticalVelocity = 0;
+      grounded = true;
+      coyoteRemaining = JUMP_COYOTE_SECONDS;
+      if (!wetFloor && jumpBufferRemaining > 0) launch();
+    }
+  }
+  return { elevation, verticalVelocity, grounded, coyoteRemaining, jumpBufferRemaining, landingCompression };
+}
+
+export function playerMotionActive(state: PlayerState): boolean {
+  return !state.grounded || state.jumpBufferRemaining > 0 || state.landingCompression > 0 || state.gaitSpeed > 0;
+}
+
 export function stepPlayer(
   state: PlayerState,
   options: {
@@ -223,6 +284,8 @@ export function stepPlayer(
     colliders?: ReadonlyArray<Aabb2D>;
     stepDistance?: number;
     canal?: boolean;
+    dt?: number;
+    jumpPressed?: boolean;
   },
 ): PlayerStepResult {
   const limit = options.canal ? 200 : Infinity;
@@ -239,7 +302,8 @@ export function stepPlayer(
   let ny = state.y;
   let collided = false;
   for (let i = 0; i < slices; i++) {
-    const damping = options.canal && canalGround(nx, ny).inWater ? 0.45 : 1;
+    const wet = options.canal && canalGround(nx, ny).inWater && (state.grounded || state.elevation < -MARKET_QUAY.water.dropMeters);
+    const damping = wet ? 0.45 : 1;
     const sx = dx / slices * damping, sy = dy / slices * damping;
     if (options.canal) {
       const resolved = sweepPlayerSlide(nx, ny, sx, sy, state.radius, colliders);
@@ -277,30 +341,43 @@ export function stepPlayer(
   const dist = Math.hypot(movedX, movedY);
   const moved = dist > 1e-4;
   const yawRad = moved ? Math.atan2(movedY, movedX) : state.yawRad;
-  let stepAccum = state.stepAccum + dist;
-  const stepTriggered = stepAccum >= stepDistance;
-  if (stepTriggered) stepAccum %= stepDistance;
-
   const ground = options.canal ? canalGround(nx, ny) : { inWater: false, submerged: false, groundOffset: 0 };
+  const elapsed = typeof options.dt === 'number' && Number.isFinite(options.dt) ? Math.max(0, Math.min(0.05, options.dt)) : 0;
+  const vertical = options.dt === undefined
+    ? { elevation: ground.groundOffset, verticalVelocity: 0, grounded: true, coyoteRemaining: JUMP_COYOTE_SECONDS,
+        jumpBufferRemaining: 0, landingCompression: 0 }
+    : advanceVerticalMotion(state, ground.groundOffset, ground.inWater, elapsed, options.jumpPressed);
+  // The actual feet and eye determine water state, including midair entry.
+  const inWater = ground.inWater && vertical.elevation < -MARKET_QUAY.water.dropMeters;
+  const submerged = inWater && vertical.elevation + MARKET_EYE_HEIGHT_METERS < -MARKET_QUAY.water.dropMeters;
+  const stepAccum = state.stepAccum + (vertical.grounded ? dist : 0);
+  const stepTriggered = Math.floor(stepAccum / stepDistance) > Math.floor(state.stepAccum / stepDistance);
+  const speed = elapsed > 0 && vertical.grounded ? dist / elapsed : 0;
+  let gaitSpeed = state.gaitSpeed + (speed - state.gaitSpeed) * (1 - Math.exp(-elapsed * 16));
+  if (speed < 0.025 && gaitSpeed < 0.025) gaitSpeed = 0;
+
   return {
-    state: { x: nx, y: ny, yawRad, radius: state.radius, vx: movedX, vy: movedY, stepAccum, ...ground },
+    state: { ...state, x: nx, y: ny, yawRad, vx: movedX, vy: movedY, stepAccum,
+      ...ground, ...vertical, inWater, submerged, gaitSpeed },
     moved,
     collided,
     stepTriggered,
   };
 }
 
-// Distance-driven alternating footfalls: fast heel compression, slower recovery.
-export function computeGait(stepAccum: number, speed: number, mode: 'pov' | 'overview') {
-  const weight = mode === 'pov' ? Math.min(1, Math.max(0, speed / 5)) : 0;
+// The unwrapped distance accumulator never resets. Both the value and
+// slope of the periodic heel/recovery functions agree at each footfall.
+export function computeGait(stepAccum: number, speed: number, mode: 'pov' | 'overview', airborne = false, landingCompression = 0) {
+  const weight = mode === 'pov' && !airborne ? Math.min(1, Math.max(0, speed / 5)) : 0;
   const sprint = weight * Math.min(1, Math.max(0, (speed - 5) / 3));
-  const phase = ((stepAccum % 3.2) + 3.2) % 3.2 / 3.2;
-  const foot = (phase * 2) % 1;
-  const heel = Math.max(0, 1 - foot / 0.28) ** 2;
+  const phase = stepAccum / 3.2 * Math.PI * 2;
+  const heel = ((1 + Math.cos(phase * 2)) * 0.5) ** 6;
+  const recovery = (1 - Math.cos(phase * 2)) * 0.5;
+  const landing = mode === 'pov' && !airborne ? landingCompression : 0;
   return {
-    bobOffset: weight * (0.045 * Math.sin(Math.PI * foot) - (0.075 + sprint * 0.04) * heel),
-    swayOffset: weight * 0.035 * Math.sin(phase * Math.PI * 2),
-    gaitPitchDeg: weight * (-0.8 * heel + 0.3 * Math.sin(Math.PI * foot)),
+    bobOffset: weight * (0.045 * recovery - (0.075 + sprint * 0.04) * heel) - landing,
+    swayOffset: weight * 0.035 * Math.sin(phase),
+    gaitPitchDeg: weight * (-0.8 * heel + 0.3 * recovery),
     sprintFovDeg: sprint * 7,
   };
 }

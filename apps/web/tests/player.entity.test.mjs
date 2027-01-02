@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeGait,
+  advanceVerticalMotion, playerMotionActive,
   canalGround,
   CANAL_COLLIDERS,
   CANAL_WALKABLE_BOUNDS,
@@ -176,4 +177,54 @@ test('swept contacts stop tunnelling, slide tangentially and resolve perpendicul
   assert.ok(Math.abs(corner.y - 1.65) < 1e-6);
   const away = sweepPlayerSlide(corner.x, corner.y, -1, -1, 0.35, [vertical, horizontal]);
   assert.equal(away.collided, false);
+});
+
+test('unwrapped gait distance and periodic heel strike are continuous across former phase resets', () => {
+  let state = createPlayerState();
+  for (let i = 0; i < 180; i++) state = stepPlayer(state, { dx: 5 / 60, dy: 0, bounds: 100, dt: 1 / 60 }).state;
+  assert.ok(Math.abs(state.stepAccum - 15) < 1e-8);
+  for (const strike of [1.6, 3.2, 9.6, 16]) {
+    const left = computeGait(strike - 1e-5, 8, 'pov');
+    const right = computeGait(strike + 1e-5, 8, 'pov');
+    for (const key of Object.keys(left)) assert.ok(Math.abs(left[key] - right[key]) < 0.0001);
+  }
+  const previousSpeed = state.gaitSpeed;
+  state = stepPlayer(state, { dx: 0, dy: 0, dt: 1 / 60 }).state;
+  assert.ok(state.gaitSpeed > 0 && state.gaitSpeed < previousSpeed);
+  for (let i = 0; i < 60; i++) state = stepPlayer(state, { dx: 0, dy: 0, dt: 1 / 60 }).state;
+  assert.equal(playerMotionActive(state), false);
+  assert.equal(state.gaitSpeed, 0);
+});
+test('Space launches one dry jump, suppresses air gait, lands and settles', () => {
+  let state = createPlayerState();
+  let peak = 0, landed = false;
+  state = stepPlayer(state, { dx: 0, dy: 0, dt: 1 / 60, jumpPressed: true }).state;
+  assert.equal(state.grounded, false);
+  for (let i = 0; i < 100; i++) {
+    peak = Math.max(peak, state.elevation);
+    if (!state.grounded) assert.ok(Object.values(computeGait(state.stepAccum, 8, 'pov', true)).every(v => v === 0));
+    state = stepPlayer(state, { dx: 0, dy: 0, dt: 1 / 60 }).state;
+    landed ||= state.grounded && state.landingCompression > 0;
+  }
+  assert.ok(peak > 0.65 && peak < 1);
+  assert.ok(landed);
+  assert.equal(state.elevation, 0);
+  assert.equal(state.grounded, true);
+  assert.equal(playerMotionActive(state), false);
+});
+test('coyote grace and buffered landing launch while wet floors reject jump', () => {
+  const start = createPlayerState();
+  const fallen = advanceVerticalMotion(start, -1, false, 0.04);
+  assert.equal(fallen.grounded, false);
+  const late = advanceVerticalMotion(fallen, -1, false, 0.04, true);
+  assert.ok(late.verticalVelocity > 0);
+  const expired = advanceVerticalMotion(advanceVerticalMotion(fallen, -1, false, 0.05), -1, false, 0.05, true);
+  assert.ok(expired.verticalVelocity < 0);
+  const falling = { ...start, grounded: false, elevation: 0.05, verticalVelocity: -2, coyoteRemaining: 0 };
+  const buffered = advanceVerticalMotion(falling, 0, false, 0.04, true);
+  assert.equal(buffered.grounded, false);
+  assert.ok(buffered.verticalVelocity > 0);
+  const wet = advanceVerticalMotion({ ...start, elevation: -2.95 }, -2.95, true, 0.04, true);
+  assert.equal(wet.grounded, true);
+  assert.equal(wet.jumpBufferRemaining, 0);
 });
