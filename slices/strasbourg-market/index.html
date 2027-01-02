@@ -52,7 +52,7 @@
       const viewMode = resolveViewMode(window.location.search);
       host.dataset.viewMode = viewMode;
       document.body.classList.add(`mode-${viewMode}`);
-      bootShell(host, { wallet: { balanceMinorUnits: 2350, currency: 'EUR' } });
+      bootShell(host, { useBroglie:true, wallet: { balanceMinorUnits: 2350, currency: 'EUR' } });
       // WebGPU probe + clear pass: sets data-webgpu-state, draws one
       // clear-color frame when a device is available, else appends a
       // fallback note. Single-shot draw — no render loop.
@@ -80,6 +80,7 @@
       bootSnapshotPreview(host, {
         packSummary,
         portalSummary,
+        useBroglie:true,
         autoInspect: previewParam === 'snapshot',
       });
       bootMultiTilePreview(host);
@@ -94,7 +95,7 @@
         canvas,
         probe: gpuProbe,
         atlas: atlasLoaded,
-        useCourtyard: true,
+        useBroglie: true,
         manifestUrl: '../../packs/strasbourg-fixture/strasbourg-fix.frpak.meta.json',
         binaryUrl: '../../packs/strasbourg-fixture/strasbourg-fix.frpak',
       });

@@ -1,3 +1,6 @@
+import { BROGLIE_SPAWN, BROGLIE_RAILS, BROGLIE_ROADS, BROGLIE_ORIGIN, BROGLIE_BEARING, BROGLIE_CHALETS } from '../../../packages/worldgen/src/tile/tile.broglie.fixture.mjs';
+import { buildBroglieMesh } from '../../../packages/renderer-webgpu/src/buildings/render.broglie-mesh.js';
+import { createBroglieMovement } from './shell/player.broglie.js';
 import { createDoorSession } from './shell/door.session.js';
 import { createWorldPreview } from './shell/world.preview.js';
 import { MARKET_WORLD_BLOCKS, MARKET_WORLD_LINKS } from '../../../packages/worldgen/src/tile/tile.world.fixture.mjs';
@@ -26,6 +29,7 @@ import {
 import {
   formatMarketPrompt,
   nearestMarketStall,
+  BROGLIE_STALLS, MARKET_STALLS,
 } from './ui/market.action.js';
 import { createStallSession } from './shell/stall.session.js';
 import { formatCameraPan, formatPortalStatusLine } from './ui/readout.format.js';
@@ -37,7 +41,7 @@ import {
 import { resolveViewMode } from './shell/view.mode.js';
 import type { SliceViewMode } from './shell/view.mode.js';
 import { buildMarketCourtyardManifest, MARKET_QUAY, MARKET_SHALLOW_WIDTH, MARKET_ROADS, MARKET_RAILS } from '../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
-import { buildCourtyardMinimapMarkers } from './ui/minimap.markers.js';
+import { buildCourtyardMinimapMarkers, buildBroglieMinimapMarkers } from './ui/minimap.markers.js';
 import {
   buildBuildingMesh,
   withAlsatianCourtyardProps,
@@ -109,7 +113,7 @@ export function formatCurrency(view: WalletView): string {
  */
 export function bootShell(
   root: HTMLElement,
-  options: { hud?: HudToggles; wallet?: WalletView } = {},
+  options: { hud?: HudToggles; wallet?: WalletView; useBroglie?:boolean } = {},
 ): Required<HudToggles> {
   const hud = resolveHudToggles(options.hud);
   root.dataset.hudMinimap = String(hud.minimap);
@@ -118,9 +122,10 @@ export function bootShell(
     const minimap = document.createElement('div');
     minimap.className = 'minimap-widget';
     minimap.setAttribute('aria-label', 'Minimap');
-    renderMinimapMarkers(minimap, 0, 0);
+    renderMinimapMarkers(minimap, options.useBroglie?BROGLIE_SPAWN.x:0, options.useBroglie?BROGLIE_SPAWN.y:0, 'dry', options.useBroglie);
     root.appendChild(minimap);
   }
+  if(hud.minimap && options.useBroglie){const minimap=root.querySelector<HTMLElement>('.minimap-widget');if(minimap)renderMinimapMarkers(minimap,BROGLIE_SPAWN.x,BROGLIE_SPAWN.y,'dry',true,BROGLIE_SPAWN.azimuthDeg);}
   if (hud.currency && options.wallet) {
     const widget = document.createElement('output');
     widget.className = 'currency-widget';
@@ -220,6 +225,7 @@ const TILE_MANIFEST_CHUNK_ID = 'strasbourg:tile-manifest';
 
 export interface PackSceneResult {
   packId: string;
+  sceneName?:string;
   buildingCount: number;
   vertexCount: number;
   drew: boolean;
@@ -248,9 +254,16 @@ export async function loadPackBinary(url: string, expectedBytes: number): Promis
  * (building.surface.wgsl|failed). Never throws; every failure appends
  * exactly one explanatory line so the host page stays self-describing.
  */
-function renderMinimapMarkers(container: HTMLElement, targetX: number, targetY: number, waterState: 'dry' | 'wading' | 'submerged' = 'dry'): void {
-  const snapshot = buildCourtyardMinimapMarkers(targetX, targetY);
-  container.replaceChildren();
+function renderMinimapMarkers(container: HTMLElement, targetX: number, targetY: number, waterState: 'dry' | 'wading' | 'submerged' = 'dry', broglie=false, azimuthDeg=213): void {
+  const snapshot = broglie ? buildBroglieMinimapMarkers(targetX,targetY,azimuthDeg) : buildCourtyardMinimapMarkers(targetX, targetY);
+  // The static map is mounted once. Only the avatar dot changes on movement.
+  const map=broglie?'broglie':'courtyard';
+  if(container.dataset.map===map){
+    const player=snapshot.markers.find(m=>m.kind==='player');const dot=container.querySelector<HTMLElement>('.minimap-dot-player');
+    if(player&&dot){dot.style.left=`${player.nx*100}%`;dot.style.top=`${player.ny*100}%`;if(player.heading!==undefined)dot.style.setProperty('--heading',`${player.heading}deg`);}
+    container.dataset.nearWaterBank=String(snapshot.nearWaterBank);container.dataset.playerWater=waterState;container.dataset.nearStall=String(snapshot.nearBretzelStall);return;
+  }
+  container.dataset.map=map;container.replaceChildren();
   for (const area of snapshot.areas) {
     const region = document.createElement('span');
     region.className = 'minimap-area minimap-area-' + area.kind;
@@ -259,6 +272,7 @@ function renderMinimapMarkers(container: HTMLElement, targetX: number, targetY: 
     region.style.top = `${area.top * 100}%`;
     region.style.width = `${area.width * 100}%`;
     region.style.height = `${area.height * 100}%`;
+    if(area.clipPath)region.style.clipPath=area.clipPath;
     container.appendChild(region);
   }
   container.dataset.nearWaterBank = String(snapshot.nearWaterBank);
@@ -269,6 +283,7 @@ function renderMinimapMarkers(container: HTMLElement, targetX: number, targetY: 
     dot.title = marker.label;
     dot.style.left = `${marker.nx * 100}%`;
     dot.style.top = `${marker.ny * 100}%`;
+    if(marker.heading!==undefined)dot.style.setProperty('--heading',`${marker.heading}deg`);
     container.appendChild(dot);
   }
   container.dataset.nearStall = String(snapshot.nearBretzelStall);
@@ -283,6 +298,7 @@ export async function bootPackScene(
     probe?: DeviceProbeResult | null;
     atlas?: LoadedAtlas | null;
     useCourtyard?: boolean;
+    useBroglie?: boolean;
   },
 ): Promise<PackSceneResult | null> {
   const canvas = options.canvas ?? root.querySelector<HTMLCanvasElement>('canvas');
@@ -307,31 +323,34 @@ export async function bootPackScene(
       new TextDecoder().decode(manifestPayload),
     ) as FrtileManifestJson;
     const zstdDecoded = manifestChunk.codec === 'zstd';
+    const broglie=options.useBroglie===true, playable=broglie||options.useCourtyard;
+    const stalls=broglie?BROGLIE_STALLS:MARKET_STALLS;
     const sceneManifest = options.useCourtyard
       ? (buildMarketCourtyardManifest() as unknown as FrtileManifestJson)
       : manifest;
-    root.dataset.sceneSource = options.useCourtyard ? 'courtyard-8-quay-3-secondary-2' : 'strasbourg-fix';
-    const spawnX = options.useCourtyard ? COURTYARD_SPAWN.x : 0;
-    const spawnY = options.useCourtyard ? COURTYARD_SPAWN.y : 0;
-    const spawnAz = options.useCourtyard ? COURTYARD_SPAWN.azimuthDeg : -54;
+    root.dataset.sceneSource = broglie ? 'place-broglie-enu' : options.useCourtyard ? 'courtyard-8-quay-3-secondary-2' : 'strasbourg-fix';
+    const spawnX = broglie?BROGLIE_SPAWN.x:options.useCourtyard ? COURTYARD_SPAWN.x : 0;
+    const spawnY = broglie?BROGLIE_SPAWN.y:options.useCourtyard ? COURTYARD_SPAWN.y : 0;
+    const spawnAz = broglie?BROGLIE_SPAWN.azimuthDeg:options.useCourtyard ? COURTYARD_SPAWN.azimuthDeg : -54;
     const publishStall = (x: number, y: number) => {
-      const id = nearestMarketStall(x, y)?.id ?? '';
+      const id = nearestMarketStall(x, y,stalls)?.id ?? '';
       if (root.dataset.activeStall === id) return;
       root.dataset.activeStall = id;
       root.dispatchEvent(new Event('stall-proximity'));
     };
     publishStall(spawnX, spawnY);
     const spawnMinimap = root.querySelector<HTMLElement>('.minimap-widget');
-    if (spawnMinimap) renderMinimapMarkers(spawnMinimap, spawnX, spawnY);
+    if (spawnMinimap) renderMinimapMarkers(spawnMinimap, spawnX, spawnY,'dry',broglie,spawnAz);
     const rawMesh = buildBuildingMesh(sceneManifest, options.atlas?.summary);
-    const baseWithPlaza = options.useCourtyard
+    const baseWithPlaza = broglie?buildBroglieMesh():options.useCourtyard
       ? withMarketDoors(withMarketStreets(withMarketQuay(withAlsatianCourtyardProps(withCobblestonePlaza(rawMesh, 6, 12)), options.atlas?.summary)))
       : rawMesh;
     const avatarBaseVertex = baseWithPlaza.vertexCount;
-    const mesh = options.useCourtyard
+    const mesh = playable
       ? withPlayerMarker(baseWithPlaza, spawnX, spawnY)
       : baseWithPlaza;
     root.dataset.packScene = 'ready';
+    if(broglie){root.dataset.sceneVertices=String(baseWithPlaza.vertexCount);root.dataset.sceneTriangles=String(baseWithPlaza.indexCount/3);root.dataset.staticBatches='1';root.dataset.staticDraws='0';root.dataset.staticTriangles=String((baseWithPlaza.staticIndexCount??0)/3);root.dataset.doorDraws='0';root.dataset.broglieOrigin=`${BROGLIE_ORIGIN.lat},${BROGLIE_ORIGIN.lon}`;root.dataset.broglieBearing=String(BROGLIE_BEARING);root.dataset.chalets=String(BROGLIE_CHALETS.length);root.dataset.tramTracks=String(BROGLIE_RAILS.length);root.dataset.roadLanes=String(BROGLIE_ROADS.length);root.dataset.playerWater=root.dataset.cameraWater='dry';root.dataset.playerGrounded='true';root.dataset.playerElevation='0.12';root.dataset.sprintFov='0.00';}
     if (options.useCourtyard) {
       root.dataset.waterBank = String(MARKET_QUAY.water.minX);
       root.dataset.waterSurface = 'skipped';
@@ -346,12 +365,13 @@ export async function bootPackScene(
       root.dataset.roadLanes = String(MARKET_ROADS.length);
     }
 
-    const doors = options.useCourtyard ? createDoorSession() : null;
+    const doors = playable ? createDoorSession(broglie) : null;
+    const broglieMotion=broglie?createBroglieMovement(doors?.rawColliders()):null;
     const publishDoors = (x: number, y: number) => {
       if (!doors) return;
-      root.dataset.doorStates = JSON.stringify(doors.snapshot());
-      root.dataset.doorCount = String(Object.keys(doors.snapshot()).length);
-      root.dataset.doorRevision = String(doors.revision);
+      if(root.dataset.doorRevision!==String(doors.revision)){
+        const states=doors.snapshot();root.dataset.doorStates=JSON.stringify(states);root.dataset.doorCount=String(Object.keys(states).length);root.dataset.doorRevision=String(doors.revision);
+      }
       const near = doors.nearest(x, y)?.id ?? '';
       if (root.dataset.nearDoor !== near) {
         root.dataset.nearDoor = near;
@@ -402,10 +422,11 @@ export async function bootPackScene(
       const status = document.createElement('p');
       status.className = 'pack-scene pack-scene-skipped';
       status.textContent =
-        `Pack loaded (${mesh.buildingCount} buildings, ${mesh.vertexCount} vertices) via ${rangeSummary} — GPU unavailable, footprint draw skipped.`;
+        `Pack loaded (${broglie?'Place Broglie · ':''}${mesh.buildingCount} buildings, ${mesh.vertexCount} vertices) via ${rangeSummary} — GPU unavailable, footprint draw skipped.`;
       root.appendChild(status);
       return {
         packId: summary.packId,
+        sceneName: broglie?'Place Broglie':undefined,
         buildingCount: mesh.buildingCount,
         vertexCount: mesh.vertexCount,
         drew: false,
@@ -433,36 +454,39 @@ export async function bootPackScene(
       ? { ...MARKET_QUAY.water, shallowWidth: MARKET_SHALLOW_WIDTH, z: -mesh.halfExtentMeters[2] - MARKET_QUAY.water.dropMeters }
       : undefined;
     const pass = createBuildingPass(device, format, mesh, atlasBinding, waterSurface);
-    const initialViewMode = options.useCourtyard ? 'pov' : 'overview';
+    const initialViewMode = playable ? 'pov' : 'overview';
     drawBuildingPass(
       device,
       context,
       pass,
-      options.useCourtyard ? { azimuthDeg: spawnAz, targetX: spawnX, targetY: spawnY } : null,
+      playable ? { azimuthDeg: spawnAz, targetX: spawnX, targetY: spawnY, groundOffset:broglie?.12:0 } : null,
       initialViewMode,
     );
     root.dataset.webgpuPass = BUILDING_PASS_NAME;
+    if(broglie){root.dataset.staticDraws='1';root.dataset.doorDraws=String(baseWithPlaza.doorRanges?.length??0);}
     if (waterSurface) root.dataset.waterSurface = 'calm';
     if (waterSurface) root.dataset.waterTexture = atlasBinding.mode === 'image' ? 'water-ripple' : 'palette-fallback';
     root.dataset.cameraMode = initialViewMode;
 
     const status = document.createElement('p');
     status.className = 'pack-scene pack-scene-ready';
-    const scenePrefix = `${mesh.buildingCount} buildings · ${mesh.vertexCount} vertices drawn via ${BUILDING_PASS_NAME} (pack ${summary.packId}, ${rangeSummary}; atlas ${atlasBinding.mode}).${waterSurface ? ' Calm canal (water-retro).' : ''}`;
+    const scenePrefix = `${broglie?'Place Broglie · ':''}${mesh.buildingCount} buildings · ${mesh.vertexCount} vertices drawn via ${BUILDING_PASS_NAME} (pack ${summary.packId}, ${rangeSummary}; atlas ${atlasBinding.mode}).${waterSurface ? ' Calm canal (water-retro).' : ''}`;
     const sceneHint = 'Drag to orbit · wheel to zoom · WASD/Arrows move \u00b7 Shift sprint · Space jump · C toggle POV/overview · double-click or R resets.';
     const renderSceneStatus = (panText: string, mode = 'overview') => {
       status.textContent = `${scenePrefix} ${panText} · view ${mode}. ${sceneHint}`;
     };
     renderSceneStatus(formatCameraPan({ targetX: spawnX, targetY: spawnY }), initialViewMode);
 
-    let player = createPlayerState(spawnX, spawnY);
+    const spawnPlayer=()=>{const p=createPlayerState(spawnX,spawnY);if(broglie)p.elevation=p.groundOffset=.12;return p;};
+    let player = spawnPlayer();
     let orbitControls: OrbitControlsHandle | null = null;
     if (canvas) {
       orbitControls = attachBuildingOrbitControls(canvas, (orbit, viewMode, dt, jumpPressed, sprintIntent) => {
         try {
           let gait = computeGait(0, 0, viewMode);
-          if (options.useCourtyard) {
-            const moved = stepPlayer(player, {
+          if (playable) {
+            if(broglieMotion)broglieMotion.step(player,(orbit.targetX??0)-player.x,(orbit.targetY??0)-player.y,dt,jumpPressed,sprintIntent);
+            else {const moved = stepPlayer(player, {
               dx: (orbit.targetX ?? 0) - player.x,
               dy: (orbit.targetY ?? 0) - player.y,
               bounds: CANAL_WALKABLE_BOUNDS,
@@ -470,7 +494,7 @@ export async function bootPackScene(
               colliders: [...CANAL_COLLIDERS, ...(doors?.colliders() ?? [])],
               dt, jumpPressed, sprintIntent,
             });
-            player = moved.state;
+            player = moved.state;}
             root.dataset.playerWater = player.submerged ? 'submerged' : player.inWater ? 'wading' : 'dry';
             root.dataset.cameraWater = viewMode === 'pov' ? root.dataset.playerWater : 'dry';
             root.dataset.playerGrounded = String(player.grounded);
@@ -486,29 +510,30 @@ export async function bootPackScene(
               -mesh.halfExtentMeters[2] + 0.05 + player.elevation,
             );
           }
-          const resolvedOrbit = options.useCourtyard ? { ...orbit, targetX: player.x, targetY: player.y, groundOffset: player.elevation, waterlineOffset: player.inWater ? -MARKET_QUAY.water.dropMeters : undefined, ...gait } : orbit;
+          const resolvedOrbit = playable ? { ...orbit, targetX: player.x, targetY: player.y, groundOffset: player.elevation, waterlineOffset: player.inWater ? -MARKET_QUAY.water.dropMeters : undefined, ...gait } : orbit;
           drawBuildingPass(device, context, pass, resolvedOrbit, viewMode);
           root.dataset.orbitRedraws = String(orbitControls?.redrawCount ?? 0);
           root.dataset.orbitTarget = `${player.x.toFixed(1)},${player.y.toFixed(1)}`;
           root.dataset.cameraMode = viewMode;
           const minimap = root.querySelector<HTMLElement>('.minimap-widget');
-          if (minimap) renderMinimapMarkers(minimap, player.x, player.y, player.submerged ? 'submerged' : player.inWater ? 'wading' : 'dry');
+          if (minimap) renderMinimapMarkers(minimap, player.x, player.y, player.submerged ? 'submerged' : player.inWater ? 'wading' : 'dry',broglie,orbit.azimuthDeg);
           publishStall(player.x, player.y);
           publishDoors(player.x, player.y);
           publishWorld(player.x, player.y);
           renderSceneStatus(formatCameraPan({ targetX: player.x, targetY: player.y }), viewMode);
-          if (options.useCourtyard) return { targetX: player.x, targetY: player.y, continueAnimation: playerMotionActive(player) };
+          if (playable) return { targetX: player.x, targetY: player.y, continueAnimation: playerMotionActive(player) };
         } catch {
           root.dataset.webgpuPass = 'failed';
         }
       }, {
         initialViewMode,
-        initialOrbit: options.useCourtyard ? { azimuthDeg: spawnAz, targetX: spawnX, targetY: spawnY } : null,
-        canYawWithTradeKeys: () => !nearestMarketStall(player.x, player.y),
+        initialOrbit: playable ? { azimuthDeg: spawnAz, targetX: spawnX, targetY: spawnY, groundOffset:broglie?.12:0 } : null,
+        canYawWithTradeKeys: () => !nearestMarketStall(player.x, player.y,stalls),
         onClearInput: () => { player = clearPlayerInput(player); },
-        onReset: () => { player = createPlayerState(spawnX, spawnY); },
+        onReset: () => { player = spawnPlayer(); },
         onDoorToggle: () => {
           if (root.dataset.menuOpen === 'true' || !doors || !player.grounded || !doors.toggle(player.x, player.y, player.radius)) return;
+          broglieMotion?.setDoors(doors.rawColliders());
           pass.openDoors = new Set(Object.entries(doors.snapshot()).filter(([, state]) => state === 'open').map(([id]) => id));
           publishDoors(player.x, player.y);
           root.dispatchEvent(new Event('door-change'));
@@ -518,12 +543,13 @@ export async function bootPackScene(
       root.dataset.orbitRedraws = '0';
       root.dataset.orbitTarget = `${spawnX},${spawnY}`;
       const minimapInit = root.querySelector<HTMLElement>('.minimap-widget');
-      if (minimapInit) renderMinimapMarkers(minimapInit, spawnX, spawnY);
+      if (minimapInit) renderMinimapMarkers(minimapInit, spawnX, spawnY,'dry',broglie,spawnAz);
     }
 
     root.appendChild(status);
     return {
       packId: summary.packId,
+      sceneName: broglie?'Place Broglie':undefined,
       buildingCount: mesh.buildingCount,
       vertexCount: mesh.vertexCount,
       drew: true,
@@ -684,11 +710,13 @@ export function bootSnapshotPreview(
     initialBalanceMinorUnits?: number;
     currency?: string;
     autoInspect?: boolean;
+    useBroglie?:boolean;
   },
 ): void {
   const session = createStallSession(
     options.initialBalanceMinorUnits ?? 2350,
     options.currency ?? 'EUR',
+    options.useBroglie?BROGLIE_STALLS:MARKET_STALLS,
   );
   let market = session.market;
 

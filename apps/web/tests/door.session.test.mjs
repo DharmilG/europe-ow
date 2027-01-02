@@ -60,3 +60,5 @@ test('closed doors block approach, open doors clear the recess and unsafe closin
     assert.ok(eye[0]-Math.hypot(POV_NEAR_METERS,h,v)>door.closed.maxX);
   }
 });
+
+test('real Broglie doors use rotated proximity and raw collision leaf updates',async()=>{const {BROGLIE_DOORS,broglieToWorld}=await import('../../../packages/worldgen/src/tile/tile.broglie.fixture.mjs');const session=createDoorSession(true);for(const d of BROGLIE_DOORS){const sign=d.id==='hotel-ville-door'?1:-1;const p=broglieToWorld(d.x,d.y+sign*1.8),inside=broglieToWorld(d.x,d.y-sign*.8);assert.equal(session.nearest(p.x,p.y).id,d.id);assert.ok(session.toggle(p.x,p.y));assert.ok(session.rawColliders().includes(d.open)||session.rawColliders().some(r=>JSON.stringify(r)===JSON.stringify(d.open)));assert.equal(session.toggle(inside.x,inside.y),false);assert.ok(session.toggle(p.x,p.y));}assert.equal(session.revision,4);const snap=buildPreviewSaveDelta({packId:'strasbourg-fix',doorStates:session.snapshot()});assert.ok(validateSaveDeltaShape(snap).valid);});

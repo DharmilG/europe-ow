@@ -65,7 +65,7 @@ fn fs_main(out: VSOut) -> @location(0) vec4<f32> {
     let ndotl = max(abs(dot(n, sunDir)), 0.25);
     let hemi = mix(vec3<f32>(0.58, 0.62, 0.72), vec3<f32>(1.06, 0.99, 0.90), abs(n.z) * 0.5 + 0.5);
     let shaded = out.color.rgb * out.color.a * albedo * hemi * (0.68 + 0.42 * ndotl);
-    let fogFactor = smoothstep(24.0, 150.0, length(out.worldPos - uniforms.camera.xyz)) * 0.32;
+    let fogFactor = smoothstep(24.0, uniforms.waterFog.w, length(out.worldPos - uniforms.camera.xyz)) * 0.32;
     let fogColor = vec3<f32>(0.18, 0.24, 0.34);
     let air = mix(shaded, fogColor, fogFactor);
     let submergedDistance = length(out.worldPos - uniforms.camera.xyz);

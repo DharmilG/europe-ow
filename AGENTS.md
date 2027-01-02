@@ -181,11 +181,24 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    permanent-chat handoff.
    Stage 41 maintainer addendum (2027-01-03): freeze the synthetic
    `tile.market.fixture.mjs` and `strasbourg-fix` as regression/HTTP 206
-   fixtures. Progressive real Grande ?le modeling, beginning with Place
+   fixtures. Progressive real Grande Île modeling, beginning with Place
    Broglie, and authentic Strasbourg procedural atlas upgrades are now
    approved in the slice. The em++ WASM sim loop, live multi-tile .osm.pbf
    streaming, final external art/LUT sign-off, player rig, live NPC/traffic
    actors and live portal/audio runtime remain gated.
+   Verified Stage 41 baseline: fixed WGS84 origin 48.585088 N, 7.750421 E,
+   north-up ENU X east/Y north/Z elevation, 57-degree axis, 275 x 50 m
+   square, 24 m promenade, 1.435 m tram gauge, 15 landmark/frontage
+   proxies and 48 chalet shells. The offline local PBF check clipped and
+   projected 118 building rings. The authored scene is a 1:1 reference
+   model; GIS footprints are kept in gitignored offline reports.
+   78627 static mesh vertices, 38203 triangles including both door leaf
+   alternatives (38163 static triangles), 78765 canonical upload vertices;
+   one static draw and two selected leaf draws, 23 atlas cells, 73 map
+   areas and four markers. 232 passed, zero failed, one em++-gated skip
+   (233 tests). Four Edge dumps: HTTP 206, fallback 3 running/6 pending,
+   SwiftShader 5 running/4 pending, initial redraws zero. Live sprint,
+   jump, release and overview preserve finite input-driven redraws.
    Beyond that, real slice content stays gated until separately approved:
    em++ WASM sim loop, final art/LUT approval, live multi-tile .osm.pbf
    streaming, player rig, live NPC/traffic and live portal/audio runtime.
@@ -225,4 +238,4 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
 - `node tools/scripts/validate-schemas.mjs` must pass before any commit.
 - Git repo on `main`; latest scaffolding work may be uncommitted — check
   `git status` before assuming a clean tree.
-- Engine/renderer/worldgen source code does not exist yet.
+- Engine, renderer and worldgen previews are implemented through Stage 41; runtime gates above remain binding.

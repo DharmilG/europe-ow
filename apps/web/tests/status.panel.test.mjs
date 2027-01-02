@@ -98,3 +98,5 @@ test('water mode is reported inside the existing building row without inflating 
   assert.equal(fallback.filter(r => r.state === 'pending').length, 6);
   assert.match(fallback.find(r => r.label === 'building pass').detail, /water skipped/);
 });
+
+test('Place Broglie diagnostics retain nine status rows and identify the modeled scene',()=>{const rows=buildRuntimeStatusRows({probe:{state:'ready'},pack:{packId:'strasbourg-fix',chunkCount:2,byteLength:1228},scene:{drew:true,sceneName:'Place Broglie',buildingCount:63,vertexCount:65140,zstdDecoded:true},zstdDecoderAvailable:true,portal:null,atlas:{atlasId:'retro-base',regionCount:23,maxSize:2048,status:'placeholder',mode:'image'}});assert.equal(rows.filter(r=>r.state==='running').length,5);assert.equal(rows.length,9);assert.match(rows.find(r=>r.label==='building pass').detail,/Place Broglie/);});

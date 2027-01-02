@@ -263,7 +263,8 @@ export function viewProjFor(
   const orbit = normalizeOrbit(rawOrbit);
   const extent = Math.max(halfExtent[0], halfExtent[1], 1);
   const bob = orbit.bobOffset ?? 0;
-  const target = [orbit.targetX ?? 0, orbit.targetY ?? 0, halfExtent[2] * 0.5 + bob];
+  const district=extent>=140;
+  const target = [district?10:orbit.targetX ?? 0, district?7:orbit.targetY ?? 0, halfExtent[2] * 0.5 + bob];
   const distance = orbit.distanceScale * extent;
   const azimuth = toRad(orbit.azimuthDeg);
   const elevation = toRad(orbit.elevationDeg);
@@ -273,7 +274,7 @@ export function viewProjFor(
     target[2] + distance * Math.sin(elevation),
   ];
   const view = mat4LookAt(eye, target, [0, 0, 1]);
-  const halfWidth = extent * 1.6;
+  const halfWidth = extent * (district?1.25:1.6);
   const halfHeight = halfWidth * (Math.max(height, 1) / Math.max(width, 1));
   // Keep near plane close enough that low POV angles never slice outer courtyard walls.
   const projection = mat4Ortho(halfWidth, halfHeight, Math.max(1, distance * 0.1), distance * 3);

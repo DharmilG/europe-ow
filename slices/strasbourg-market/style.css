@@ -277,3 +277,6 @@ body.mode-debug .action-bar {
 .status-pending {
   color: #78909c;
 }
+
+/* North-up arrow shares the existing minimap player marker. */
+.minimap-widget[data-map="broglie"] .minimap-dot-player { border-radius:0; clip-path:polygon(50% 0,100% 100%,50% 78%,0 100%); transform:translate(-50%,-50%) rotate(var(--heading,0deg)); width:11px;height:12px; }

@@ -4,7 +4,7 @@
 // uniform, and draws single-shot (no render loop) on top of the clear
 // color from render.clear-pass.ts.
 import shaderCode from '../shaders/building.surface.wgsl';
-import { flatBuildingMesh, flatAvatarUpdate } from './render.flat-mesh.js';
+import { flatBuildingMesh, flatAvatarUpdate, alignedIndexUpload } from './render.flat-mesh.js';
 import { createWaterPass, drawWaterPass, SUBMERGED_COLOR } from '../core/render.water-pass.js';
 import type { WaterPass, WaterSurface } from '../core/render.water-pass.js';
 import { CLEAR_COLOR } from '../core/render.clear-pass.js';
@@ -89,7 +89,7 @@ export function createBuildingPass(
     size: Math.ceil(flat.indices.byteLength / 4) * 4,
     usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
   });
-  device.queue.writeBuffer(indexBuffer, 0, flat.indices);
+  device.queue.writeBuffer(indexBuffer, 0, alignedIndexUpload(flat.indices));
   const uniformBuffer = device.createBuffer({
     size: 96,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -167,7 +167,7 @@ export function drawBuildingPass(
   const submerged = viewMode === 'pov' && !!pass.water &&
     orbit?.waterlineOffset !== undefined && eye[2] < pass.water.surfaceZ;
   device.queue.writeBuffer(pass.uniformBuffer, 64, new Float32Array([
-    ...eye, submerged ? 1 : 0, SUBMERGED_COLOR.r, SUBMERGED_COLOR.g, SUBMERGED_COLOR.b, 1,
+    ...eye, submerged ? 1 : 0, SUBMERGED_COLOR.r, SUBMERGED_COLOR.g, SUBMERGED_COLOR.b, pass.halfExtentMeters[0]>=140?330:150,
   ]));
 
   const encoder = device.createCommandEncoder();

@@ -1,3 +1,4 @@
+import { BROGLIE_TRADES } from '../../../../packages/worldgen/src/tile/tile.broglie.fixture.mjs';
 import { MARKET_STALL_CENTERS } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
 
 export interface MarketTransaction {
@@ -36,11 +37,12 @@ export const MARKET_STALLS = [
 ] as const;
 
 export type MarketStall = typeof MARKET_STALLS[number];
+export const BROGLIE_STALLS: readonly MarketStall[] = MARKET_STALLS.map((stall,i)=>({...stall,x:BROGLIE_TRADES[i].x,y:BROGLIE_TRADES[i].y}));
 
-export function nearestMarketStall(x: number, y: number): MarketStall | undefined {
+export function nearestMarketStall(x: number, y: number, stalls:readonly MarketStall[]=MARKET_STALLS): MarketStall | undefined {
   let nearest: MarketStall | undefined;
   let distance = 4;
-  for (const stall of MARKET_STALLS) {
+  for (const stall of stalls) {
     const d = Math.hypot(x - stall.x, y - stall.y);
     if (d <= distance && (!nearest || d < distance)) {
       nearest = stall;

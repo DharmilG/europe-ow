@@ -64,3 +64,10 @@ export function flatAvatarUpdate(sourceIndices: Uint32Array, baseVertex: number,
   }
   return { offset: first * 7 * 4, vertices };
 }
+
+// GPUQueue.writeBuffer requires a four-byte upload length even when the
+// logical draw count has an odd number of u16 indices. Padding is never drawn.
+export function alignedIndexUpload(indices:Uint16Array<ArrayBuffer>|Uint32Array<ArrayBuffer>){
+  if(indices.byteLength%4===0)return indices;
+  const padded=new Uint16Array(indices.length+1);padded.set(indices);return padded;
+}

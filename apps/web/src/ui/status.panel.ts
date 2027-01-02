@@ -15,6 +15,7 @@ export interface RuntimeStatusInput {
   pack: { packId: string; chunkCount: number; byteLength: number } | null;
   scene: {
     drew: boolean;
+    sceneName?:string;
     buildingCount: number;
     vertexCount: number;
     zstdDecoded: boolean;
@@ -60,7 +61,7 @@ export function buildRuntimeStatusRows(input: RuntimeStatusInput): StatusRow[] {
       ? {
           label: 'building pass',
           state: 'running',
-          detail: `${input.scene.buildingCount} buildings · ${input.scene.vertexCount} vertices` + (input.scene.waterMode ? ` · water ${input.scene.waterMode}` : ''),
+          detail: `${input.scene.sceneName?input.scene.sceneName+' · ':''}${input.scene.buildingCount} buildings · ${input.scene.vertexCount} vertices` + (input.scene.waterMode ? ` · water ${input.scene.waterMode}` : ''),
         }
       : { label: 'building pass', state: 'pending', detail: input.scene?.waterMode === 'skipped' ? 'awaits GPU device + loaded pack; water skipped' : 'awaits GPU device + loaded pack' },
     {

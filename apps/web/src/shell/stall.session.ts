@@ -1,11 +1,11 @@
 import { createMarketState, interactWithStall, MARKET_STALLS } from '../ui/market.action.js';
 
-export function createStallSession(balanceMinorUnits: number, currency: string) {
+export function createStallSession(balanceMinorUnits: number, currency: string, stalls:readonly (typeof MARKET_STALLS[number])[]=MARKET_STALLS) {
   let market = createMarketState(balanceMinorUnits, currency);
   let activeId = '';
   let feedback = '';
   let deltaIndex = 0;
-  const activeStall = () => MARKET_STALLS.find(stall => stall.id === activeId);
+  const activeStall = () => stalls.find(stall => stall.id === activeId);
   return {
     get market() { return market; },
     get feedback() { return feedback; },

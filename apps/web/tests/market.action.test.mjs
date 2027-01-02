@@ -104,3 +104,5 @@ test('stall session clears feedback on proximity change and advances only succes
   assert.equal(session.trade('sell'), true);
   assert.equal(session.deltaIndex, 2);
 });
+
+test('Broglie trade locations use the original item and wallet contract',async()=>{const {BROGLIE_STALLS}=await import('../src/ui/market.action.ts');for(const stall of BROGLIE_STALLS){assert.equal(nearestMarketStall(stall.x,stall.y,BROGLIE_STALLS).id,stall.id);const session=createStallSession(2350,'EUR',BROGLIE_STALLS);session.setActiveStall(stall.id);assert.ok(session.trade('buy'));assert.equal(session.market.balanceMinorUnits,2350-stall.item.priceMinorUnits);assert.ok(session.trade('consume'));}});

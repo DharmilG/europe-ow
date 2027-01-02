@@ -25,7 +25,7 @@ export function buildBroglieMesh():BuildingMeshData {
   function box(r:BroglieRect,z0:number,z1:number,mat:string,c:RGB=white,cap=true){
     const corners=[[r.minX,r.minY],[r.maxX,r.minY],[r.maxX,r.maxY],[r.minX,r.maxY]];
     for(let i=0;i<4;i++){const a=corners[i],b=corners[(i+1)%4];face([[a[0],a[1],z0],[b[0],b[1],z0],[b[0],b[1],z1],[a[0],a[1],z1]],mat,c);}
-    if(cap)top(r,z1,mat,c);
+    if(cap){top(r,z1,mat,c);if(z0>.2)face([[r.minX,r.maxY,z0],[r.maxX,r.maxY,z0],[r.maxX,r.minY,z0],[r.minX,r.minY,z0]],mat,c);}
   }
   function tile(r:BroglieRect,z:number,mat:string,step=3){
     const nx=Math.ceil((r.maxX-r.minX)/step),ny=Math.ceil((r.maxY-r.minY)/step);
@@ -33,18 +33,19 @@ export function buildBroglieMesh():BuildingMeshData {
   }
   // Disjoint cross-section strips. No ground plane underneath the raised
   // promenade or trackbed; vertical curb faces close the physical step.
-  tile(rect(-153,140,-60,-12),0,'cobble-tram');
+  tile(rect(-153,180,-60,-12),0,'cobble-tram');
   tile(BROGLIE_PROMENADE,.12,'paver-broglie');
-  tile(rect(-153,-145,-12,12),0,'paver-broglie');tile(rect(130,140,-12,12),0,'paver-broglie');
-  tile(rect(-153,140,12,15),0,'cobble-tram');
-  tile(rect(-153,140,15,20),0,'cobble-tram',2);
-  tile(rect(-153,140,20,60),0,'cobble-tram');
+  tile(rect(-153,-145,-12,12),0,'paver-broglie');tile(rect(130,180,-12,12),0,'paver-broglie');
+  tile(rect(-153,180,12,15),0,'cobble-tram');
+  tile(rect(-153,180,15,20),0,'cobble-tram',2);
+  tile(rect(-153,180,20,60),0,'cobble-tram');
   for(const t of [-12,12])face([[-145,t,-BROGLIE_SEAT],[130,t,-BROGLIE_SEAT],[130,t,.12],[-145,t,.12]],'stone-limestone',stone);
   for(const s of [-145,130])face([[s,-12,-BROGLIE_SEAT],[s,12,-BROGLIE_SEAT],[s,12,.12],[s,-12,.12]],'stone-limestone',stone);
-  for(let s=-145;s<130;s+=1.5)top(rect(s,s+.16,16,19),BROGLIE_SEAT,'chalet-wood',dark);
+  for(let s=-145;s<130;s+=1.5)box(rect(s,s+.16,16,19),-BROGLIE_SEAT,BROGLIE_SEAT,'chalet-wood',dark);
   for(const rail of BROGLIE_RAILS){
-    tile(rect(rail.minX,rail.maxX,rail.minY-.025,rail.maxY+.025),.032,'rail-grooved',3);
-    tile(rect(rail.minX,rail.maxX,rail.minY,rail.maxY),.048,'rail-grooved',3);
+    const groove=rect(rail.minX,rail.maxX,rail.minY-.025,rail.maxY+.025);
+    box(groove,-BROGLIE_SEAT,.032,'rail-grooved',dark,false);tile(groove,.032,'rail-grooved',3);
+    box(rail,.016,.048,'rail-grooved',white,false);tile(rail,.048,'rail-grooved',3);
   }
   box(BROGLIE_STATION,-BROGLIE_SEAT,.16,'paver-broglie');
   for(const s of [BROGLIE_SHELTER.minX,BROGLIE_SHELTER.maxX-.12])box(rect(s,s+.12,BROGLIE_SHELTER.minY,BROGLIE_SHELTER.maxY),.16,2.9,'rail-grooved');
@@ -87,7 +88,14 @@ export function buildBroglieMesh():BuildingMeshData {
         for(let f=0;f<floors;f++){
           const z=f===0?0:4.2+(f-1)*upper,h=f===0?4.2:upper;
           panel(a+.18,b-.18,z+.24,z+h-.14,.032,'stone-limestone',[.73,.7,.66]);
-          panel(a+w*.20,b-w*.20,z+.6,z+h-.42,.048,'window-evening',[.86,.84,.80]);
+          const center=(a+b)/2, half=Math.min(.74,w*.25);
+          if(f===0){
+            panel(center-half,center+half,z+.6,z+2.95,.048,'window-evening',[.86,.84,.80]);
+            for(let q=0;q<4;q++){
+              const u=q*Math.PI/4,v=(q+1)*Math.PI/4;
+              face([point(center,z+2.95,.048),point(center+half*Math.cos(u),z+2.95+half*Math.sin(u),.048),point(center+half*Math.cos(v),z+2.95+half*Math.sin(v),.048)],'window-evening',[.86,.84,.80]);
+            }
+          }else panel(center-half,center+half,z+.64,z+h-.42,.048,'window-evening',[.86,.84,.80]);
           panel(a+w*.13,b-w*.13,z+.48,z+.64,.064,'stone-limestone',stone);
           panel(a,b,z+h-.18,z+h-.04,.080,'stone-limestone',stone);
         }
@@ -99,7 +107,7 @@ export function buildBroglieMesh():BuildingMeshData {
     const opera=b.id==='opera',mansard=b.roof==='mansard-slate',eave=opera?b.height-2.8:b.height-3.8;
     const mat=opera||b.id==='banque'?'sandstone-vosges': b.id==='hotel-ville'?'stone-limestone':b.levels%2?'plaster-alsace-ochre':'plaster-alsace-cream';
     box(b,-BROGLIE_SEAT,eave,mat,white,false);facade(b,eave,b.levels,mat);
-    if(opera){box(b,eave-BROGLIE_SEAT,b.height-.65,'sandstone-vosges');box(rect(b.minX-.1,b.maxX+.1,b.minY-.1,b.maxY+.1),b.height-.65,b.height,'sandstone-vosges');}
+    if(opera){box(b,eave-BROGLIE_SEAT,b.height-.65,'sandstone-vosges');const parapet=rect(b.minX-.1,b.maxX+.1,b.minY-.1,b.maxY+.1);box(parapet,b.height-.65,b.height,'sandstone-vosges',white,false);top(parapet,b.height,'roof-mansard-slate');top(parapet,b.height-.65,'sandstone-vosges');}
     else roof(b,eave,b.height,mansard,mansard?'roof-mansard-slate':'roof-terracotta');
   }
   // Opéra portico faces the SW boulevard. Six faceted stone columns stand
@@ -122,7 +130,7 @@ export function buildBroglieMesh():BuildingMeshData {
     const z=.12;box(c,z-BROGLIE_SEAT,z+c.eave,'chalet-wood',white,false);
     roof(c,z+c.eave,z+c.height,false,'roof-terracotta');
     const sign=c.front==='se'?-1:1,t=sign<0?c.minY:c.maxY;
-    const front=(a:number,b:number,lo:number,hi:number,d:number,mat:string)=>face([[a,t+sign*d,z+lo],[b,t+sign*d,z+lo],[b,t+sign*d,z+hi],[a,t+sign*d,z+hi]],mat);
+    const front=(a:number,b:number,lo:number,hi:number,d:number,mat:string)=>{const left=sign>0?b:a,right=sign>0?a:b;face([[left,t+sign*d,z+lo],[right,t+sign*d,z+lo],[right,t+sign*d,z+hi],[left,t+sign*d,z+hi]],mat);};
     front(c.minX+.20,c.maxX-.20,.85,1.93,.032,'window-evening');
     front(c.minX,c.maxX,1.94,2.15,.048,'chalet-trim');
     const trade=BROGLIE_TRADES.find(t=>t.chaletId===c.id);
@@ -132,7 +140,9 @@ export function buildBroglieMesh():BuildingMeshData {
   for(const p of BROGLIE_TREES){top(rect(p.s-.65,p.s+.65,p.t-.65,p.t+.65),.12+BROGLIE_SEAT,'rail-grooved',dark);column(p.s,p.t,.26,.12,4.4,'chalet-wood',6);for(const a of [-1,1]){const s=p.s+a*.65;face([[p.s-.10,p.t,3.4],[p.s+.10,p.t,3.4],[s+.07,p.t,6.4],[s-.07,p.t,6.4]],'chalet-wood',dark);face([[p.s,p.t-.10,3.4],[p.s,p.t+.10,3.4],[p.s,p.t+a*.85+.07,6.2],[p.s,p.t+a*.85-.07,6.2]],'chalet-wood',dark);}}
   for(const p of BROGLIE_LANTERNS){box(rect(p.s-.16,p.s+.16,p.t-.16,p.t+.16),.12,.42,'rail-grooved',dark);column(p.s,p.t,.075,.40,3.6,'rail-grooved',6);box(rect(p.s-.2,p.s+.2,p.t-.2,p.t+.2),3.5,3.9,'window-evening');box(rect(p.s-.24,p.s+.24,p.t-.24,p.t+.24),3.88,4.04,'rail-grooved',dark);}
   for(const t of [BROGLIE_ARCH.minY,BROGLIE_ARCH.maxY-.5])box(rect(BROGLIE_ARCH.minX,BROGLIE_ARCH.maxX,t,t+.5),.12,4.6,'chalet-wood');
-  box(BROGLIE_ARCH,4.35,5.55,'chalet-trim');face([[BROGLIE_ARCH.minX-.016,-3.7,4.44],[BROGLIE_ARCH.minX-.016,3.7,4.44],[BROGLIE_ARCH.minX-.016,3.7,5.45],[BROGLIE_ARCH.minX-.016,-3.7,5.45]],'sign-market');
+  box(BROGLIE_ARCH,4.35,5.55,'chalet-trim');
+  box(rect(BROGLIE_ARCH.minX-.12,BROGLIE_ARCH.minX+.016,-1.75,1.75),3.3,5.56,'chalet-wood');
+  face([[BROGLIE_ARCH.minX-.136,1.7,3.34],[BROGLIE_ARCH.minX-.136,-1.7,3.34],[BROGLIE_ARCH.minX-.136,-1.7,5.52],[BROGLIE_ARCH.minX-.136,1.7,5.52]],'sign-market');
   for(const d of BROGLIE_DOORS){for(const w of d.sideWalls)box(w,-BROGLIE_SEAT,d.height+BROGLIE_SEAT,'stone-limestone');box(rect(d.bounds.minX-BROGLIE_SEAT,d.bounds.maxX+BROGLIE_SEAT,d.bounds.minY-BROGLIE_SEAT,d.bounds.maxY+BROGLIE_SEAT),d.height-BROGLIE_SEAT,d.roofHeight,'chalet-wood');}
   const staticIndexCount=indices.length,doorRanges:DoorDrawRange[]=[];
   for(const d of BROGLIE_DOORS){const closedStart=indices.length;box(d.closed,-BROGLIE_SEAT,d.height,'chalet-wood');const openStart=indices.length;box(d.open,-BROGLIE_SEAT,d.height,'chalet-wood');doorRanges.push({id:d.id,closedStart,openStart,count:openStart-closedStart});}
