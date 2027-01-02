@@ -216,8 +216,8 @@ function parseWay(bytes, strings, nodes, options, stats, buildings, context) {
   if (bbox) {
     const centroidLon = sumLon / openRing.length;
     const centroidLat = sumLat / openRing.length;
-    if (centroidLon < bbox.minLon || centroidLon > bbox.maxLon
-      || centroidLat < bbox.minLat || centroidLat > bbox.maxLat) {
+    if (options.intersectsBbox ? (maxLon < bbox.minLon || minLon > bbox.maxLon || maxLat < bbox.minLat || minLat > bbox.maxLat)
+      : (centroidLon < bbox.minLon || centroidLon > bbox.maxLon || centroidLat < bbox.minLat || centroidLat > bbox.maxLat)) {
       stats.skippedOutsideBounds++;
       return;
     }

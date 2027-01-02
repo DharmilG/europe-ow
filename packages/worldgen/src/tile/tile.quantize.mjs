@@ -69,13 +69,13 @@ function quantize(meters) {
  * @param {object} building parsed building from tile.parse.mjs
  * @param {{ lon: number, lat: number }} origin
  */
-export function quantizeBuilding(building, origin) {
-  const local = building.ring.map((lonLat) => lonLatToLocalMeters(lonLat, origin));
+export function quantizeBuilding(building, origin, project = point => lonLatToLocalMeters(point, origin)) {
+  const local = building.ring.map(project);
   const xs = local.map(([x]) => x);
   const ys = local.map(([, y]) => y);
   const minX = Math.min(...xs), maxX = Math.max(...xs);
   const minY = Math.min(...ys), maxY = Math.max(...ys);
-  const roofQ = quantize(building.levels * FLOOR_HEIGHT_METERS);
+  const roofQ = quantize(building.heightMeters ?? building.levels * FLOOR_HEIGHT_METERS);
   const n = local.length;
 
   const uvFor = ([x, y]) => [
@@ -123,8 +123,8 @@ export function quantizeBuilding(building, origin) {
  * Build an .frtile manifest object (schema-shaped) from parsed buildings.
  * @param {{ origin: {lon:number,lat:number}, buildings: object[] }} parsed
  */
-export function buildTileManifest(parsed) {
-  const buildings = parsed.buildings.map((b) => quantizeBuilding(b, parsed.origin));
+export function buildTileManifest(parsed, project) {
+  const buildings = parsed.buildings.map((b) => quantizeBuilding(b, parsed.origin, project));
   const vertexCount = buildings.reduce((sum, b) => sum + b.vertexCount, 0);
 
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;

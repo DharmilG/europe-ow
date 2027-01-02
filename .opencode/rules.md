@@ -265,6 +265,13 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    Player, camera and minimap water states agree. Final art review and
    perceptual testing on additional GPU hardware are part of the
    permanent-chat handoff.
+   Stage 41 maintainer addendum (2027-01-03): freeze the synthetic
+   `tile.market.fixture.mjs` and `strasbourg-fix` as regression/HTTP 206
+   fixtures. Progressive real Grande ?le modeling, beginning with Place
+   Broglie, and authentic Strasbourg procedural atlas upgrades are now
+   approved in the slice. The em++ WASM sim loop, live multi-tile .osm.pbf
+   streaming, final external art/LUT sign-off, player rig, live NPC/traffic
+   actors and live portal/audio runtime remain gated.
    Still gated: em++ WASM sim loop, final art/LUT approval, live
    multi-tile .osm.pbf streaming, player rig, live NPC schedules/traffic
    and live portal traversal/audio runtime (see section 6).
@@ -345,9 +352,9 @@ Assets must satisfy `assets/style-lock.json` (schema:
   the fixture-pack fetch + `building.surface.wgsl` footprint draw, and by
   Stage 9 (2026-12-31) to guarded orbit input + read-only frint summary,
   and Stage 10 (2026-12-31) to atlas-metadata status (no texture sampling).
-  It must not grow real slice content beyond that (final art, live
-  traversal/audio runtime, C++-driven state, real .pbf streaming) until
-  the maintainer approves that milestone separately.
+  Stage 41 authorizes the Place Broglie/Grande ?le modeling and procedural
+  atlas work above. Final art, live traversal/audio runtime, C++-driven
+  state and live .pbf streaming remain gated.
 - `schemas/*.schema.json` — changes require updating the paired `.spec.md`
   and running `tools/scripts/validate-schemas.mjs`.
 - Sign-off decisions in §0 change only with maintainer approval.

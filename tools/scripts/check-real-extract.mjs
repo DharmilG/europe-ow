@@ -18,7 +18,8 @@ import { fileURLToPath } from 'node:url';
 import { parseHeaderBbox, parseOsmPbf, readPbfBlobs } from '../../packages/worldgen/src/tile/tile.pbf.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const REQUESTED_BBOX = { minLon: 7.7, minLat: 48.55, maxLon: 7.82, maxLat: 48.63 };
+import { BROGLIE_BBOX, BROGLIE_ORIGIN, projectBroglieRing, buildBroglieManifest } from '../../packages/worldgen/src/tile/tile.broglie.fixture.mjs';
+const REQUESTED_BBOX = BROGLIE_BBOX;
 const CANDIDATES = [
   process.env.ERW_OSM_PBF,
   'data/osm/strasbourg.osm.pbf',
@@ -38,7 +39,7 @@ async function firstExisting() {
 
 const found = await firstExisting();
 if (!found) {
-  console.log('SKIP: no local extract found under data/osm/ (gitignored).');
+  console.log(`FALLBACK: no local PBF; deterministic Broglie manifest (${buildBroglieManifest().buildings.length} buildings).`);
   console.log('Download one, e.g.:');
   console.log('  curl -L -o data/osm/strasbourg.osm.pbf https://download.bbbike.org/osm/bbbike/Strassburg/Strassburg.osm.pbf');
   console.log('then re-run: node tools/scripts/check-real-extract.mjs');
@@ -64,7 +65,7 @@ if (effectiveBbox.minLon >= effectiveBbox.maxLon || effectiveBbox.minLat >= effe
 const started = Date.now();
 let result;
 try {
-  result = parseOsmPbf(bytes, { bbox: effectiveBbox });
+  result = parseOsmPbf(bytes, { bbox: effectiveBbox, intersectsBbox: true });
 } catch (error) {
   console.error(`FAIL: parsing ${found.path}: ${error.message}`);
   process.exit(1);
@@ -78,7 +79,8 @@ const report = {
   requestedBbox: REQUESTED_BBOX,
   effectiveBbox,
   elapsedMs,
-  origin: result.origin,
+  origin: BROGLIE_ORIGIN,
+  projectedBuildings: result.buildings.map(b=>({id:b.id,ring:projectBroglieRing(b.ring)})),
   stats: result.stats,
   sampleBuildings: result.buildings.slice(0, 3).map((b) => ({
     id: b.id, name: b.name, levels: b.levels, ringPoints: b.ring.length,

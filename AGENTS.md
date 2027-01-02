@@ -179,6 +179,13 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    Player, camera and minimap water states agree. Final art review and
    perceptual testing on additional GPU hardware are part of the
    permanent-chat handoff.
+   Stage 41 maintainer addendum (2027-01-03): freeze the synthetic
+   `tile.market.fixture.mjs` and `strasbourg-fix` as regression/HTTP 206
+   fixtures. Progressive real Grande ?le modeling, beginning with Place
+   Broglie, and authentic Strasbourg procedural atlas upgrades are now
+   approved in the slice. The em++ WASM sim loop, live multi-tile .osm.pbf
+   streaming, final external art/LUT sign-off, player rig, live NPC/traffic
+   actors and live portal/audio runtime remain gated.
    Beyond that, real slice content stays gated until separately approved:
    em++ WASM sim loop, final art/LUT approval, live multi-tile .osm.pbf
    streaming, player rig, live NPC/traffic and live portal/audio runtime.
