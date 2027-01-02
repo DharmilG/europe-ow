@@ -55,6 +55,7 @@ import {
   updatePlayerMarkerVertices,
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-pass.js';
 import {
+  clearPlayerInput,
   computeGait,
   computePlayerCameraGait,
   playerMotionActive,
@@ -500,17 +501,19 @@ export async function bootPackScene(
         } catch {
           root.dataset.webgpuPass = 'failed';
         }
-      }, { initialViewMode, initialOrbit: options.useCourtyard ? { azimuthDeg: spawnAz, targetX: spawnX, targetY: spawnY } : null, canYawWithTradeKeys: () => !nearestMarketStall(player.x, player.y), onClearInput: () => { player = { ...player, jumpBufferRemaining: 0 }; } });
-      window.addEventListener("keydown", event => {
-        const target = event.target as HTMLElement | null;
-        if (event.repeat || event.key.toLowerCase() !== "g" || !doors ||
-            target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? "")) return;
-        if (!doors.toggle(player.x, player.y)) return;
-        event.preventDefault();
-        pass.openDoors = new Set(Object.entries(doors.snapshot()).filter(([, state]) => state === "open").map(([id]) => id));
-        publishDoors(player.x, player.y);
-        root.dispatchEvent(new Event("door-change"));
-        orbitControls?.pan(0, 0);
+      }, {
+        initialViewMode,
+        initialOrbit: options.useCourtyard ? { azimuthDeg: spawnAz, targetX: spawnX, targetY: spawnY } : null,
+        canYawWithTradeKeys: () => !nearestMarketStall(player.x, player.y),
+        onClearInput: () => { player = clearPlayerInput(player); },
+        onReset: () => { player = createPlayerState(spawnX, spawnY); },
+        onDoorToggle: () => {
+          if (root.dataset.menuOpen === 'true' || !doors || !player.grounded || !doors.toggle(player.x, player.y, player.radius)) return;
+          pass.openDoors = new Set(Object.entries(doors.snapshot()).filter(([, state]) => state === 'open').map(([id]) => id));
+          publishDoors(player.x, player.y);
+          root.dispatchEvent(new Event('door-change'));
+          orbitControls?.pan(0, 0);
+        },
       });
       root.dataset.orbitRedraws = '0';
       root.dataset.orbitTarget = `${spawnX},${spawnY}`;

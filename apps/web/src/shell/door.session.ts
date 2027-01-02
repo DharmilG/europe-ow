@@ -13,6 +13,7 @@ export function createDoorSession() {
     snapshot: () => ({ ...states }),
     nearest,
     toggle(x: number, y: number, radius = DEFAULT_PLAYER_RADIUS) {
+      if (![x, y, radius].every(Number.isFinite) || radius < 0) return false;
       const door = nearest(x, y);
       if (!door) return false;
       const next = states[door.id] === 'closed' ? 'open' : 'closed';

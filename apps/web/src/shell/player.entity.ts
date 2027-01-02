@@ -1,5 +1,5 @@
 import { POV_NEAR_CLEARANCE_METERS } from '../../../../packages/renderer-webgpu/src/camera/render.clearance.mjs';
-import { MARKET_BUILDINGS, MARKET_QUAY, MARKET_DEEP_CHANNEL, MARKET_QUAY_BUILDINGS, MARKET_WADE_DEPTH, MARKET_WORLD_BOUNDS, MARKET_SPAWN, MARKET_CANAL_ACCESS, MARKET_EYE_HEIGHT_METERS, MARKET_FACADE_PROJECTION_METERS, MARKET_BRIDGES, MARKET_BANK_SEGMENTS, MARKET_SECONDARY_BUILDINGS, MARKET_TRAM_SHELTER } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
+import { MARKET_BUILDINGS, MARKET_QUAY, MARKET_DEEP_CHANNEL, MARKET_QUAY_BUILDINGS, MARKET_WADE_DEPTH, MARKET_WORLD_BOUNDS, MARKET_SPAWN, MARKET_CANAL_ACCESS, MARKET_EYE_HEIGHT_METERS, MARKET_FACADE_PROJECTION_METERS, MARKET_BRIDGES, MARKET_BANK_SEGMENTS, MARKET_SECONDARY_BUILDINGS, MARKET_TRAM_SHELTER, MARKET_CANAL_ACCESS_RECTS } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
 
 export interface Aabb2D {
   minX: number;
@@ -50,6 +50,14 @@ export const COURTYARD_COLLIDERS: ReadonlyArray<Aabb2D> = MARKET_BUILDINGS.map((
 const bankWalls = [MARKET_QUAY.water.minX, MARKET_QUAY.water.maxX].flatMap(x =>
   MARKET_BANK_SEGMENTS.map(({ minY, maxY }) => ({ minX: x - 0.04, maxX: x + 0.04, minY, maxY })));
 
+// The access slopes have vertical side returns. Enter and leave along
+// the slope or its shelf end, never through the masonry side.
+const rampSides = MARKET_CANAL_ACCESS_RECTS.flatMap(ramp => [ramp.minY, ramp.maxY].map(y => ({
+  minX: ramp.minX, maxX: ramp.maxX, minY: y - 0.02, maxY: y + 0.02,
+})));
+const wetBridgeSides = MARKET_BRIDGES.flatMap(bridge => [bridge.minY, bridge.maxY].map(y => ({
+  minX: bridge.minX, maxX: bridge.maxX, minY: y - 0.02, maxY: y + 0.02,
+})));
 const deepChannelSegments = [
   { ...MARKET_DEEP_CHANNEL, maxY: MARKET_BRIDGES[0].minY },
   { ...MARKET_DEEP_CHANNEL, minY: MARKET_BRIDGES[0].maxY, maxY: MARKET_BRIDGES[1].minY },
@@ -69,7 +77,7 @@ export const CANAL_BUILDING_COLLIDERS = [...COURTYARD_COLLIDERS, ...MARKET_QUAY_
   .map(cameraObstacleBounds);
 
 export const CANAL_COLLIDERS: ReadonlyArray<Aabb2D> = [
-  ...CANAL_BUILDING_COLLIDERS, ...bankWalls,
+  ...CANAL_BUILDING_COLLIDERS, ...bankWalls, ...rampSides,
   ...deepChannelSegments,
 ];
 
@@ -182,7 +190,7 @@ function sweepBox(x: number, y: number, dx: number, dy: number, box: Aabb2D): Sw
     }
     exit = Math.min(exit, Math.max(first, second));
   }
-  if (entry > exit || exit < 0 || entry < 0 || entry > 1) return null;
+  if (entry >= exit || exit < 0 || entry < 0 || entry > 1) return null;
   return { fraction: entry, normalX, normalY };
 }
 
@@ -191,20 +199,16 @@ export function sweepPlayerSlide(
 ): { x: number; y: number; collided: boolean } {
   const boxes = colliders.map(box => padAabb(box, radius));
   let collided = false;
-  // Resolve malformed starting overlaps deterministically before sweeping.
-  for (let pass = 0; pass < 4; pass++) {
-    let adjusted = false;
-    for (const box of boxes) {
-      if (x <= box.minX || x >= box.maxX || y <= box.minY || y >= box.maxY) continue;
-      const distances = [x - box.minX, box.maxX - x, y - box.minY, box.maxY - y];
-      const side = distances.indexOf(Math.min(...distances));
-      if (side === 0) x = box.minX;
-      else if (side === 1) x = box.maxX;
-      else if (side === 2) y = box.minY;
-      else y = box.maxY;
-      adjusted = collided = true;
-    }
-    if (!adjusted) break;
+  // Recover from an invalid starting position into the complement of
+  // the entire union. Pushing against one overlapping AABB at a time
+  // can oscillate between a door leaf and its jamb.
+  const inside = (px: number, py: number) => boxes.some(box => px > box.minX && px < box.maxX && py > box.minY && py < box.maxY);
+  if (inside(x, y)) {
+    const candidates = boxes.flatMap(box => [[box.minX - 1e-7, y], [box.maxX + 1e-7, y], [x, box.minY - 1e-7], [x, box.maxY + 1e-7]]);
+    const clear = candidates.filter(([px, py]) => !inside(px, py));
+    clear.sort((a, b) => Math.hypot(a[0]-x,a[1]-y) - Math.hypot(b[0]-x,b[1]-y) || a[0]-b[0] || a[1]-b[1]);
+    if (clear.length) [x, y] = clear[0];
+    collided = true;
   }
   // Clip the earliest contact, then project the remaining travel onto
   // its tangent. A second perpendicular contact stops cleanly at corners.
@@ -265,8 +269,9 @@ export function advanceVerticalMotion(
   if (!grounded) {
     verticalVelocity -= JUMP_GRAVITY * elapsed;
     elevation += verticalVelocity * elapsed;
+    if (elevation < floor && verticalVelocity > 0) elevation = floor;
     if (elevation <= floor && verticalVelocity <= 0) {
-      landingCompression = Math.min(0.045, -verticalVelocity * 0.010);
+      landingCompression = Math.min(0.028, -verticalVelocity * 0.007);
       elevation = floor;
       verticalVelocity = 0;
       grounded = true;
@@ -275,6 +280,10 @@ export function advanceVerticalMotion(
     }
   }
   return { elevation, verticalVelocity, grounded, coyoteRemaining, jumpBufferRemaining, landingCompression };
+}
+
+export function clearPlayerInput(state: PlayerState): PlayerState {
+  return { ...state, vx: 0, vy: 0, jumpBufferRemaining: 0 };
 }
 
 export function playerMotionActive(state: PlayerState): boolean {
@@ -313,7 +322,8 @@ export function stepPlayer(
     const damping = wet ? 0.45 : 1;
     const sx = dx / slices * damping, sy = dy / slices * damping;
     if (options.canal) {
-      const resolved = sweepPlayerSlide(nx, ny, sx, sy, state.radius, colliders);
+      const belowDeck = canalGround(nx, ny).groundOffset < 0 && (state.grounded || state.elevation < -0.05);
+      const resolved = sweepPlayerSlide(nx, ny, sx, sy, state.radius, belowDeck ? [...colliders, ...wetBridgeSides] : colliders);
       nx = resolved.x;
       ny = resolved.y;
       collided ||= resolved.collided;
@@ -359,7 +369,7 @@ export function stepPlayer(
   const submerged = inWater && vertical.elevation + MARKET_EYE_HEIGHT_METERS < -MARKET_QUAY.water.dropMeters;
   const stepAccum = state.stepAccum + (vertical.grounded ? dist : 0);
   const stepTriggered = Math.floor(stepAccum / stepDistance) > Math.floor(state.stepAccum / stepDistance);
-  const speed = elapsed > 0 && vertical.grounded ? dist / elapsed : 0;
+  const speed = elapsed > 0 && vertical.grounded && !submerged ? dist / elapsed : 0;
   let gaitSpeed = state.gaitSpeed + (speed - state.gaitSpeed) * (1 - Math.exp(-elapsed * 16));
   if (speed < 0.025 && gaitSpeed < 0.025) gaitSpeed = 0;
 

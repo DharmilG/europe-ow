@@ -71,6 +71,7 @@ const WHEEL_ZOOM_PER_DELTA = 0.001;
 export type CameraKeyAction =
   | { type: 'sprint' }
   | { type: 'jump' }
+  | { type: 'door' }
   | { type: 'reset' }
   | { type: 'toggle-camera' }
   | { type: 'yaw'; deltaDeg: number }
@@ -86,6 +87,7 @@ export function resolveCameraKeyAction(
   }
   if (key === 'Shift') return { type: 'sprint' };
   if (key === ' ' || key === 'Spacebar') return { type: 'jump' };
+  if (key.toLowerCase() === 'g') return { type: 'door' };
   if (key === 'r' || key === 'R' || key === '0') return { type: 'reset' };
   if (key === 'c' || key === 'C') return { type: 'toggle-camera' };
   if (key === 'w' || key === 'W' || key === 'ArrowUp') return { type: 'pan', right: 0, forward: DEFAULT_PAN_STEP };

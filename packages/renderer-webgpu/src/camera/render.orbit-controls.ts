@@ -32,6 +32,8 @@ export function attachBuildingOrbitControls(
     initialViewMode?: CameraViewMode;
     canYawWithTradeKeys?: () => boolean;
     onClearInput?: () => void;
+    onReset?: () => void;
+    onDoorToggle?: () => void;
   } = {},
 ): OrbitControlsHandle {
   let viewMode: CameraViewMode = options.initialViewMode ?? 'overview';
@@ -52,10 +54,12 @@ export function attachBuildingOrbitControls(
   let forwardVelocity = 0;
   let lastFrame: number | undefined;
   let jumpPressed = false;
+  const actionKeys = new Set<string>();
   const clearMovement = () => {
     const wasMoving = held.size > 0 || rightVelocity !== 0 || forwardVelocity !== 0;
     held.clear();
     sprintKeys.clear();
+    actionKeys.clear();
     jumpPressed = false;
     options.onClearInput?.();
     rightVelocity = forwardVelocity = 0;
@@ -160,7 +164,11 @@ export function attachBuildingOrbitControls(
 
   const reset = () => {
     if (destroyed) return;
-    current = viewMode === 'pov' ? { ...initial } : resetOrbit();
+    clearMovement();
+    options.onReset?.();
+    current = options.initialOrbit ? orbitForViewMode(viewMode, initial) : viewMode === 'pov' ? { ...initial } : resetOrbit();
+    displayed = { ...current };
+    previousPitch = current.pitchDeg ?? 4;
     settling = 0;
     schedule();
   };
@@ -183,13 +191,15 @@ export function attachBuildingOrbitControls(
     const action = resolveCameraKeyAction(key, event.target as { tagName?: string; isContentEditable?: boolean } | null);
     if (!action) return;
     event.preventDefault();
-    if (event.repeat && action.type !== 'pan') return;
+    if (event.repeat && (action.type !== 'pan' || !held.has(event.key.toLowerCase()))) return;
     if (action.type === 'sprint') {
       sprintKeys.add(event.code || event.key);
       if (held.size) schedule();
-    } else if (action.type === 'jump') {
-      jumpPressed = true;
-      schedule();
+    } else if (action.type === 'jump' || action.type === 'door') {
+      if (actionKeys.has(action.type)) return;
+      actionKeys.add(action.type);
+      if (action.type === 'jump') { jumpPressed = true; schedule(); }
+      else options.onDoorToggle?.();
     } else if (action.type === 'reset') reset();
     else if (action.type === 'toggle-camera') toggleViewMode();
     else if (action.type === 'yaw') {
@@ -203,6 +213,8 @@ export function attachBuildingOrbitControls(
   };
   const onKeyUp = (event: KeyboardEvent) => {
     if (event.key === 'Shift') sprintKeys.delete(event.code || event.key);
+    if (event.key === ' ' || event.key === 'Spacebar') actionKeys.delete('jump');
+    if (event.key.toLowerCase() === 'g') actionKeys.delete('door');
     if (held.delete(event.key.toLowerCase())) schedule();
   };
 

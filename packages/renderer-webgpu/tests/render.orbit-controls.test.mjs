@@ -161,3 +161,18 @@ test('blur and visibilitychange clear queued jump and sprint input', () => {
     delete globalThis.requestAnimationFrame; delete globalThis.cancelAnimationFrame;
   }
 });
+
+ test('G and Space use fresh edges, stale held repeats after blur are ignored, reset clears input', () => {
+  const canvas=new EventTarget();canvas.style={};const frames=[];let time=0,doors=0,resets=0,jumps=0,sprinting=false;
+  globalThis.requestAnimationFrame=cb=>(frames.push(cb),frames.length);globalThis.cancelAnimationFrame=()=>{};
+  const key=(type,value,repeat=false)=>{const e=new Event(type,{cancelable:true});Object.defineProperties(e,{key:{value},repeat:{value:repeat}});canvas.dispatchEvent(e);};
+  const drain=()=>{for(let i=0;frames.length&&i<120;i++)frames.shift()(time+=16.667);};
+  try{
+    const c=attachBuildingOrbitControls(canvas,(orbit,mode,dt,jump,sprint)=>{jumps+=Number(jump);sprinting=sprint;},{onDoorToggle:()=>doors++,onReset:()=>resets++});
+    key('keydown','g');key('keydown','g');key('keydown','g',true);assert.equal(doors,1);key('keyup','g');key('keydown','g');assert.equal(doors,2);
+    key('keydown',' ');key('keydown',' ');drain();assert.equal(jumps,1);
+    key('keydown','w');key('keydown','Shift');canvas.dispatchEvent(new Event('blur'));key('keydown','w',true);key('keydown',' ',true);key('keydown','g',true);drain();
+    assert.equal(jumps,1);assert.equal(doors,2);assert.equal(sprinting,false);assert.equal(frames.length,0);
+    key('keydown','w');key('keydown',' ');key('keydown','r');drain();assert.equal(resets,1);assert.equal(jumps,1);assert.equal(frames.length,0);c.destroy();
+  }finally{delete globalThis.requestAnimationFrame;delete globalThis.cancelAnimationFrame;}
+});

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  clearPlayerInput,
   computeGait,
   computePlayerCameraGait,
   advanceVerticalMotion, playerMotionActive,
@@ -289,4 +290,47 @@ test('closed door slab uses the same camera envelope as walls and supports tange
   assert.ok(hit.x <= slab.minX - BUILDING_CAMERA_PADDING - 0.35);
   assert.ok(hit.y > 0);
   assert.equal(hit.collided, true);
+});
+
+ test('sprint and walk keep damped lens and pitch at irregular frame rates through landing and release', () => {
+  for (const sprint of [false,true]) {
+    let p=createPlayerState(), last=computePlayerCameraGait(p,'pov'), launched=false, landed=false;
+    for (let i=0;i<180;i++) {
+      const dt=[1/120,1/30,1/60,0.05][i%4], moving=i<110;
+      p=stepPlayer(p,{dx:moving?(sprint?8:5)*dt:0,dy:0,dt,bounds:100,sprintIntent:sprint&&moving,jumpPressed:i===35}).state;
+      const gait=computePlayerCameraGait(p,'pov');
+      assert.ok(Math.abs(gait.sprintFovDeg-last.sprintFovDeg)<=7*(1-Math.exp(-10*dt))+0.015);
+      assert.ok(Math.abs(gait.gaitPitchDeg-last.gaitPitchDeg)<0.35);
+      if(!p.grounded){launched=true;assert.ok(gait.bobOffset===0&&gait.swayOffset===0);}
+      if(launched&&p.grounded) landed=true;
+      if(i>40&&i<110&&sprint) assert.ok(gait.sprintFovDeg>6.9);
+      if(!sprint) assert.equal(gait.sprintFovDeg,0);
+      last=gait;
+    }
+    assert.ok(launched&&landed);
+    for(let i=0;i<60;i++)p=stepPlayer(p,{dx:0,dy:0,dt:1/60}).state;
+    assert.equal(playerMotionActive(p),false);
+  }
+});
+
+test('wading cannot climb the bridge side or ramp return and exits both access slopes safely', () => {
+  for(const [x,dir] of [[42.5,-1],[51.5,1]]) {
+    let p={...createPlayerState(x,-24),groundOffset:-2.95,elevation:-2.95,inWater:true,submerged:true};
+    for(let i=0;i<80;i++)p=stepPlayer(p,{canal:true,dx:0,dy:-0.15,dt:0.025,jumpPressed:i===3}).state;
+    assert.ok(p.y>=-24.7&&p.submerged&&p.grounded);
+    p={...p,y:-13};
+    for(let i=0;i<130;i++)p=stepPlayer(p,{canal:true,dx:dir*0.12,dy:0,dt:0.025,jumpPressed:i===2}).state;
+    assert.equal(p.inWater,false);assert.equal(p.grounded,true);assert.equal(p.elevation,0);assert.equal(p.jumpBufferRemaining,0);
+  }
+  const rising={...createPlayerState(),elevation:-0.2,grounded:false,verticalVelocity:0.5,coyoteRemaining:0};
+  const atCurb=advanceVerticalMotion(rising,0.025,false,0.01);
+  assert.ok(atCurb.elevation>=0.025);
+});
+
+test('overlapping colliders recover outside the union regardless of order and clear buffered input', () => {
+  const boxes=[{minX:0,maxX:2,minY:-1,maxY:1},{minX:1,maxX:3,minY:-1,maxY:1}];
+  const a=sweepPlayerSlide(1.5,0,0,0,0.35,boxes),b=sweepPlayerSlide(1.5,0,0,0,0.35,[...boxes].reverse());
+  assert.deepEqual(a,b);assert.ok(Math.abs(a.y)>=1.35);assert.equal(a.collided,true);
+  const p=clearPlayerInput({...createPlayerState(),vx:1,vy:2,jumpBufferRemaining:0.12,grounded:false,verticalVelocity:2});
+  assert.equal(p.jumpBufferRemaining,0);assert.equal(p.vx,0);assert.equal(p.vy,0);assert.equal(p.verticalVelocity,2);
 });
