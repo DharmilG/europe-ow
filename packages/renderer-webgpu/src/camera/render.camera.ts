@@ -60,7 +60,7 @@ const ELEVATION_MIN_DEG = 5;
 const ELEVATION_MAX_DEG = 85;
 const DISTANCE_MIN = 1.5;
 const DISTANCE_MAX = 50;
-export const TARGET_PAN_MAX = Math.max(Math.abs(MARKET_WORLD_BOUNDS.minX), MARKET_WORLD_BOUNDS.maxX);
+export const TARGET_PAN_MAX = Math.max(200, Math.abs(MARKET_WORLD_BOUNDS.minX), MARKET_WORLD_BOUNDS.maxX);
 export const DEFAULT_PAN_STEP = 4;
 
 const toRad = (deg: number) => (deg * Math.PI) / 180;

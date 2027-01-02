@@ -48,12 +48,12 @@ export const BROGLIE_TRADES=[0,17,34].map((i,j)=>({id:['stall-bretzel','stall-ba
 export const BROGLIE_TREES=Array.from({length:24},(_,i)=>({s:-125+Math.floor(i/2)*21,t:i%2?10.5:-10.5}));
 export const BROGLIE_LANTERNS=Array.from({length:14},(_,i)=>({s:-125+Math.floor(i/2)*38,t:i%2?11:-11}));
 export const BROGLIE_ARCH=rect(-136,-135,-4.5,4.5);
-export const BROGLIE_SPAWN=Object.freeze({...broglieToWorld(-140,0),azimuthDeg:270-BROGLIE_BEARING});
+export const BROGLIE_SPAWN=Object.freeze({...broglieToWorld(-144,0),azimuthDeg:270-BROGLIE_BEARING});
 // Door panels and their occupied sweep are defined in the same rotated
 // promenade frame as collision. Door height and seat anchors match Stage 40.
 function door(id,label,s,t,sign){const a=t+sign*2.9,lo=Math.min(t,a),hi=Math.max(t,a),r=(s0,s1,t0,t1)=>rect(s+s0,s+s1,Math.min(t0,t1),Math.max(t0,t1));return {id,label,x:s,y:a,reach:2.8,height:2.75,roofHeight:3,bounds:r(-1.46,1.46,lo,hi),sideWalls:[r(-1.46,-1.3,t-sign*.016,a),r(1.3,1.46,t-sign*.016,a)],closed:r(-1.316,1.316,a-.06,a+.06),open:r(1.18,1.316,a,t+sign*.3)};}
 export const BROGLIE_DOORS=[door('hotel-ville-door','Hôtel de Ville',-13,-32,1),door('broglie-shop-door','Historic shopfront',-134,25,-1)];
-export const BROGLIE_COLLIDERS=[...BROGLIE_BUILDINGS,...BROGLIE_CHALETS,...BROGLIE_TREES.map(p=>rect(p.s-.35,p.s+.35,p.t-.35,p.t+.35)),...BROGLIE_LANTERNS.map(p=>rect(p.s-.2,p.s+.2,p.t-.2,p.t+.2)),rect(-136,-135,-4.5,-4),rect(-136,-135,4,4.5),BROGLIE_SHELTER];
+export const BROGLIE_COLLIDERS=[...BROGLIE_BUILDINGS,...BROGLIE_CHALETS,...BROGLIE_TREES.map(p=>rect(p.s-.35,p.s+.35,p.t-.35,p.t+.35)),...BROGLIE_LANTERNS.map(p=>rect(p.s-.2,p.s+.2,p.t-.2,p.t+.2)),rect(-136,-135,-4.5,-4),rect(-136,-135,4,4.5),BROGLIE_SHELTER,rect(123,130,-22,22),...Array.from({length:34},(_,i)=>-38+i*1.5).filter(s=>s<12&&Math.abs(s+13)>=3).map(s=>rect(s,s+.08,-25.5,-25.42)),rect(-38,-16,-25.53,-25.39),rect(-10,12,-25.53,-25.39)];
 const corners=broglieCorners(BROGLIE_MAP_BOUNDS).map(p=>broglieToWgs84(p.x,p.y));
 export const BROGLIE_BBOX=Object.freeze({minLon:Math.min(...corners.map(p=>p[0])),maxLon:Math.max(...corners.map(p=>p[0])),minLat:Math.min(...corners.map(p=>p[1])),maxLat:Math.max(...corners.map(p=>p[1]))});
 export function buildBroglieManifest(){return buildTileManifest({origin:BROGLIE_ORIGIN,buildings:BROGLIE_BUILDINGS.map(b=>({id:b.id,name:b.label,levels:b.levels,heightMeters:b.height,ring:broglieCorners(b).map(p=>broglieToWgs84(p.x,p.y))}))},point=>{const p=wgs84ToBroglie(...point);return [p.x,p.y]});}

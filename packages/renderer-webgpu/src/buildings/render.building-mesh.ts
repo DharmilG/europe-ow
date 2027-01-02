@@ -32,7 +32,7 @@ export interface BuildingMeshData {
   vertexData: Float32Array<ArrayBuffer>;
   /** Parallel to vertexData: stride-2 f32 uv (u16/65535, 0 when absent). */
   uvData: Float32Array<ArrayBuffer>;
-  indexData: Uint16Array<ArrayBuffer>;
+  indexData: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer>;
   indexCount: number;
   /** Index count before the optional third-person avatar is appended. */
   povIndexCount?: number;
@@ -268,7 +268,7 @@ export function withPlayerMarker(
   height = 1.75,
 ): BuildingMeshData {
   const base = mesh.vertexCount;
-  if (base + 5 > MAX_UINT16_INDEX + 1) fail('player marker exceeds u16 index space');
+
   const z0 = -mesh.halfExtentMeters[2] + 0.05;
   const verts = buildPlayerMarkerVertices(x, y, z0, radius, height);
   // Negative UVs explicitly mark vertex-colored geometry in the shader.
@@ -287,7 +287,7 @@ export function withPlayerMarker(
   const uvData = new Float32Array(mesh.uvData.length + uvs.length);
   uvData.set(mesh.uvData);
   uvData.set(uvs, mesh.uvData.length);
-  const indexData = new Uint16Array(mesh.indexData.length + idx.length);
+  const indexData = base + 5 > MAX_UINT16_INDEX + 1 || mesh.indexData instanceof Uint32Array ? new Uint32Array(mesh.indexData.length + idx.length) : new Uint16Array(mesh.indexData.length + idx.length);
   indexData.set(mesh.indexData);
   indexData.set(idx, mesh.indexData.length);
   return {

@@ -334,3 +334,12 @@ test('overlapping colliders recover outside the union regardless of order and cl
   const p=clearPlayerInput({...createPlayerState(),vx:1,vy:2,jumpBufferRemaining:0.12,grounded:false,verticalVelocity:2});
   assert.equal(p.jumpBufferRemaining,0);assert.equal(p.vx,0);assert.equal(p.vy,0);assert.equal(p.verticalVelocity,2);
 });
+
+// Broglie uses a rotated promenade frame and a reusable collision grid.
+test('Broglie collision grid matches brute-force sliding and crosses curb/rails',async()=>{
+ const {build}=await import('esbuild');const bundle=await build({entryPoints:['apps/web/src/shell/player.broglie.ts'],bundle:true,write:false,format:'esm',platform:'node'});const {createBroglieGrid,createBroglieMovement}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].text).toString('base64'));
+ const {BROGLIE_COLLIDERS,broglieToWorld,worldToBroglie}=await import('../../../packages/worldgen/src/tile/tile.broglie.fixture.mjs');
+ const grid=createBroglieGrid(BROGLIE_COLLIDERS),padded=BROGLIE_COLLIDERS.map(cameraObstacleBounds);
+ for(const [x,y,dx,dy] of [[-130,0,20,5],[-90,-1,40,8],[0,0,30,-9],[-100,13,40,7],[50,0,0,20]]){const actual=grid.move(x,y,dx,dy),expected=sweepPlayerSlide(x,y,dx,dy,.35,padded);assert.ok(Math.hypot(actual.x-expected.x,actual.y-expected.y)<1e-5);}
+ const start=broglieToWorld(-30,11),p=createPlayerState(start.x,start.y),motion=createBroglieMovement();for(let i=0;i<120;i++){const d=broglieToWorld(.01,.1);motion.step(p,d.x,d.y,1/60,i===5,i<60);}assert.ok(worldToBroglie(p.x,p.y).y>20);for(let i=0;i<120;i++)motion.step(p,0,0,1/60,false,false);assert.equal(playerMotionActive(p),false);assert.equal(p.grounded,true);
+});

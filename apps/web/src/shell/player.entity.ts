@@ -242,7 +242,7 @@ type VerticalMotion = Pick<PlayerState, 'elevation' | 'verticalVelocity' | 'grou
 // A short input-driven preview step. Small ramp/curb height changes track
 // the ground, while a larger downward edge begins a gravity fall.
 export function advanceVerticalMotion(
-  state: VerticalMotion, floor: number, wetFloor: boolean, dt: number, jumpPressed = false,
+  state: VerticalMotion, floor: number, wetFloor: boolean, dt: number, jumpPressed = false, out?: VerticalMotion,
 ): VerticalMotion {
   const elapsed = Math.max(0, Math.min(0.05, Number.isFinite(dt) ? dt : 0));
   let { elevation, verticalVelocity, grounded, coyoteRemaining, jumpBufferRemaining, landingCompression } = state;
@@ -256,16 +256,11 @@ export function advanceVerticalMotion(
     grounded = false;
     coyoteRemaining = Math.max(0, coyoteRemaining - elapsed);
   }
-  const launch = () => {
-    grounded = false;
-    verticalVelocity = JUMP_IMPULSE;
-    jumpBufferRemaining = coyoteRemaining = 0;
-    landingCompression = 0;
-  };
+
   // Space is a dry-ground action; an airborne entry into water still
   // falls to the resolved canal floor and uses the existing water drag.
   if (wetFloor) jumpBufferRemaining = 0;
-  if (!wetFloor && jumpBufferRemaining > 0 && (grounded || coyoteRemaining > 0)) launch();
+  if (!wetFloor && jumpBufferRemaining > 0 && (grounded || coyoteRemaining > 0)) { grounded=false;verticalVelocity=JUMP_IMPULSE;jumpBufferRemaining=coyoteRemaining=landingCompression=0; }
   if (!grounded) {
     verticalVelocity -= JUMP_GRAVITY * elapsed;
     elevation += verticalVelocity * elapsed;
@@ -276,9 +271,10 @@ export function advanceVerticalMotion(
       verticalVelocity = 0;
       grounded = true;
       coyoteRemaining = JUMP_COYOTE_SECONDS;
-      if (!wetFloor && jumpBufferRemaining > 0) launch();
+      if (!wetFloor && jumpBufferRemaining > 0) { grounded=false;verticalVelocity=JUMP_IMPULSE;jumpBufferRemaining=coyoteRemaining=landingCompression=0; }
     }
   }
+  if (out) { out.elevation=elevation;out.verticalVelocity=verticalVelocity;out.grounded=grounded;out.coyoteRemaining=coyoteRemaining;out.jumpBufferRemaining=jumpBufferRemaining;out.landingCompression=landingCompression;return out; }
   return { elevation, verticalVelocity, grounded, coyoteRemaining, jumpBufferRemaining, landingCompression };
 }
 
