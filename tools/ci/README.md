@@ -17,4 +17,4 @@ npm run validate
 npm test
 ```
 
-Node 20+ is required (see `engines` in the root `package.json`).
+Node 24+ is required (see `engines` in the root `package.json`) for native TypeScript test imports and zstd compression. Both workflows use Node 24.

@@ -5,7 +5,7 @@
   "description": "Open-source, offline-capable retro-3D browser game engine. Tooling root; runtime packages carry their own package.json stubs.",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   },
   "scripts": {
     "validate": "node tools/scripts/validate-schemas.mjs",

@@ -25,6 +25,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       # Runner images ship cmake/g++, but install explicitly so this
       # workflow does not silently depend on image contents.
       - name: Install CMake + g++
@@ -56,4 +59,4 @@ jobs:
       - name: Node ABI test (links WASM module, calls erw_abi_version)
         run: |
           source emsdk-workflow/emsdk_env.sh
-          node --test packages/engine-core/src/sim.abi.test.mjs
+          node --test packages/engine-core/tests/sim.abi.test.mjs

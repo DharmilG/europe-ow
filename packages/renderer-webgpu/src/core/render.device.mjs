@@ -1,5 +1,5 @@
 // Step 5 (Option A) runtime WebGPU adapter/device probe for
-// packages/renderer-webgpu. Plain ESM + JSDoc so node:test (CI Node 20)
+// packages/renderer-webgpu. Plain ESM + JSDoc so node:test (CI Node 24)
 // can execute it; TS consumers use render.device.d.mts declarations.
 // The `gpu` argument is injectable so tests use fakes — production code
 // passes `navigator.gpu` (see apps/web/src/main.ts).
