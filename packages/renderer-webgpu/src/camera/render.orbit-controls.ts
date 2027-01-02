@@ -26,11 +26,12 @@ export interface OrbitControlsHandle {
 
 export function attachBuildingOrbitControls(
   canvas: HTMLCanvasElement,
-  redraw: (orbit: CameraOrbit, viewMode: CameraViewMode, dt: number, jumpPressed: boolean) => void | { targetX: number; targetY: number; continueAnimation?: boolean },
+  redraw: (orbit: CameraOrbit, viewMode: CameraViewMode, dt: number, jumpPressed: boolean, sprintIntent: boolean) => void | { targetX: number; targetY: number; continueAnimation?: boolean },
   options: {
     initialOrbit?: Partial<CameraOrbit> | null;
     initialViewMode?: CameraViewMode;
     canYawWithTradeKeys?: () => boolean;
+    onClearInput?: () => void;
   } = {},
 ): OrbitControlsHandle {
   let viewMode: CameraViewMode = options.initialViewMode ?? 'overview';
@@ -56,6 +57,7 @@ export function attachBuildingOrbitControls(
     held.clear();
     sprintKeys.clear();
     jumpPressed = false;
+    options.onClearInput?.();
     rightVelocity = forwardVelocity = 0;
     lastFrame = undefined;
     if (wasMoving) schedule();
@@ -95,7 +97,7 @@ export function attachBuildingOrbitControls(
       previousPitch = displayed.pitchDeg ?? 4;
       const requestedJump = jumpPressed;
       jumpPressed = false;
-      const resolved = redraw({ ...displayed }, viewMode, dt, requestedJump);
+      const resolved = redraw({ ...displayed }, viewMode, dt, requestedJump, sprintKeys.size > 0 && magnitude > 0);
       if (resolved) current = { ...current, targetX: resolved.targetX, targetY: resolved.targetY };
       if (settling > 0) settling--;
       if (typeof requestAnimationFrame === 'function' && (settling > 0 || held.size > 0 || rightVelocity || forwardVelocity || resolved?.continueAnimation)) schedule();

@@ -26,6 +26,8 @@ export interface PlayerState {
   jumpBufferRemaining: number;
   landingCompression: number;
   gaitSpeed: number;
+  sprintBlend: number;
+  cameraPitch: number;
 }
 
 export interface PlayerStepResult {
@@ -124,7 +126,7 @@ export function createPlayerState(
   y = 0,
   radius = DEFAULT_PLAYER_RADIUS,
 ): PlayerState {
-  return { x, y, yawRad: 0, radius, vx: 0, vy: 0, stepAccum: 0, inWater: false, submerged: false, groundOffset: 0, elevation: 0, verticalVelocity: 0, grounded: true, coyoteRemaining: 0.10, jumpBufferRemaining: 0, landingCompression: 0, gaitSpeed: 0 };
+  return { x, y, yawRad: 0, radius, vx: 0, vy: 0, stepAccum: 0, inWater: false, submerged: false, groundOffset: 0, elevation: 0, verticalVelocity: 0, grounded: true, coyoteRemaining: 0.10, jumpBufferRemaining: 0, landingCompression: 0, gaitSpeed: 0, sprintBlend: 0, cameraPitch: 0 };
 }
 
 export function resolveCircleAabb(
@@ -239,7 +241,7 @@ export function advanceVerticalMotion(
 ): VerticalMotion {
   const elapsed = Math.max(0, Math.min(0.05, Number.isFinite(dt) ? dt : 0));
   let { elevation, verticalVelocity, grounded, coyoteRemaining, jumpBufferRemaining, landingCompression } = state;
-  landingCompression *= Math.exp(-elapsed * 14);
+  landingCompression *= Math.exp(-elapsed * 9);
   if (landingCompression < 0.002) landingCompression = 0;
   jumpBufferRemaining = jumpPressed ? JUMP_BUFFER_SECONDS : Math.max(0, jumpBufferRemaining - elapsed);
   if (grounded && elevation - floor <= 0.30) {
@@ -263,7 +265,7 @@ export function advanceVerticalMotion(
     verticalVelocity -= JUMP_GRAVITY * elapsed;
     elevation += verticalVelocity * elapsed;
     if (elevation <= floor && verticalVelocity <= 0) {
-      landingCompression = Math.min(0.11, -verticalVelocity * 0.022);
+      landingCompression = Math.min(0.045, -verticalVelocity * 0.010);
       elevation = floor;
       verticalVelocity = 0;
       grounded = true;
@@ -275,7 +277,7 @@ export function advanceVerticalMotion(
 }
 
 export function playerMotionActive(state: PlayerState): boolean {
-  return !state.grounded || state.jumpBufferRemaining > 0 || state.landingCompression > 0 || state.gaitSpeed > 0;
+  return !state.grounded || state.jumpBufferRemaining > 0 || state.landingCompression > 0 || state.gaitSpeed > 0 || state.sprintBlend > 0 || state.cameraPitch !== 0;
 }
 
 export function stepPlayer(
@@ -289,6 +291,7 @@ export function stepPlayer(
     canal?: boolean;
     dt?: number;
     jumpPressed?: boolean;
+    sprintIntent?: boolean;
   },
 ): PlayerStepResult {
   const limit = options.canal ? 200 : Infinity;
@@ -359,28 +362,45 @@ export function stepPlayer(
   let gaitSpeed = state.gaitSpeed + (speed - state.gaitSpeed) * (1 - Math.exp(-elapsed * 16));
   if (speed < 0.025 && gaitSpeed < 0.025) gaitSpeed = 0;
 
+  // Sprint lens stays independent of grounded gait and jump phase. Use
+  // resolved horizontal travel and held intent even during takeoff/landing.
+  const horizontalSpeed = elapsed > 0 ? dist / elapsed : 0;
+  const sprintTarget = options.sprintIntent && !inWater ? Math.min(1, horizontalSpeed / 5) : 0;
+  let sprintBlend = state.sprintBlend + (sprintTarget - state.sprintBlend) * (1 - Math.exp(-elapsed * 10));
+  if (sprintTarget === 0 && sprintBlend < 0.002) sprintBlend = 0;
+  const stride = computeGait(stepAccum, gaitSpeed, 'pov', !vertical.grounded, vertical.landingCompression);
+  const pitchTarget = stride.gaitPitchDeg - 0.32 * sprintBlend;
+  let cameraPitch = state.cameraPitch + (pitchTarget - state.cameraPitch) * (1 - Math.exp(-elapsed * 10));
+  if (pitchTarget === 0 && Math.abs(cameraPitch) < 0.002) cameraPitch = 0;
+
   return {
     state: { ...state, x: nx, y: ny, yawRad, vx: movedX, vy: movedY, stepAccum,
-      ...ground, ...vertical, inWater, submerged, gaitSpeed },
+      ...ground, ...vertical, inWater, submerged, gaitSpeed, sprintBlend, cameraPitch },
     moved,
     collided,
     stepTriggered,
   };
 }
 
-// The unwrapped distance accumulator never resets. Both the value and
-// slope of the periodic heel/recovery functions agree at each footfall.
+// Broad alternating left/right strides replace the narrow heel impulse.
+// The unwrapped phase and its derivatives stay continuous at footfalls.
 export function computeGait(stepAccum: number, speed: number, mode: 'pov' | 'overview', airborne = false, landingCompression = 0) {
   const weight = mode === 'pov' && !airborne ? Math.min(1, Math.max(0, speed / 5)) : 0;
   const sprint = weight * Math.min(1, Math.max(0, (speed - 5) / 3));
   const phase = stepAccum / 3.2 * Math.PI * 2;
-  const heel = ((1 + Math.cos(phase * 2)) * 0.5) ** 6;
-  const recovery = (1 - Math.cos(phase * 2)) * 0.5;
+  const stride = Math.sin(phase);
+  const lift = -Math.cos(phase * 2);
   const landing = mode === 'pov' && !airborne ? landingCompression : 0;
   return {
-    bobOffset: weight * (0.045 * recovery - (0.075 + sprint * 0.04) * heel) - landing,
-    swayOffset: weight * 0.035 * Math.sin(phase),
-    gaitPitchDeg: weight * (-0.8 * heel + 0.3 * recovery),
+    bobOffset: weight * ((0.022 + sprint * 0.008) * lift - 0.006 * Math.cos(phase)) - landing,
+    swayOffset: weight * 0.025 * stride,
+    gaitPitchDeg: weight * (0.24 * lift + 0.08 * stride),
     sprintFovDeg: sprint * 7,
   };
+}
+
+export function computePlayerCameraGait(state: PlayerState, mode: 'pov' | 'overview') {
+  const gait = computeGait(state.stepAccum, state.gaitSpeed, mode, !state.grounded, state.landingCompression);
+  return { ...gait, gaitPitchDeg: mode === 'pov' ? state.cameraPitch : 0,
+    sprintFovDeg: mode === 'pov' ? state.sprintBlend * 7 : 0 };
 }

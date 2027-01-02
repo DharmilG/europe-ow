@@ -130,3 +130,34 @@ test('Space drives finite jump and landing RAF frames and ignores repeated keydo
     delete globalThis.requestAnimationFrame; delete globalThis.cancelAnimationFrame;
   }
 });
+
+test('blur and visibilitychange clear queued jump and sprint input', () => {
+  const canvas = new EventTarget(); canvas.style = {};
+  const doc = new EventTarget();
+  const frames = [], seen = [];
+  const original = globalThis.document;
+  globalThis.document = doc;
+  globalThis.requestAnimationFrame = callback => (frames.push(callback), frames.length);
+  globalThis.cancelAnimationFrame = () => {};
+  let clears = 0, now = 0;
+  const key = value => {
+    const event = new Event('keydown', { cancelable: true });
+    Object.defineProperty(event, 'key', { value });
+    canvas.dispatchEvent(event);
+  };
+  try {
+    const controls = attachBuildingOrbitControls(canvas, (orbit,mode,dt,jump,sprint) => { seen.push([jump,sprint]); }, { onClearInput: () => clears++ });
+    for (const [target, type] of [[canvas,'blur'], [doc,'visibilitychange']]) {
+      key('w'); key('Shift'); key(' ');
+      target.dispatchEvent(new Event(type));
+      while (frames.length) frames.shift()(now += 16.667);
+      assert.deepEqual(seen.at(-1), [false,false]);
+      assert.equal(frames.length, 0);
+    }
+    assert.equal(clears, 2);
+    controls.destroy();
+  } finally {
+    if (original === undefined) delete globalThis.document; else globalThis.document = original;
+    delete globalThis.requestAnimationFrame; delete globalThis.cancelAnimationFrame;
+  }
+});

@@ -54,6 +54,7 @@ import {
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-pass.js';
 import {
   computeGait,
+  computePlayerCameraGait,
   playerMotionActive,
   CANAL_COLLIDERS,
   COURTYARD_SPAWN,
@@ -337,6 +338,7 @@ export async function bootPackScene(
       root.dataset.cameraWater = 'dry';
       root.dataset.playerGrounded = 'true';
       root.dataset.playerElevation = '0.00';
+      root.dataset.sprintFov = '0.00';
       root.dataset.tramTracks = String(MARKET_RAILS.length);
       root.dataset.roadLanes = String(MARKET_ROADS.length);
     }
@@ -440,7 +442,7 @@ export async function bootPackScene(
     let player = createPlayerState(spawnX, spawnY);
     let orbitControls: OrbitControlsHandle | null = null;
     if (canvas) {
-      orbitControls = attachBuildingOrbitControls(canvas, (orbit, viewMode, dt, jumpPressed) => {
+      orbitControls = attachBuildingOrbitControls(canvas, (orbit, viewMode, dt, jumpPressed, sprintIntent) => {
         try {
           let gait = computeGait(0, 0, viewMode);
           if (options.useCourtyard) {
@@ -450,14 +452,15 @@ export async function bootPackScene(
               bounds: CANAL_WALKABLE_BOUNDS,
               canal: true,
               colliders: CANAL_COLLIDERS,
-              dt, jumpPressed,
+              dt, jumpPressed, sprintIntent,
             });
             player = moved.state;
             root.dataset.playerWater = player.submerged ? 'submerged' : player.inWater ? 'wading' : 'dry';
             root.dataset.cameraWater = viewMode === 'pov' ? root.dataset.playerWater : 'dry';
             root.dataset.playerGrounded = String(player.grounded);
             root.dataset.playerElevation = player.elevation.toFixed(2);
-            gait = computeGait(player.stepAccum, player.gaitSpeed, viewMode, !player.grounded, player.landingCompression);
+            gait = computePlayerCameraGait(player, viewMode);
+            root.dataset.sprintFov = gait.sprintFovDeg.toFixed(2);
             updatePlayerMarkerVertices(
               device,
               pass,
@@ -481,7 +484,7 @@ export async function bootPackScene(
         } catch {
           root.dataset.webgpuPass = 'failed';
         }
-      }, { initialViewMode, initialOrbit: options.useCourtyard ? { azimuthDeg: spawnAz, targetX: spawnX, targetY: spawnY } : null, canYawWithTradeKeys: () => !nearestMarketStall(player.x, player.y) });
+      }, { initialViewMode, initialOrbit: options.useCourtyard ? { azimuthDeg: spawnAz, targetX: spawnX, targetY: spawnY } : null, canYawWithTradeKeys: () => !nearestMarketStall(player.x, player.y), onClearInput: () => { player = { ...player, jumpBufferRemaining: 0 }; } });
       root.dataset.orbitRedraws = '0';
       root.dataset.orbitTarget = `${spawnX},${spawnY}`;
       const minimapInit = root.querySelector<HTMLElement>('.minimap-widget');

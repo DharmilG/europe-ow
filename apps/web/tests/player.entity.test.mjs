@@ -1,7 +1,8 @@
-import { test } from 'node:test';
+﻿import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeGait,
+  computePlayerCameraGait,
   advanceVerticalMotion, playerMotionActive,
   canalGround,
   CANAL_COLLIDERS,
@@ -237,3 +238,47 @@ test('north bridge connects dry secondary square without clipping through buildi
   assert.ok(house.state.y > 24.5);
   assert.equal(house.collided, true);
 });
+
+test('sprint-jump lens remains continuous and walking jump never acquires sprint FOV', () => {
+  for (const sprintIntent of [true, false]) {
+    const speed = sprintIntent ? 8 : 5;
+    let player = createPlayerState();
+    const opts = { dx: speed / 60, dy: 0, dt: 1 / 60, bounds: 100, sprintIntent };
+    for (let i = 0; i < 60; i++) player = stepPlayer(player, opts).state;
+    let last = computePlayerCameraGait(player, 'pov');
+    for (let i = 0; i < 70; i++) {
+      player = stepPlayer(player, { ...opts, jumpPressed: i === 0 }).state;
+      const gait = computePlayerCameraGait(player, 'pov');
+      assert.ok(Math.abs(gait.sprintFovDeg - last.sprintFovDeg) < 0.20);
+      assert.ok(Math.abs(gait.gaitPitchDeg - last.gaitPitchDeg) < 0.16);
+      if (!player.grounded) assert.ok(gait.bobOffset === 0);
+      assert.ok(sprintIntent ? gait.sprintFovDeg > 6.9 : gait.sprintFovDeg === 0);
+      last = gait;
+    }
+    assert.equal(player.grounded, true);
+    for (let i = 0; i < 120; i++) player = stepPlayer(player, { dx: 0, dy: 0, dt: 1 / 60 }).state;
+    assert.equal(playerMotionActive(player), false);
+  }
+});
+
+test('water-edge jump returns to submerged shelf and clears buffered launch in water', () => {
+  let player = createPlayerState(39, -13);
+  for (let i = 0; i < 150; i++) player = stepPlayer(player, { canal: true, dx: 8 / 60, dy: 0, dt: 1 / 60, sprintIntent: true, jumpPressed: i === 0 || i === 75 }).state;
+  assert.equal(player.submerged, true);
+  assert.equal(player.grounded, true);
+  assert.equal(player.jumpBufferRemaining, 0);
+  assert.ok(player.sprintBlend < 0.01);
+  assert.ok(Math.abs(player.elevation + 2.95) < 1e-6);
+});
+
+test('rapid jump buffer at curb landing is consumed once and recovers softly', () => {
+  let state = { ...createPlayerState(), grounded: false, elevation: 0.08, verticalVelocity: -2, coyoteRemaining: 0 };
+  state = { ...state, ...advanceVerticalMotion(state, 0.025, false, 0.02, true) };
+  state = { ...state, ...advanceVerticalMotion(state, 0.025, false, 0.02, true) };
+  assert.ok(state.verticalVelocity > 0);
+  const impulse = state.verticalVelocity;
+  state = { ...state, ...advanceVerticalMotion(state, 0.025, false, 0.02, false) };
+  assert.ok(state.verticalVelocity < impulse);
+  assert.equal(state.jumpBufferRemaining, 0);
+});
+
