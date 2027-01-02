@@ -70,3 +70,16 @@ test('checkStyleLock reports missing sections and bad bounds', () => {
   assert.ok(errors.some((e) => e.includes('triBudgets.building')));
   assert.ok(errors.some((e) => e.includes('stateParams.water')));
 });
+
+ test('every atlas cell must have isolated aligned gutters and quantized pixels', async () => {
+  const atlas = JSON.parse(await readFile(join(texturesDir, 'retro-base.atlas.json'), 'utf8'));
+  const shared = structuredClone(atlas); shared.regions[1].x = 64;
+  assert.match(checkAtlasEntry(shared).join(' '), /share edges/);
+  const thin = structuredClone(atlas); thin.gutterTexels = 1;
+  assert.match(checkAtlasEntry(thin).join(' '), /two-texel gutter/);
+  const { atlasGutterErrors } = await import('../../renderer-webgpu/src/buildings/render.atlas-uv.mjs');
+  const pixels = new Uint8Array(64 * 64 * 4); pixels[0] = 255;
+  assert.match(atlasGutterErrors([atlas.regions[0]],64,64,pixels).join(' '), /non-extruded/);
+  pixels[0] = 0; pixels[(10*64+10)*4] = 255;
+  assert.match(atlasGutterErrors([atlas.regions[0]],64,64,pixels).join(' '), /feature grid/);
+});

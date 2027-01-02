@@ -24,7 +24,7 @@ fn fs_main() -> @location(0) vec4<f32> {
 struct WaterUniforms {
     viewProj: mat4x4<f32>,
     palette: array<vec4<f32>, 4>,
-    canal: vec4<f32>, // bank X bounds, shelf width, input-driven scroll phase
+    canal: vec4<f32>, // bank X bounds, shelf width, reserved ripple phase
     atlasRect: vec4<f32>,
     camera: vec4<f32>, // w: submerged POV flag
 }
@@ -46,7 +46,16 @@ fn vs_water(@location(0) position: vec3<f32>) -> WaterOut {
 }
 
 fn ripple(uv: vec2<f32>) -> f32 {
-    let texel = textureSample(rippleAtlas, rippleSampler, water.atlasRect.xy + fract(uv) * water.atlasRect.zw);
+    let size = vec2<f32>(textureDimensions(rippleAtlas));
+    let footprint = max(length(dpdx(uv) * water.atlasRect.zw * size), length(dpdy(uv) * water.atlasRect.zw * size));
+    let lod = clamp(log2(max(1.0, footprint)), 0.0, 6.0);
+    let cell = floor(water.atlasRect.xy * size / 64.0) * 64.0;
+    let coord = water.atlasRect.xy + fract(uv) * water.atlasRect.zw;
+    let a = max(2.5, exp2(floor(lod)) * 0.5);
+    let b = max(2.5, exp2(ceil(lod)) * 0.5);
+    let lower = textureSampleLevel(rippleAtlas, rippleSampler, clamp(coord, (cell+vec2<f32>(a))/size, (cell+vec2<f32>(64.0-a))/size), floor(lod));
+    let upper = textureSampleLevel(rippleAtlas, rippleSampler, clamp(coord, (cell+vec2<f32>(b))/size, (cell+vec2<f32>(64.0-b))/size), ceil(lod));
+    let texel = mix(lower, upper, fract(lod));
     // Zero-size rect is the explicit placeholder path.
     return select(0.5, texel.g, water.atlasRect.z > 0.0);
 }
@@ -57,8 +66,8 @@ fn fs_water(in: WaterOut) -> @location(0) vec4<f32> {
     let phase = water.canal.w;
     let a = ripple(uv + vec2<f32>(phase, phase * 0.25));
     let b = ripple(uv * vec2<f32>(0.75, 1.5) - vec2<f32>(phase * 0.4, phase * 0.2));
-    // Two slow scrolling samples approximate small normal changes without
-    // displacing the plane. Scroll advances only on camera input redraws.
+    // Two stationary, world-anchored samples approximate normal changes
+    // without displacement or camera-relative texture movement.
     let sheen = clamp((a + b) * 0.5, 0.0, 1.0);
     let bankDistance = min(in.worldXY.x - water.canal.x, water.canal.y - in.worldXY.x);
     let shallow = 1.0 - smoothstep(0.1, water.canal.z, bankDistance);

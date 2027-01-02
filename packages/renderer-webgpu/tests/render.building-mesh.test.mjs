@@ -105,7 +105,7 @@ const ATLAS_REMAP = {
   maxSize: 2048,
   regions: [
     { name: 'trim-brick', x: 0, y: 0, width: 64, height: 64 },
-    { name: 'trim-timber', x: 64, y: 0, width: 64, height: 64 },
+    { name: 'trim-timber', x: 128, y: 0, width: 64, height: 64 },
   ],
 };
 
@@ -123,14 +123,14 @@ test('remaps uv into atlas regions by mat_flags material class', () => {
   v2.uv = [0, 0];
 
   const mesh = buildBuildingMesh(withFlags, ATLAS_REMAP);
-  const brickW = 62.5 / 2048;
-  const timberX = 65.5 / 2048;
+  const brickW = 61.5 / 2048;
+  const timberX = 130.5 / 2048;
   assert.ok(Math.abs(mesh.uvData[0] - brickW) < 1e-9, `brick u=${mesh.uvData[0]}`);
-  assert.equal(mesh.uvData[1], 1.5 / 2048);
+  assert.equal(mesh.uvData[1], 2.5 / 2048);
   assert.equal(mesh.uvData[2], timberX);
   assert.ok(Math.abs(mesh.uvData[3] - brickW) < 1e-9, `timber v=${mesh.uvData[3]}`);
   assert.equal(mesh.uvData[4], timberX);
-  assert.equal(mesh.uvData[5], 1.5 / 2048);
+  assert.equal(mesh.uvData[5], 2.5 / 2048);
 
   // Without an atlas spec, uv passes through normalized but unmapped.
   const plain = buildBuildingMesh(withFlags);
@@ -179,9 +179,9 @@ test('withCobblestonePlaza and withAlsatianCourtyardProps add grid tiles, pitche
   assert.ok(props.indexCount > plaza.indexCount);
   assert.ok(props.vertexCount - plaza.vertexCount > 1000);
   assert.ok(props.indexData.every(index => index < props.vertexCount));
-  assert.ok(props.uvData.includes(577.5 / 2048));
-  for (const offset of [384, 448, 512]) {
-    const u = (offset + 1.5) / 2048;
+  assert.ok(props.uvData.includes(1154.5 / 2048));
+  for (const offset of [768, 896, 1024]) {
+    const u = (offset + 2.5) / 2048;
     assert.ok(props.uvData.includes(u), `missing sign region at ${offset}`);
   }
 });

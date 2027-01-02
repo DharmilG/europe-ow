@@ -46,7 +46,7 @@ export function createBuildingPass(
   waterSurface?: WaterSurface,
 ): BuildingPass {
   const atlas = atlasBinding ?? createPlaceholderAtlasTexture(device);
-  const flat = flatBuildingMesh(mesh);
+  const flat = flatBuildingMesh(mesh, atlas.mode === "image" ? atlas.texture.width : 0);
   const module = device.createShaderModule({ code: shaderCode, label: 'building.surface' });
   const pipeline = device.createRenderPipeline({
     label: 'building.surface pass',
@@ -71,7 +71,7 @@ export function createBuildingPass(
     },
     fragment: { module, entryPoint: 'fs_main', targets: [{ format }] },
     primitive: { topology: 'triangle-list', cullMode: 'none' },
-    depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' },
+    depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less', depthBias: 0, depthBiasSlopeScale: 0, depthBiasClamp: 0 },
   });
   const vertexBuffer = device.createBuffer({
     size: Math.ceil(flat.vertices.byteLength / 4) * 4,
@@ -182,7 +182,7 @@ export function drawBuildingPass(
       depthStoreOp: 'store',
     },
   });
-  if (pass.water) drawWaterPass(device, renderPass, pass.water, viewProj, ((orbit?.targetX ?? 0) + (orbit?.targetY ?? 0)) * 0.035, submerged);
+  if (pass.water) drawWaterPass(device, renderPass, pass.water, viewProj, 0, submerged);
   renderPass.setPipeline(pass.pipeline);
   renderPass.setBindGroup(0, pass.bindGroup);
   renderPass.setVertexBuffer(0, pass.vertexBuffer);

@@ -4,6 +4,7 @@
 // the retro-base LUT palette tones. Outside regions stays transparent.
 import { deflateSync } from 'node:zlib';
 import { readFile, writeFile } from 'node:fs/promises';
+import { atlasSafetyErrors, ATLAS_GUTTER } from '../../packages/renderer-webgpu/src/buildings/render.atlas-uv.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,6 +12,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const atlas = JSON.parse(
   await readFile(join(root, 'assets', 'textures', 'retro-base.atlas.json'), 'utf8'),
 );
+const errors = atlasSafetyErrors(atlas);
+if (errors.length) throw new Error(errors.join("; "));
 const SIZE = atlas.maxSize;
 if (!Number.isInteger(SIZE) || SIZE <= 0) throw new Error(`atlas maxSize invalid: ${SIZE}`);
 
@@ -69,11 +72,11 @@ function paintBrick(region) {
   const brickW = 16;
   for (let y = region.y; y < region.y + region.height; y++) {
     const row = Math.floor((y - region.y) / courseH);
-    const inMortarRow = (y - region.y) % courseH === courseH - 1;
+    const inMortarRow = (y - region.y) % courseH >= courseH - 2;
     const offset = row % 2 === 0 ? 0 : brickW / 2;
     for (let x = region.x; x < region.x + region.width; x++) {
       const brickIndex = Math.floor((x - region.x + offset) / brickW);
-      const inJoint = (x - region.x + offset) % brickW === 0;
+      const inJoint = (x - region.x + offset) % brickW < 2;
       if (inMortarRow || inJoint) {
         setPx(x, y, MORTAR);
       } else {
@@ -89,11 +92,11 @@ function paintTimber(region) {
   for (let y = region.y; y < region.y + region.height; y++) {
     for (let x = region.x; x < region.x + region.width; x++) {
       const plank = Math.floor((x - region.x) / plankW);
-      const inSeam = (x - region.x) % plankW === 0;
+      const inSeam = (x - region.x) % plankW < 2;
       if (inSeam) {
         setPx(x, y, TIMBER_SEAM);
       } else {
-        const grain = hash2(plank * 31 + 3, y * 3 + (x % plankW) * 101);
+        const grain = hash2(plank * 31 + 3, Math.floor(y / 4) * 3 + Math.floor((x % plankW) / 2) * 101);
         setPx(x, y, grain < 0.08 ? TIMBER_SEAM : plank % 2 === 0 ? TIMBER_A : TIMBER_B);
       }
     }
@@ -105,7 +108,7 @@ function paintPlaster(region) {
   const b = hex('#e3d1ac');
   for (let y = region.y; y < region.y + region.height; y++) {
     for (let x = region.x; x < region.x + region.width; x++) {
-      setPx(x, y, hash2(x * 3, y * 5) < 0.35 ? b : a);
+      setPx(x, y, hash2(Math.floor(x / 4) * 3, Math.floor(y / 4) * 5) < 0.35 ? b : a);
     }
   }
 }
@@ -116,11 +119,11 @@ function paintTerracotta(region) {
   const seam = hex('#5c2618');
   for (let y = region.y; y < region.y + region.height; y++) {
     const row = Math.floor((y - region.y) / 8);
-    const inRow = (y - region.y) % 8 === 7;
+    const inRow = (y - region.y) % 8 >= 6;
     const off = (row % 2) * 4;
     for (let x = region.x; x < region.x + region.width; x++) {
       const col = (x - region.x + off) % 8;
-      setPx(x, y, inRow || col === 0 ? seam : hash2(x, row * 17) < 0.45 ? b : a);
+      setPx(x, y, inRow || col < 2 ? seam : hash2(Math.floor(x / 2), row * 17) < 0.45 ? b : a);
     }
   }
 }
@@ -129,13 +132,18 @@ function paintCobble(region) {
   const a = hex('#8b8378');
   const b = hex('#76726c');
   const joint = hex('#4a4642');
+  // The guarded 60px interior repeats six ten-texel courses and five
+  // twelve-texel stones. Duplicate the end blocks at the tile seam.
   for (let y = region.y; y < region.y + region.height; y++) {
-    const row = Math.floor((y - region.y) / 8);
-    const inY = (y - region.y) % 8 === 0;
-    const off = (row % 2) * 6;
+    const localY = Math.max(0, Math.min(58, y - region.y - 2));
+    const v = localY >= 58 ? 0 : localY;
+    const row = Math.floor(v / 10);
     for (let x = region.x; x < region.x + region.width; x++) {
-      const inX = (x - region.x + off) % 12 === 0;
-      setPx(x, y, inX || inY ? joint : hash2(x >> 2, y >> 2) < 0.5 ? a : b);
+      const localX = Math.max(0, Math.min(58, x - region.x - 2));
+      const u = localX >= 58 ? 0 : localX;
+      const column = Math.floor((u + row % 2 * 6) / 12);
+      const inJoint = v % 10 < 2 || (u + row % 2 * 6) % 12 < 2;
+      setPx(x, y, inJoint ? joint : hash2(column, row) < 0.5 ? a : b);
     }
   }
 }
@@ -151,25 +159,23 @@ function paintAwning(region) {
   }
 }
 
+// A compact 3x5 alphabet uses 2x6 texel strokes. Seven letters fit a
+// 60px guarded region without relying on one-pixel horizontal strokes.
 const glyphs = {
-  A: [14,17,17,31,17,17,17], B: [30,17,17,30,17,17,30], E: [31,16,16,30,16,16,31],
-  I: [31,4,4,4,4,4,31], K: [17,18,20,24,20,18,17], L: [16,16,16,16,16,16,31],
-  N: [17,25,21,19,17,17,17], R: [30,17,17,30,20,18,17], T: [31,4,4,4,4,4,4],
-  W: [17,17,17,21,21,27,17], Y: [17,17,10,4,4,4,4], Z: [31,1,2,4,8,16,31],
+  A: [2,5,7,5,5], B: [6,5,6,5,6], E: [7,4,6,4,7], I: [7,2,2,2,7],
+  K: [5,5,6,5,5], L: [4,4,4,4,7], N: [5,7,7,7,5], R: [6,5,6,5,5],
+  T: [7,2,2,2,2], W: [5,5,7,7,5], Y: [5,5,2,2,2], Z: [7,1,2,4,7],
 };
-
 function paintSign(region, label, background) {
   const ink = hex('#f2e6cf');
-  const start = Math.floor((region.width - (label.length * 6 - 1)) / 2);
-  for (let y = 0; y < region.height; y++) {
-    for (let x = 0; x < region.width; x++) {
-      const column = x - start;
-      const glyph = glyphs[label[Math.floor(column / 6)]];
-      const row = Math.floor((y - 18) / 4);
-      const letter = glyph && column >= 0 && column % 6 < 5 && row >= 0 && row < 7 && (glyph[row] & (1 << (4 - column % 6)));
-      const border = x < 2 || x >= region.width - 2 || y < 3 || y >= region.height - 3;
-      setPx(region.x + x, region.y + y, letter || border ? ink : background);
-    }
+  const start = Math.floor((region.width - (label.length * 8 - 2)) / 4) * 2;
+  for (let y = 0; y < region.height; y++) for (let x = 0; x < region.width; x++) {
+    const column = x - start;
+    const glyph = glyphs[label[Math.floor(column / 8)]];
+    const row = Math.floor((y - 16) / 6);
+    const letter = glyph && column >= 0 && column % 8 < 6 && row >= 0 && row < 5 && (glyph[row] & (1 << (2 - Math.floor(column % 8 / 2))));
+    const border = x < 4 || x >= region.width - 4 || y < 4 || y >= region.height - 4;
+    setPx(region.x + x, region.y + y, letter || border ? ink : background);
   }
 }
 
@@ -191,8 +197,8 @@ function paintWaterRipple(region) {
   // Periodic, low-frequency elongated ripples; all texels are LUT colors.
   for (let y = 0; y < 64; y++) {
     for (let x = 0; x < 64; x++) {
-      const u = x * Math.PI * 2 / 64;
-      const v = y * Math.PI * 2 / 64;
+      const u = Math.max(0, Math.min(58, x - 2)) * Math.PI * 2 / 58;
+      const v = Math.max(0, Math.min(58, y - 2)) * Math.PI * 2 / 58;
       const ripple = Math.sin(3 * u + Math.sin(2 * v) * 0.9) + 0.55 * Math.sin(u - 3 * v);
       const index = ripple > 1.42 ? 3 : ripple > 0.65 ? 2 : ripple > -0.65 ? 1 : 0;
       setPx(region.x + x, region.y + y, colors[index]);
@@ -217,11 +223,20 @@ for (const region of atlas.regions) {
   const paint = painters.get(region.name);
   if (!paint) throw new Error(`no painter for atlas region: ${region.name}`);
   paint(region);
-  // Extrude the inner boundary into the reserved one-texel gutter.
+  // Every procedural material lives on a two-texel source grid. This
+  // also quantizes glyph strokes and palette ripples before the mip chain.
+  for (let y = region.y; y < region.y + region.height; y += 2) {
+    for (let x = region.x; x < region.x + region.width; x += 2) {
+      const i = (y * SIZE + x) * 4;
+      const color = pixels.slice(i, i + 4);
+      for (const offset of [4, SIZE * 4, SIZE * 4 + 4]) pixels.set(color, i + offset);
+    }
+  }
+  // Extrude the inner boundary into the reserved two-texel gutter.
   for (let y = region.y; y < region.y + region.height; y++) {
     for (let x = region.x; x < region.x + region.width; x++) {
-      const innerX = Math.max(region.x + 1, Math.min(region.x + region.width - 2, x));
-      const innerY = Math.max(region.y + 1, Math.min(region.y + region.height - 2, y));
+      const innerX = Math.max(region.x + ATLAS_GUTTER, Math.min(region.x + region.width - ATLAS_GUTTER - 1, x));
+      const innerY = Math.max(region.y + ATLAS_GUTTER, Math.min(region.y + region.height - ATLAS_GUTTER - 1, y));
       if (innerX === x && innerY === y) continue;
       const index = (innerY * SIZE + innerX) * 4;
       pixels.set(pixels.subarray(index, index + 4), (y * SIZE + x) * 4);

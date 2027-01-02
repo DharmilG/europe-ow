@@ -1,3 +1,4 @@
+import { atlasSafetyErrors } from '../../renderer-webgpu/src/buildings/render.atlas-uv.mjs';
 // Step 2 style-lock lint stub for packages/asset-lint.
 // Full budget checks (texel density, tri counts, atlas regions) land with
 // real assets in Step 3; this module pins the structural contract:
@@ -142,5 +143,6 @@ export function checkAtlasEntry(atlas, { expectedId } = {}) {
       errors.push(`atlas region ${label} exceeds maxSize ${atlas.maxSize}`);
     }
   }
+  errors.push(...atlasSafetyErrors(atlas));
   return errors;
 }

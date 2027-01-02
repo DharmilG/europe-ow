@@ -35,11 +35,11 @@ test('building descriptor carries the footprint-pass entry points', async () => 
   assert.match(wgsl, /viewProj: mat4x4<f32>/);
   assert.match(wgsl, /@group\(0\) @binding\(1\) var atlasTex: texture_2d<f32>/);
   assert.match(wgsl, /@group\(0\) @binding\(2\) var atlasSampler: sampler/);
-  assert.match(wgsl, /textureSampleLevel\(atlasTex, atlasSampler, uv, 0.0\)/);
+  assert.match(wgsl, /textureSampleLevel\(atlasTex, atlasSampler, clamp\(uv, lowerLo, lowerHi\), lower\)/);
   assert.match(wgsl, /@location\(2\) uv: vec2<f32>/);
   assert.match(wgsl, /@interpolate\(flat\) normal/);
   assert.doesNotMatch(wgsl, /dpdx\(out\.worldPos\)/);
-  assert.match(wgsl, /clamp\(uv - offset, lo, hi\)/);
+  assert.match(wgsl, /clamp\(uv, lo, hi\)/);
   assert.match(wgsl, /fogColor/);
   assert.match(wgsl, /submergedDistance/);
   assert.match(wgsl, /uniforms.waterFog.rgb/);
@@ -71,7 +71,7 @@ test('world.surface.wgsl source matches the registry contract', async () => {
   assert.match(wgsl, /@fragment\s+fn fs_water/);
   assert.match(wgsl, /water.viewProj \* vec4<f32>\(position, 1.0\)/);
   assert.doesNotMatch(wgsl, /\btime\s*:/);
-  assert.match(wgsl, /textureSample\(rippleAtlas, rippleSampler/);
+  assert.match(wgsl, /textureSampleLevel\(rippleAtlas, rippleSampler/);
   assert.match(wgsl, /mix\(surface, underside, water.camera.w\)/);
   assert.match(wgsl, /smoothstep\(0.1, water.canal.z, bankDistance\)/);
 });

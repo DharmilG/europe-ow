@@ -89,7 +89,7 @@ function resolveRegionRects(atlas: AtlasRemapSpec): Map<string, NormalizedRect> 
 
 // Procedural registered strips are 64px squares in retro-base.
 function proceduralUV(region: number, count = 4): number[] {
-  const { nx, ny, nw, nh } = guardedAtlasRect({ x: region, y: 0, width: 64, height: 64 }, 2048);
+  const { nx, ny, nw, nh } = guardedAtlasRect({ x: region * 2, y: 0, width: 64, height: 64 }, 2048);
   const hiX = nx + nw, hiY = ny + nh;
   return count === 3 ? [nx, hiY, hiX, hiY, nx + nw / 2, ny] :
     [nx, hiY, hiX, hiY, hiX, ny, nx, ny];
@@ -543,7 +543,7 @@ export function withAlsatianCourtyardProps(mesh: BuildingMeshData): BuildingMesh
     const hw = w * 0.5;
     const hd = d * 0.5;
     const [r, g, b] = rgb;
-    const rect = guardedAtlasRect({ x: region, y: 0, width: 64, height: 64 }, 2048);
+    const rect = guardedAtlasRect({ x: region * 2, y: 0, width: 64, height: 64 }, 2048);
     const uMin = rect.nx, uMax = rect.nx + rect.nw, uMid = rect.nx + rect.nw / 2;
     const vMin = rect.ny, vMax = rect.ny + rect.nh;
     verts.push(

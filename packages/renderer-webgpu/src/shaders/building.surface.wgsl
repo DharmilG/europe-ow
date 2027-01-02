@@ -31,33 +31,27 @@ fn vs_main(
     return out;
 }
 
-// Explicit level-zero taps inside the registered 64px interior region.
-// Derivatives select a footprint, never a neighboring atlas strip. At
-// extreme minification blend toward stable region samples.
+// Aligned 64px cells have isolated box-filtered levels 0..6. Use
+// continuous explicit LOD and clamp to the coarser level's texel centers
+// so trilinear filtering cannot sample outside the selected cell.
 fn stableAtlas(uv: vec2<f32>) -> vec4<f32> {
     let size = vec2<f32>(textureDimensions(atlasTex));
-    let footprint = max(abs(dpdx(uv)), abs(dpdy(uv))) * size;
-    let texel = textureSampleLevel(atlasTex, atlasSampler, uv, 0.0);
-    if (uv.x < 0.0 || size.x != 2048.0 || size.y != 2048.0) { return texel; }
-    let width = max(footprint.x, footprint.y);
-    if (width <= 1.0) { return texel; }
+    let footprint = max(length(dpdx(uv) * size), length(dpdy(uv) * size));
+    if (uv.x < 0.0 || size.x < 64.0) { return vec4<f32>(1.0); }
     let cell = floor(uv * size / 64.0) * 64.0;
-    let lo = (cell + vec2<f32>(1.5)) / size;
-    let hi = (cell + vec2<f32>(62.5)) / size;
-    let offset = min(footprint * 0.45, vec2<f32>(9.0)) / size;
-    let filtered = 0.25 * (
-        textureSampleLevel(atlasTex, atlasSampler, clamp(uv + vec2<f32>(offset.x, offset.y), lo, hi), 0.0) +
-        textureSampleLevel(atlasTex, atlasSampler, clamp(uv + vec2<f32>(offset.x, -offset.y), lo, hi), 0.0) +
-        textureSampleLevel(atlasTex, atlasSampler, clamp(uv + vec2<f32>(-offset.x, offset.y), lo, hi), 0.0) +
-        textureSampleLevel(atlasTex, atlasSampler, clamp(uv - offset, lo, hi), 0.0));
-    let local = mix(texel, filtered, smoothstep(1.0, 3.0, width));
-    if (width <= 9.0) { return local; }
-    let average = 0.25 * (
-        textureSampleLevel(atlasTex, atlasSampler, mix(lo, hi, vec2<f32>(0.25, 0.25)), 0.0) +
-        textureSampleLevel(atlasTex, atlasSampler, mix(lo, hi, vec2<f32>(0.75, 0.25)), 0.0) +
-        textureSampleLevel(atlasTex, atlasSampler, mix(lo, hi, vec2<f32>(0.25, 0.75)), 0.0) +
-        textureSampleLevel(atlasTex, atlasSampler, mix(lo, hi, vec2<f32>(0.75, 0.75)), 0.0));
-    return mix(local, average, smoothstep(9.0, 24.0, width));
+    let lod = clamp(log2(max(1.0, footprint)), 0.0, 6.0);
+    let inset = max(2.5, exp2(ceil(lod)) * 0.5);
+    let lo = (cell + vec2<f32>(inset)) / size;
+    let hi = (cell + vec2<f32>(64.0 - inset)) / size;
+    // Each mip has a distinct safe inset. Interpolate samples, rather
+    // than jumping the UV when crossing an integer LOD boundary.
+    let lower = floor(lod);
+    let lowerInset = max(2.5, exp2(lower) * 0.5);
+    let lowerLo = (cell + vec2<f32>(lowerInset)) / size;
+    let lowerHi = (cell + vec2<f32>(64.0 - lowerInset)) / size;
+    let a = textureSampleLevel(atlasTex, atlasSampler, clamp(uv, lowerLo, lowerHi), lower);
+    let b = textureSampleLevel(atlasTex, atlasSampler, clamp(uv, lo, hi), ceil(lod));
+    return mix(a, b, fract(lod));
 }
 
 // color_ao per frtile.spec.md: rgb = albedo tint, a = baked AO (a/255)

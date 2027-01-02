@@ -11,7 +11,7 @@ export interface FlatMesh {
 // Duplicate only vertices shared by non-coplanar faces. A quantized,
 // canonical world-space normal is constant across both triangles of a
 // planar facade and independent of perspective derivatives or winding.
-export function flatBuildingMesh(mesh: BuildingMeshData): FlatMesh {
+export function flatBuildingMesh(mesh: BuildingMeshData, atlasSize = 0): FlatMesh {
   const vertices: number[] = [], uvs: number[] = [], normals: number[] = [], indices: number[] = [], sourceIndices: number[] = [];
   const remap = new Map<string, number>();
   const p = mesh.vertexData;
@@ -24,15 +24,22 @@ export function flatBuildingMesh(mesh: BuildingMeshData): FlatMesh {
     const length = Math.hypot(...cross);
     const sign = cross.find(value => Math.abs(value) > 1e-9) ?? 1;
     const normal = length > 1e-9 ? cross.map(value => Math.round(value / length * Math.sign(sign) * 100000) / 100000) : [0, 0, 1];
+    // Decoded frtile ground/roof vertices can carry different materials
+    // across one wall triangle. Never interpolate between separate cells.
+    const cell = (source: number) => {
+      const u = mesh.uvData[source * 2], v = mesh.uvData[source * 2 + 1];
+      return u < 0 || v < 0 ? 'none' : `${Math.floor(u * atlasSize / 64)},${Math.floor(v * atlasSize / 64)}`;
+    };
+    const mixed = atlasSize > 0 && ids.some(source => cell(source) !== cell(ids[0]));
     for (const source of ids) {
-      const key = source + ':' + normal.join(',');
+      const key = source + ':' + normal.join(',') + (mixed ? ':untextured' : '');
       let index = remap.get(key);
       if (index === undefined) {
         index = sourceIndices.length;
         remap.set(key, index);
         sourceIndices.push(source);
         vertices.push(...p.subarray(source * 7, source * 7 + 7));
-        uvs.push(...mesh.uvData.subarray(source * 2, source * 2 + 2));
+        uvs.push(...(mixed ? [-1, -1] : mesh.uvData.subarray(source * 2, source * 2 + 2)));
         normals.push(...normal);
       }
       indices.push(index);

@@ -40,3 +40,15 @@ test('flat splits retain avatar source identities for in-place updates', () => {
   assert.deepEqual(avatar.doorRanges, doors.doorRanges);
   assert.equal(flatBuildingMesh(avatar).indices.length, avatar.indexCount);
 });
+
+ test('flat triangles never interpolate UVs across material cells', () => {
+  const mesh = buildBuildingMesh(buildMarketCourtyardManifest(), {maxSize:2048,regions:[{name:'trim-brick',x:0,y:0,width:64,height:64},{name:'trim-timber',x:128,y:0,width:64,height:64}]});
+  const flat = flatBuildingMesh(mesh, 2048);
+  let mixedConverted = 0;
+  for (let i=0;i<flat.indices.length;i+=3) {
+    const uv = [...flat.indices.slice(i,i+3)].map(index => flat.uvs[index*2]);
+    if (uv.every(u=>u===-1)) mixedConverted++;
+    else assert.equal(new Set(uv.map(u=>Math.floor(u*2048/64))).size,1);
+  }
+  assert.ok(mixedConverted>0);
+});

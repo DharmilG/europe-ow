@@ -72,7 +72,7 @@ export function createWaterPass(device: GPUDevice, format: GPUTextureFormat, sur
     },
     fragment: { module, entryPoint: 'fs_water', targets: [{ format }] },
     primitive: { topology: 'triangle-list' },
-    depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' },
+    depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less', depthBias: 0, depthBiasSlopeScale: 0, depthBiasClamp: 0 },
   });
   const data = waterSurfaceVertices(surface);
   const vertices = device.createBuffer({ size: data.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });

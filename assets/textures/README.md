@@ -36,3 +36,16 @@ npm run validate   # schemas + style-lock instance
 npm test           # asset-lint placeholder checks run here too
 node packages/asset-lint/src/run.lint.mjs
 ```
+
+## Stage 40 texture safety contract
+
+All sampled textures register an atlas manifest and matching RGBA PNG. Each
+region reserves an isolated, aligned 64?64 cell, with at least one empty
+cell separating adjacent regions. `gutterTexels: 2`, `minFeatureTexels: 2`
+and `maxMipLevel: 6` are required. Art uses aligned 2?2 source blocks and
+extrudes the inner edge into both gutter texels. The linter checks every
+manifest and PNG, including the actual pixel data. Runtime generates seven
+box-filtered mip levels, clamps each explicit LOD to its safe texel centers
+and blends continuously between levels. Use world-anchored coordinates for
+water. Geometry layers use physical separation, with zero pipeline depth
+bias and strict depth testing. No unregistered sampled image path is allowed.

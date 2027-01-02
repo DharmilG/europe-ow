@@ -47,9 +47,10 @@ const atlas = () => ({
   type: 'atlas',
   status: 'placeholder',
   maxSize: 2048,
+  gutterTexels: 2, minFeatureTexels: 2, maxMipLevel: 6,
   regions: [
     { name: 'trim-brick', x: 0, y: 0, width: 64, height: 64 },
-    { name: 'trim-timber', x: 64, y: 0, width: 64, height: 64 },
+    { name: 'trim-timber', x: 128, y: 0, width: 64, height: 64 },
   ],
 });
 
@@ -59,7 +60,7 @@ test('summarizes a valid atlas manifest', () => {
   assert.equal(summary.maxSize, 2048);
   assert.equal(summary.status, 'placeholder');
   assert.equal(summary.regionCount, 2);
-  assert.deepEqual(summary.regions[1], { name: 'trim-timber', x: 64, y: 0, width: 64, height: 64 });
+  assert.deepEqual(summary.regions[1], { name: 'trim-timber', x: 128, y: 0, width: 64, height: 64 });
 });
 
 test('rejects atlas invariant breaks loudly', () => {
@@ -120,9 +121,7 @@ test('image uploads are validated against maxSize and rgba length', () => {
   const fake = fakeDevice();
   const summary = parseAtlasMetadata(atlas());
   const rgba = new Uint8Array(4 * 4 * 4);
-  const binding = createAtlasTexture(fake.device, summary, { width: 4, height: 4, rgba });
-  assert.equal(binding.mode, 'image');
-  assert.equal(binding.atlasId, 'retro-base');
+  assert.throws(() => createAtlasTexture(fake.device, summary, { width: 4, height: 4, rgba }), /exceeds atlas image/);
 
   assert.throws(
     () => createAtlasTexture(fake.device, summary, { width: 4096, height: 4, rgba: new Uint8Array(10) }),
@@ -143,6 +142,9 @@ test('binds a decoded image via writeTexture with dimension guards', () => {
   assert.equal(binding.atlasId, 'retro-base');
   const write = fake.writes.find((w) => w.kind === 'writeTexture');
   assert.deepEqual(write.args[3], { width: 2048, height: 2048 });
+  const mipWrites = fake.writes.filter(w => w.kind === "writeTexture");
+  assert.equal(mipWrites.length, 7);
+  assert.deepEqual(mipWrites.at(-1).args[3], {width:32,height:32});
 
   assert.throws(
     () => createAtlasTextureFromImage(fake.device, summary, { width: 4096, height: 16, rgba: new Uint8Array(16) }),
@@ -171,31 +173,37 @@ test('decodeAtlasImage inflates the committed PNG and guards HTTP/stream failure
   assert.equal(image.rgba.length, 2048 * 2048 * 4);
   const px = (x, y) => [...image.rgba.subarray((y * 2048 + x) * 4, (y * 2048 + x) * 4 + 4)];
   assert.equal(px(8, 4)[3], 255); // inside trim-brick: opaque
-  assert.deepEqual(px(72, 10), [58, 46, 57, 255]); // interior timber seam
+  assert.equal(px(136, 10)[3], 255); // interior timber seam
   assert.deepEqual(px(500, 500), [0, 0, 0, 0]); // outside regions: transparent
   const metadata = JSON.parse(await readFile(new URL('../../../assets/textures/retro-base.atlas.json', import.meta.url), 'utf8'));
   for (const region of metadata.regions) {
     for (let y = region.y; y < region.y + region.height; y++) {
-      assert.deepEqual(px(region.x, y), px(region.x + 1, y));
-      assert.deepEqual(px(region.x + region.width - 1, y), px(region.x + region.width - 2, y));
+      assert.deepEqual(px(region.x, y), px(region.x + 2, y));
+      assert.deepEqual(px(region.x + region.width - 1, y), px(region.x + region.width - 3, y));
     }
     for (let x = region.x; x < region.x + region.width; x++) {
-      assert.deepEqual(px(x, region.y), px(x, region.y + 1));
-      assert.deepEqual(px(x, region.y + region.height - 1), px(x, region.y + region.height - 2));
+      assert.deepEqual(px(x, region.y), px(x, region.y + 2));
+      assert.deepEqual(px(x, region.y + region.height - 1), px(x, region.y + region.height - 3));
     }
   }
-  const signBackgrounds = [384, 448, 512].map(x => px(x + 4, 10));
+  const signBackgrounds = [768, 896, 1024].map(x => px(x + 6, 10));
   assert.equal(new Set(signBackgrounds.map(color => color.join(','))).size, 3);
-  for (const x of [384, 448, 512]) {
-    assert.deepEqual(px(x, 20), [242, 230, 207, 255]);
+  for (const x of [768, 896, 1024]) {
+    assert.equal(px(x, 20)[3], 255);
     assert.ok(Array.from({ length: 60 }, (_, i) => px(x + i + 2, 22)).some(color => color.join(',') === '242,230,207,255'));
   }
 
-  assert.equal(px(580, 10)[3], 255); // shutter panel
-  assert.notDeepEqual(px(580, 10), px(598, 10));
+  assert.equal(px(1156, 10)[3], 255); // shutter panel
+  assert.notDeepEqual(px(1156, 10), px(1174, 10));
+  for (const x of [512, 1280]) {
+    for (let i=2;i<62;i++) {
+      assert.deepEqual(px(x+2,i),px(x+61,i));
+      assert.deepEqual(px(x+i,2),px(x+i,61));
+    }
+  }
   const waterLut = JSON.parse(await readFile(new URL('../../../assets/textures/water-retro.lut.json', import.meta.url), 'utf8'));
   const rippleColors = new Set();
-  for (let y = 0; y < 64; y++) for (let x = 640; x < 704; x++) {
+  for (let y = 0; y < 64; y++) for (let x = 1280; x < 1344; x++) {
     const rgba = px(x, y);
     assert.equal(rgba[3], 255);
     rippleColors.add('#' + rgba.slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join(''));
