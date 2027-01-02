@@ -198,6 +198,8 @@ export const MARKET_EYE_HEIGHT_METERS = 1.75;
 
 // Maximum street-level facade projection (stall counter depth).
 export const MARKET_FACADE_PROJECTION_METERS = 0.22;
+// Physical seating allowance, larger than float/quantization roundoff.
+export const MARKET_LAYER_EPSILON = 0.016;
 
 // The access rectangles also drive the minimap; grade and water depth
 // remain independent of the north-up plan transform.
@@ -221,7 +223,8 @@ function roofBays(bounds, index, stall = false, kiosk = false) {
     const segmentY = longX ? depth : depth / count;
     const minX = bounds.minX + (longX ? section * segmentX : 0);
     const minY = bounds.minY + (longX ? 0 : section * segmentY);
-    const maxX = minX + segmentX, maxY = minY + segmentY;
+    const maxX = longX ? bounds.minX + (section + 1) * segmentX : bounds.maxX;
+    const maxY = longX ? bounds.maxY : bounds.minY + (section + 1) * segmentY;
     const ridgeAxis = stall ? 'y' : (index + section) % 3 === 0 ? 'x' : 'y';
     const crossSpan = ridgeAxis === 'x' ? segmentY : segmentX;
     const rise = stall ? 0.8 : kiosk ? 2.4 : Math.min(5.8, Math.max(2.8, crossSpan * [0.42, 0.50, 0.58][(index + section) % 3]));
@@ -250,14 +253,20 @@ function marketDoor(id, label, axis, face, center) {
   const rect = (a, b, lo, hi) => Object.freeze(axis === 'x'
     ? { minX: a, maxX: b, minY: lo, maxY: hi }
     : { minX: lo, maxX: hi, minY: a, maxY: b });
-  const closed = rect(outer - 0.06, outer + 0.06, center - half, center + half);
-  const open = rect(outer - width, outer, center + half - 0.12, center + half);
+  const seam = MARKET_LAYER_EPSILON;
+  const closed = rect(outer - 0.06, outer + 0.06, center - half - seam, center + half + seam);
+  const open = rect(outer - width, outer, center + half - 0.12, center + half + seam);
   return Object.freeze({
     id, label, axis, height: 2.75, roofHeight: 3,
     bounds: rect(face, outer, center - half - 0.16, center + half + 0.16),
+    // The structural jambs extend into the parent wall; the map footprint
+    // remains the original visible plan. Lintel and cap overhang each
+    // other by one epsilon, avoiding coincident side faces.
+    lintel: rect(face - seam, outer + seam, center - half - 0.16 - seam, center + half + 0.16 + seam),
+    cap: rect(face - seam * 2, outer + seam * 2, center - half - 0.16 - seam * 2, center + half + 0.16 + seam * 2),
     sideWalls: Object.freeze([
-      rect(face, outer, center - half - 0.16, center - half),
-      rect(face, outer, center + half, center + half + 0.16),
+      rect(face - seam, outer, center - half - 0.16, center - half),
+      rect(face - seam, outer, center + half, center + half + 0.16),
     ]),
     closed, open, x: axis === 'x' ? outer : center, y: axis === 'x' ? center : outer,
     reach: 2.8,

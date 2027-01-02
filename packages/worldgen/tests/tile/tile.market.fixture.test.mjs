@@ -132,3 +132,17 @@ test('secondary frtile manifest validates with unique buildings and two bank lin
   assert.ok(MARKET_TRAM_STOP.minY >= MARKET_ROADS[0].maxY);
   assert.ok(MARKET_WORLD_BOUNDS.maxX >= Math.max(...MARKET_SECONDARY_BUILDINGS.map(b=>b.maxX)));
 });
+
+ test('door seating anchors extend into parent and keep the visible map bounds unchanged', async () => {
+  const { MARKET_DOORS, MARKET_LAYER_EPSILON, MARKET_BUILDINGS, MARKET_SECONDARY_BUILDINGS } = await import('../../src/tile/tile.market.fixture.mjs');
+  const e=MARKET_LAYER_EPSILON;
+  for(const [i,d] of MARKET_DOORS.entries()) {
+    const axis=d.axis, min=axis==='x'?'minX':'minY', max=axis==='x'?'maxX':'maxY';
+    const parent=i===0?MARKET_BUILDINGS[6]:MARKET_SECONDARY_BUILDINGS[0];
+    assert.equal(d.bounds[min],parent[max]);
+    assert.ok(d.sideWalls.every(w=>w[min]<parent[max]));
+    assert.ok(d.lintel[max]>d.bounds[max]&&d.cap[max]>d.lintel[max]);
+    assert.ok(Math.abs(d.cap[max]-d.bounds[max]-2*e)<1e-8);
+    assert.ok(Math.abs(d.bounds[max]-d.bounds[min]-2.9)<1e-8);
+  }
+});

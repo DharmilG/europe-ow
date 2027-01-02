@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { guardedAtlasRect } from '../src/buildings/render.atlas-uv.mjs';
 import assert from 'node:assert/strict';
-import { buildMarketCourtyardManifest, buildMarketQuayManifest, MARKET_QUAY, MARKET_BUILDINGS, MARKET_BRIDGE, MARKET_ROADS, MARKET_RAILS, MARKET_QUAY_BUILDINGS, MARKET_ROOF_BAYS, MARKET_QUAY_ROOF_BAYS, MARKET_BRIDGES, MARKET_SECONDARY_ROOF_BAYS, MARKET_SECONDARY_BUILDINGS, buildMarketSecondaryManifest, MARKET_TRAM_STOP } from '../../worldgen/src/tile/tile.market.fixture.mjs';
+import { buildMarketCourtyardManifest, buildMarketQuayManifest, MARKET_QUAY, MARKET_BUILDINGS, MARKET_BRIDGE, MARKET_ROADS, MARKET_RAILS, MARKET_QUAY_BUILDINGS, MARKET_ROOF_BAYS, MARKET_QUAY_ROOF_BAYS, MARKET_BRIDGES, MARKET_SECONDARY_ROOF_BAYS, MARKET_SECONDARY_BUILDINGS, buildMarketSecondaryManifest, MARKET_TRAM_STOP, MARKET_DOORS, MARKET_LAYER_EPSILON } from '../../worldgen/src/tile/tile.market.fixture.mjs';
 import {
   buildBuildingMesh,
   buildPlayerMarkerVertices,
@@ -12,6 +12,7 @@ import {
   withPlayerMarker,
   withMarketQuay,
   withMarketStreets,
+  withMarketDoors,
 } from '../src/buildings/render.building-mesh.ts';
 
 const manifest = () => ({
@@ -318,4 +319,45 @@ test('secondary block vertices, north bridge and tram platform are seated in sha
     if (x === MARKET_TRAM_STOP.minX && y === MARKET_TRAM_STOP.minY && Math.abs(z-(ground+0.06))<1e-5) platform = true;
   }
   assert.ok(dryBridge && platform);
+});
+
+ test('vestibule jambs, lintels and caps overlap structurally with distinct exposed planes', () => {
+  const raw = buildBuildingMesh(buildMarketCourtyardManifest());
+  const base = withMarketStreets(withMarketQuay(withAlsatianCourtyardProps(withCobblestonePlaza(raw,6,12))));
+  const mesh = withMarketDoors(base);
+  const ground = -raw.halfExtentMeters[2], epsilon = MARKET_LAYER_EPSILON;
+  const points = [];
+  for(let i=base.vertexCount*7;i<mesh.vertexData.length;i+=7) points.push(mesh.vertexData.slice(i,i+3));
+  const has = (x,y,z) => points.some(p=>Math.abs(p[0]-x)<1e-5&&Math.abs(p[1]-y)<1e-5&&Math.abs(p[2]-z)<1e-5);
+  for (const door of MARKET_DOORS) {
+    for (const jamb of door.sideWalls) {
+      assert.ok(has(jamb.minX,jamb.minY,ground-epsilon));
+      assert.ok(has(jamb.minX,jamb.minY,ground+door.height+epsilon));
+    }
+    assert.ok(has(door.lintel.minX,door.lintel.minY,ground+door.height-epsilon));
+    assert.ok(has(door.cap.minX,door.cap.minY,ground+door.roofHeight-epsilon));
+    assert.ok(has(door.closed.minX,door.closed.minY,ground-epsilon));
+  }
+  assert.equal(mesh.doorRanges.length,2);
+  assert.ok(mesh.indexCount/3<=60000);
+});
+
+test('adjacent plaza cells share identical edge coordinates and tint', () => {
+  const raw = buildBuildingMesh(buildMarketCourtyardManifest());
+  const plaza = withCobblestonePlaza(raw,6,12);
+  const cell = n => Array.from({length:4},(_,i)=>[...plaza.vertexData.slice((raw.vertexCount+n*4+i)*7,(raw.vertexCount+n*4+i+1)*7)]);
+  for(let x=0;x<12;x++) for(let y=0;y<12;y++) {
+    const c=cell(x*12+y);
+    if(y<11){const next=cell(x*12+y+1);assert.deepEqual(c[2],next[1]);assert.deepEqual(c[3],next[0]);}
+    if(x<11){const next=cell((x+1)*12+y);assert.deepEqual(c[1],next[0]);assert.deepEqual(c[2],next[3]);}
+  }
+});
+
+ test('near-bank stone cells use the same five-metre row anchors as plaza', () => {
+  const raw=buildBuildingMesh(buildMarketCourtyardManifest());
+  const plaza=withAlsatianCourtyardProps(withCobblestonePlaza(raw,6,12));
+  const quay=withMarketQuay(plaza);
+  const edge=new Set();
+  for(let i=plaza.vertexData.length;i<quay.vertexData.length;i+=7)if(Math.abs(quay.vertexData[i]-36)<1e-6&&Math.abs(quay.vertexData[i+2]+raw.halfExtentMeters[2])<1e-6)edge.add(quay.vertexData[i+1]);
+  for(let y=-30;y<=30;y+=5)assert.ok(edge.has(y));
 });

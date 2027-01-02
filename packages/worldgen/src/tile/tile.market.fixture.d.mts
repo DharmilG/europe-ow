@@ -43,6 +43,7 @@ export declare const MARKET_CANAL_ACCESS: Readonly<{ minY: number; maxY: number;
 export declare const MARKET_DEEP_DEPTH: number;
 export declare const MARKET_EYE_HEIGHT_METERS: number;
 export declare const MARKET_FACADE_PROJECTION_METERS: number;
+export declare const MARKET_LAYER_EPSILON: number;
 
 export declare const MARKET_CANAL_ACCESS_RECTS: ReadonlyArray<MarketRect>;
 export type MarketRoofBay = MarketRect & Readonly<{
@@ -63,5 +64,5 @@ export declare const MARKET_TRAM_STOP: MarketRect;
 export declare const MARKET_TRAM_SHELTER: MarketRect;
 
 export type MarketDoor = Readonly<{ id: string; label: string; axis: 'x' | 'y'; height: number; roofHeight: number;
-  bounds: MarketRect; sideWalls: ReadonlyArray<MarketRect>; closed: MarketRect; open: MarketRect; x: number; y: number; reach: number }>;
+  bounds: MarketRect; lintel: MarketRect; cap: MarketRect; sideWalls: ReadonlyArray<MarketRect>; closed: MarketRect; open: MarketRect; x: number; y: number; reach: number }>;
 export declare const MARKET_DOORS: ReadonlyArray<MarketDoor>;
