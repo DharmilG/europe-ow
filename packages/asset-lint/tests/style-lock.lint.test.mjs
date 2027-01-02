@@ -83,3 +83,5 @@ test('checkStyleLock reports missing sections and bad bounds', () => {
   pixels[0] = 0; pixels[(10*64+10)*4] = 255;
   assert.match(atlasGutterErrors([atlas.regions[0]],64,64,pixels).join(' '), /feature grid/);
 });
+
+test('declared tileable cells reject discontinuous source edges',async()=>{const {atlasGutterErrors}=await import('../../renderer-webgpu/src/buildings/render.atlas-uv.mjs');const p=new Uint8Array(64*64*4);for(let y=0;y<64;y++)for(let x=0;x<4;x++)p[(y*64+x)*4]=255;assert.match(atlasGutterErrors([{name:'paver',x:0,y:0,width:64,height:64,tileable:true}],64,64,p).join(' '),/non-periodic/);});

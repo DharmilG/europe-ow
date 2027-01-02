@@ -30,14 +30,16 @@
       "x": 384,
       "y": 0,
       "width": 64,
-      "height": 64
+      "height": 64,
+      "tileable": true
     },
     {
       "name": "plaza-cobble",
       "x": 512,
       "y": 0,
       "width": 64,
-      "height": 64
+      "height": 64,
+      "tileable": true
     },
     {
       "name": "awning-striped",
@@ -79,10 +81,99 @@
       "x": 1280,
       "y": 0,
       "width": 64,
+      "height": 64,
+      "tileable": true
+    },
+    {
+      "name": "sandstone-vosges",
+      "x": 0,
+      "y": 128,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "name": "stone-limestone",
+      "x": 128,
+      "y": 128,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "name": "plaster-alsace-ochre",
+      "x": 256,
+      "y": 128,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "name": "plaster-alsace-cream",
+      "x": 384,
+      "y": 128,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "name": "roof-mansard-slate",
+      "x": 512,
+      "y": 128,
+      "width": 64,
+      "height": 64,
+      "tileable": true
+    },
+    {
+      "name": "paver-broglie",
+      "x": 640,
+      "y": 128,
+      "width": 64,
+      "height": 64,
+      "tileable": true
+    },
+    {
+      "name": "cobble-tram",
+      "x": 768,
+      "y": 128,
+      "width": 64,
+      "height": 64,
+      "tileable": true
+    },
+    {
+      "name": "rail-grooved",
+      "x": 896,
+      "y": 128,
+      "width": 64,
+      "height": 64,
+      "tileable": true
+    },
+    {
+      "name": "chalet-wood",
+      "x": 1024,
+      "y": 128,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "name": "chalet-trim",
+      "x": 1152,
+      "y": 128,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "name": "window-evening",
+      "x": 1280,
+      "y": 128,
+      "width": 64,
+      "height": 64
+    },
+    {
+      "name": "sign-market",
+      "x": 1408,
+      "y": 128,
+      "width": 64,
       "height": 64
     }
   ],
-  "note": "Procedural placeholder atlas. Isolated aligned 64px cells, two extruded gutter texels, band-limited source art and six deterministic mip levels.",
+  "note": "Procedural Strasbourg material studies, isolated aligned cells and seven mip levels; final external art approval gated.",
   "gutterTexels": 2,
   "minFeatureTexels": 2,
   "maxMipLevel": 6

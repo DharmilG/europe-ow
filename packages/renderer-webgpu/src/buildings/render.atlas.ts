@@ -14,6 +14,7 @@ export interface AtlasRegionMetadata {
   y: number;
   width: number;
   height: number;
+  tileable?: boolean;
 }
 
 export interface AtlasMetadataSummary {
@@ -68,6 +69,7 @@ export function parseAtlasMetadata(input: unknown, expectedId?: string): AtlasMe
       y: y as number,
       width: width as number,
       height: height as number,
+      ...(region.tileable === true ? {tileable:true} : {}),
     };
   });
 

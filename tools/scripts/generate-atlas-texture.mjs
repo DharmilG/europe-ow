@@ -162,7 +162,7 @@ function paintAwning(region) {
 // A compact 3x5 alphabet uses 2x6 texel strokes. Seven letters fit a
 // 60px guarded region without relying on one-pixel horizontal strokes.
 const glyphs = {
-  A: [2,5,7,5,5], B: [6,5,6,5,6], E: [7,4,6,4,7], I: [7,2,2,2,7],
+  C: [3,4,4,4,3], H: [5,5,7,5,5], S: [3,4,2,1,6], D: [6,5,5,5,6], M: [5,7,7,5,5], A: [2,5,7,5,5], B: [6,5,6,5,6], E: [7,4,6,4,7], I: [7,2,2,2,7],
   K: [5,5,6,5,5], L: [4,4,4,4,7], N: [5,7,7,7,5], R: [6,5,6,5,5],
   T: [7,2,2,2,2], W: [5,5,7,7,5], Y: [5,5,2,2,2], Z: [7,1,2,4,7],
 };
@@ -206,7 +206,50 @@ function paintWaterRipple(region) {
   }
 }
 
+// Broad two-texel strokes, ashlar mortar and low-contrast painterly
+// shading retain the PS2 silhouette at all seven texture levels.
+function broglieMaterial(region, palette, mode) {
+  const colors=palette.map(hex);
+  for(let y=0;y<64;y++) for(let x=0;x<64;x++) {
+    const u=Math.floor(Math.max(0,Math.min(58,x-2))/2)*2;
+    const v=Math.floor(Math.max(0,Math.min(58,y-2))/2)*2;
+    const row=Math.floor(v/12), column=Math.floor((u+(row%2)*8)/16);
+    const tone=hash2(Math.floor(u/6),Math.floor(v/6))>.55?1:0;
+    let index=tone;
+    if(mode==='ashlar') index=v%12<2||(u+(row%2)*8)%16<2?2:hash2(column,row)>.6?1:0;
+    if(mode==='paving') index=v%10<2||(u+(Math.floor(v/10)%2)*6)%12<2?2:tone;
+    if(mode==='slate') index=u%12<2||v%10<2?2:tone;
+    if(mode==='wood') index=u%10<2?2:hash2(Math.floor(u/10),Math.floor(v/8))>.5?1:0;
+    if(mode==='rail') index=u<10||u>48?2:u<20||u>38?1:0;
+    if(mode==='festive') index=(Math.floor(u/8)%2)?1:0;
+    if(mode==='window') index=u<8||u>50||v<6||v>52||Math.abs(u-30)<3||Math.abs(v-28)<3?2: v>30?1:0;
+    setPx(region.x+x,region.y+y,colors[index]);
+  }
+}
+const broglieMaterials = [
+ ['sandstone-vosges',['#c98f78','#b87965','#966253'],'ashlar'],
+ ['stone-limestone',['#e1c9a7','#d3b997','#a68e73'],'ashlar'],
+ ['plaster-alsace-ochre',['#cda36c','#ba905e','#806044'],'plaster'],
+ ['plaster-alsace-cream',['#e6d4b4','#d9c4a4','#aa947b'],'plaster'],
+ ['roof-mansard-slate',['#59616b','#68717a','#3b414a'],'slate'],
+ ['paver-broglie',['#b7b3aa','#a4a199','#77756e'],'paving'],
+ ['cobble-tram',['#747779','#65686b','#4c4d50'],'paving'],
+ ['rail-grooved',['#a9afb2','#6d747a','#373b40'],'rail'],
+ ['chalet-wood',['#8c5735','#a46c43','#583b2c'],'wood'],
+ ['chalet-trim',['#b44235','#eee0bd','#6b3f32'],'festive'],
+ ['window-evening',['#e3a75a','#f4cf81','#503b36'],'window'],
+];
 const painters = new Map([
+  ...broglieMaterials.map(([name,palette,mode])=>[name,region=>broglieMaterial(region,palette,mode)]),
+  ['sign-market', region => {
+    const ink=hex('#f2e6cf'),background=hex('#593527'),lines=['CHRIST','KINDELS','MARIK'];
+    for(let y=0;y<64;y++)for(let x=0;x<64;x++){
+      const line=Math.floor((y-8)/16),row=Math.floor(((y-8)%16)/2),label=lines[line];
+      const col=x-(label?Math.floor((64-(label.length*8-2))/4)*2:0),glyph=label&&glyphs[label[Math.floor(col/8)]];
+      const lit=glyph&&row>=0&&row<5&&col>=0&&col%8<6&&(glyph[row]&(1<<(2-Math.floor(col%8/2))));
+      setPx(region.x+x,region.y+y,lit?ink:background);
+    }
+  }],
   ['window-shutter', paintWindow],
   ['water-ripple', paintWaterRipple],
   ['trim-brick', paintBrick],
@@ -231,6 +274,15 @@ for (const region of atlas.regions) {
       const color = pixels.slice(i, i + 4);
       for (const offset of [4, SIZE * 4, SIZE * 4 + 4]) pixels.set(color, i + offset);
     }
+  }
+  if (region.tileable) {
+    for(let i=2;i<62;i++) {
+      for(const x of [60,61]) {const source=((region.y+i)*SIZE+region.x+2)*4;pixels.set(pixels.subarray(source,source+4),((region.y+i)*SIZE+region.x+x)*4);}
+      for(const y of [60,61]) {const source=((region.y+2)*SIZE+region.x+i)*4;pixels.set(pixels.subarray(source,source+4),((region.y+y)*SIZE+region.x+i)*4);}
+    }
+    // Corner is shared by both periodic edges.
+    const source=((region.y+2)*SIZE+region.x+2)*4;
+    for(const y of [60,61])for(const x of [60,61])pixels.set(pixels.subarray(source,source+4),((region.y+y)*SIZE+region.x+x)*4);
   }
   // Extrude the inner boundary into the reserved two-texel gutter.
   for (let y = region.y; y < region.y + region.height; y++) {

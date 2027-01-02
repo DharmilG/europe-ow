@@ -243,3 +243,13 @@ test('committed retro-base.png is a PNG matching the atlas metadata', async () =
   assert.equal(png[24], 8);
   assert.equal(png[25], 6);
 });
+
+test('Broglie cells are registered, periodic where declared and upload seven isolated levels',async()=>{
+ const metadata=JSON.parse(await readFile(new URL('../../../assets/textures/retro-base.atlas.json',import.meta.url),'utf8'));
+ const summary=parseAtlasMetadata(metadata);assert.equal(summary.regionCount,23);
+ for(const name of ['sandstone-vosges','stone-limestone','plaster-alsace-ochre','plaster-alsace-cream','roof-mansard-slate','paver-broglie','cobble-tram','rail-grooved','chalet-wood','chalet-trim'])assert.ok(summary.regions.some(r=>r.name===name));
+ const image=await decodePngRgba(await readFile(new URL('../../../assets/textures/retro-base.png',import.meta.url)));
+ const fake=fakeDevice();createAtlasTextureFromImage(fake.device,summary,image);
+ const writes=fake.writes.filter(w=>w.kind==='writeTexture');assert.equal(writes.length,7);
+ const last=writes.at(-1).args[1];for(const r of summary.regions){const i=((r.y/64)*32+r.x/64)*4;assert.equal(last[i+3],255);assert.equal(last[i+7],0);}
+});

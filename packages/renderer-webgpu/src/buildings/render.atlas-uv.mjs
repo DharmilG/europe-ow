@@ -46,6 +46,14 @@ export function atlasGutterErrors(regions, width, height, rgba) {
       if ([4,width*4,width*4+4].some(offset => [0,1,2,3].some(c => rgba[i+c] !== rgba[i+offset+c]))) { unquantized = true; break; }
     }
     if (unquantized) errors.push(`region ${r.name} violates the two-texel feature grid`);
+    if(r.tileable){
+      const same=(a,b)=>[0,1,2,3].every(c=>rgba[a+c]===rgba[b+c]);
+      for(let i=2;i<62;i++){
+        const l=((r.y+i)*width+r.x+2)*4, right=((r.y+i)*width+r.x+61)*4;
+        const top=((r.y+2)*width+r.x+i)*4, bottom=((r.y+61)*width+r.x+i)*4;
+        if(!same(l,right)||!same(top,bottom)){errors.push(`region ${r.name} has non-periodic tile edges`);break;}
+      }
+    }
   }
   return errors;
 }
