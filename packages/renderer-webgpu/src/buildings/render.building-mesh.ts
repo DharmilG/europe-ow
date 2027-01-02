@@ -1,3 +1,4 @@
+import { guardedAtlasRect } from './render.atlas-uv.mjs';
 import type { MarketRoofBay } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
 import { buildMarketQuayManifest, MARKET_BUILDINGS, MARKET_QUAY, MARKET_QUAY_BLOCK_CENTER, MARKET_BRIDGE, MARKET_WADE_DEPTH, MARKET_ROADS, MARKET_RAILS, MARKET_QUAY_BUILDINGS, MARKET_WORLD_BOUNDS, MARKET_QUAY_PAVING, MARKET_SHALLOWS, MARKET_CANAL_ACCESS, MARKET_CANAL_ACCESS_RECTS, MARKET_DEEP_DEPTH, MARKET_ROOF_BAYS, MARKET_QUAY_ROOF_BAYS } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
 
@@ -74,17 +75,20 @@ function resolveRegionRects(atlas: AtlasRemapSpec): Map<string, NormalizedRect> 
   }
   const rects = new Map<string, NormalizedRect>();
   for (const region of atlas.regions) {
-    rects.set(region.name, {
-      nx: region.x / atlas.maxSize,
-      ny: region.y / atlas.maxSize,
-      nw: region.width / atlas.maxSize,
-      nh: region.height / atlas.maxSize,
-    });
+    rects.set(region.name, guardedAtlasRect(region, atlas.maxSize));
   }
   for (const required of new Set([...Object.values(REGION_BY_CLASS), FALLBACK_REGION])) {
     if (!rects.has(required)) fail(`atlas region missing: ${required}`);
   }
   return rects;
+}
+
+// Procedural registered strips are 64px squares in retro-base.
+function proceduralUV(region: number, count = 4): number[] {
+  const { nx, ny, nw, nh } = guardedAtlasRect({ x: region, y: 0, width: 64, height: 64 }, 2048);
+  const hiX = nx + nw, hiY = ny + nh;
+  return count === 3 ? [nx, hiY, hiX, hiY, nx + nw / 2, ny] :
+    [nx, hiY, hiX, hiY, hiX, ny, nx, ny];
 }
 
 export function buildBuildingMesh(
@@ -209,7 +213,7 @@ export function withPlazaGroundQuad(mesh: BuildingMeshData, marginMeters = 12): 
      rx,  ry, z, 0.38, 0.40, 0.43, 1.0,
     -rx,  ry, z, 0.38, 0.40, 0.43, 1.0,
   ];
-  const quadUvs = [0, 0, 1, 0, 1, 1, 0, 1];
+  const quadUvs = proceduralUV(256);
   const quadIndices = [base, base + 1, base + 2, base, base + 2, base + 3];
 
   const vertexData = new Float32Array(mesh.vertexData.length + quadVerts.length);
@@ -356,7 +360,7 @@ export function withCobblestonePlaza(
         x1, y1, z, r, g, b, 1.0,
         x0, y1, z, r, g, b, 1.0,
       );
-      uvs.push(0.126, 0.002, 0.155, 0.002, 0.155, 0.029, 0.126, 0.029);
+      uvs.push(...proceduralUV(256));
       indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
       base += 4;
     }
@@ -370,7 +374,7 @@ type SurfaceWriter = (points: number[][], color: number[], region?: number) => v
 // Two textured slopes, closed gables, a narrow ridge cap and projecting
 // fascia/soffit bands. Rotation is in plan, so alternating roof axes
 // share the same decoded wall bounds and street-level collision envelope.
-function roofBay(bay: MarketRoofBay, ground: number, surface: SurfaceWriter, variation: number) {
+function roofBay(bay: MarketRoofBay, ground: number, surface: SurfaceWriter, variation: number, walls: FacadeBox) {
   const swap = bay.ridgeAxis === 'x';
   const crossMin = swap ? bay.minY : bay.minX, crossMax = swap ? bay.maxY : bay.maxX;
   const alongMin = swap ? bay.minX : bay.minY, alongMax = swap ? bay.maxX : bay.maxY;
@@ -390,11 +394,32 @@ function roofBay(bay: MarketRoofBay, ground: number, surface: SurfaceWriter, var
       surface([p(crossMax - 0.15, along + depth, z), p(crossMax, along + depth, z), p(ridge + 0.10, along + depth, peak), p(ridge - 0.04, along + depth, peak)], [0.28, 0.17, 0.11]);
     }
   }
+  // Close every projecting eave back to the decoded wall plane. The
+  // tapered bay itself supplies the two sloped roof faces and gables.
+  const underside = z - 0.10;
+  const wallCrossMin = swap ? walls.minY : walls.minX;
+  const wallCrossMax = swap ? walls.maxY : walls.maxX;
+  const wallAlongMin = swap ? walls.minX : walls.minY;
+  const wallAlongMax = swap ? walls.maxX : walls.maxY;
+  const fascia = bay.stall ? [0.48, 0.34, 0.23] : [0.30, 0.19, 0.12];
+  for (const [cross, wall] of [[crossMin, wallCrossMin], [crossMax, wallCrossMax]]) {
+    if (Math.abs(cross - wall) > bay.eave + 1e-6) continue;
+    surface([p(cross, alongMin, z), p(cross, alongMax, z), p(cross, alongMax, underside), p(cross, alongMin, underside)], fascia);
+    surface([p(cross, alongMin, underside), p(cross, alongMax, underside), p(wall, alongMax, underside), p(wall, alongMin, underside)], fascia);
+  }
+  for (const [along, wall] of [[alongMin, wallAlongMin], [alongMax, wallAlongMax]]) {
+    if (Math.abs(along - wall) > bay.eave + 1e-6) continue;
+    surface([p(crossMin, along, z), p(crossMax, along, z), p(crossMax, along, underside), p(crossMin, along, underside)], fascia);
+    surface([p(crossMin, along, underside), p(crossMax, along, underside), p(crossMax, wall, underside), p(crossMin, wall, underside)], fascia);
+  }
   if (!bay.stall) {
-    for (const cross of [crossMin, crossMax]) {
-      surface([p(cross, alongMin, z), p(cross, alongMax, z), p(cross, alongMax, z - 0.16), p(cross, alongMin, z - 0.16)], [0.30, 0.19, 0.12]);
+    // Ridge trim conforms to each roof slope instead of hovering over it.
+    for (const cross of [ridge - 0.09, ridge + 0.09]) {
+      const width = cross < ridge ? ridge - crossMin : crossMax - ridge;
+      const height = peak - bay.rise * 0.09 / width + 0.004;
+      surface([p(ridge, alongMin, peak + 0.004), p(cross, alongMin, height),
+        p(cross, alongMax, height), p(ridge, alongMax, peak + 0.004)], [0.64, 0.30, 0.20]);
     }
-    surface([p(ridge - 0.09, alongMin, peak - 0.02), p(ridge + 0.09, alongMin, peak - 0.02), p(ridge + 0.09, alongMax, peak - 0.02), p(ridge - 0.09, alongMax, peak - 0.02)], [0.64, 0.30, 0.20]);
   }
 }
 
@@ -412,11 +437,19 @@ function articulateAlsatianFacades(b: FacadeBox, ground: number, surface: Surfac
     const panel = (left: number, right: number, bottom: number, top: number, depth: number, color: number[], region?: number) => {
       surface([point(left, bottom, depth), point(right, bottom, depth), point(right, top, depth), point(left, top, depth)], color, region);
     };
+    const seatedPanel = (left: number, right: number, bottom: number, top: number, depth: number, color: number[], region?: number) => {
+      panel(left, right, bottom, top, depth, color, region);
+      const rear = 0.02;
+      for (const u of [left, right]) {
+        surface([point(u, bottom, rear), point(u, bottom, depth), point(u, top, depth), point(u, top, rear)], color);
+      }
+      for (const z of [bottom, top]) {
+        surface([point(left, z, rear), point(right, z, rear), point(right, z, depth), point(left, z, depth)], color);
+      }
+    };
     const timber = [0.25, 0.15, 0.10];
     const ledge = (bottom: number, top: number, depth: number, color: number[]) => {
-      panel(0, length, bottom, top, depth, color);
-      surface([point(0, top, 0.02), point(length, top, 0.02), point(length, top, depth), point(0, top, depth)], color);
-      surface([point(0, bottom, 0.02), point(length, bottom, 0.02), point(length, bottom, depth), point(0, bottom, depth)], color);
+      seatedPanel(0, length, bottom, top, depth, color);
     };
     const plaster = [[1, 0.94, 0.81], [0.92, 0.79, 0.66], [0.86, 0.91, 0.80]];
     for (let bay = 0; bay < bays; bay++) {
@@ -429,22 +462,22 @@ function articulateAlsatianFacades(b: FacadeBox, ground: number, surface: Surfac
         if (floor === 0) {
           // Recessed door or display bay within a visible timber pilaster,
           // lintel, lower kick panel and stone sill. Keep all trim <= 0.22 m.
-          panel(start + 0.18, end - 0.18, 0.10, 2.60, 0.10, timber);
+          seatedPanel(start + 0.18, end - 0.18, 0.10, 2.60, 0.10, timber);
           const door = bay % 3 === 1;
           if (door) {
-            panel(center - 0.56, center + 0.56, 0.02, 2.30, 0.12, [0.62, 0.49, 0.36], 64);
+            seatedPanel(center - 0.56, center + 0.56, 0.02, 2.30, 0.12, [0.62, 0.49, 0.36], 64);
             panel(center - 0.08, center + 0.08, 1.0, 1.14, 0.17, [0.70, 0.51, 0.23]);
           } else {
             panel(start + 0.36, end - 0.36, 0.78, 2.28, 0.12, [0.92, 0.97, 1], 576);
             panel(start + 0.34, end - 0.34, 0.18, 0.75, 0.14, [0.62, 0.49, 0.36], 64);
-            panel(start + 0.25, end - 0.25, 0.69, 0.79, 0.20, [0.66, 0.59, 0.49]);
+            seatedPanel(start + 0.25, end - 0.25, 0.69, 0.79, 0.20, [0.66, 0.59, 0.49]);
           }
           panel(start + 0.18, start + 0.34, 0.1, 2.60, 0.18, timber);
           panel(end - 0.34, end - 0.18, 0.1, 2.60, 0.18, timber);
           panel(start + 0.18, end - 0.18, 2.38, 2.60, 0.18, [0.46, 0.29, 0.17]);
         } else {
           panel(center - 0.64, center + 0.64, z + 0.82, z + 2.36, 0.09, [1, 1, 1], 576);
-          panel(center - 0.73, center + 0.73, z + 0.73, z + 0.85, 0.15, timber);
+          seatedPanel(center - 0.73, center + 0.73, z + 0.73, z + 0.85, 0.15, timber);
         }
         // Diagonal brace below the window/above the lintel. Each is a
         // narrow quad on the facade, never protruding into the lane.
@@ -477,12 +510,7 @@ export function withAlsatianCourtyardProps(mesh: BuildingMeshData): BuildingMesh
   const surface = (points: number[][], color: number[], region?: number) => {
     for (const point of points) verts.push(...point, ...color, 1);
     if (region === undefined) uvs.push(...Array(points.length * 2).fill(-1));
-    else {
-      const lo = (region + 0.5) / 2048, hi = (region + 63.5) / 2048;
-      uvs.push(lo, 63.5 / 2048, hi, 63.5 / 2048);
-      if (points.length === 3) uvs.push((lo + hi) / 2, 0.5 / 2048);
-      else uvs.push(hi, 0.5 / 2048, lo, 0.5 / 2048);
-    }
+    else uvs.push(...proceduralUV(region, points.length));
     indices.push(base, base + 1, base + 2);
     if (points.length === 4) indices.push(base, base + 2, base + 3);
     base += points.length;
@@ -504,13 +532,14 @@ export function withAlsatianCourtyardProps(mesh: BuildingMeshData): BuildingMesh
     zBase: number,
     peak: number,
     rgb: readonly number[],
-    uMin = 0.095,
-    uMax = 0.124,
+    region = 192,
   ) => {
     const hw = w * 0.5;
     const hd = d * 0.5;
     const [r, g, b] = rgb;
-    const uMid = (uMin + uMax) * 0.5;
+    const rect = guardedAtlasRect({ x: region, y: 0, width: 64, height: 64 }, 2048);
+    const uMin = rect.nx, uMax = rect.nx + rect.nw, uMid = rect.nx + rect.nw / 2;
+    const vMin = rect.ny, vMax = rect.ny + rect.nh;
     verts.push(
       cx - hw, cy - hd, zBase, r * 0.85, g * 0.85, b * 0.85, 1.0,
       cx + hw, cy - hd, zBase, r * 0.85, g * 0.85, b * 0.85, 1.0,
@@ -520,8 +549,8 @@ export function withAlsatianCourtyardProps(mesh: BuildingMeshData): BuildingMesh
       cx,      cy + hd, zBase + peak, r, g, b, 1.0,
     );
     uvs.push(
-      uMin, 0.002, uMax, 0.002, uMax, 0.029, uMin, 0.029,
-      uMid, 0.002, uMid, 0.029,
+      uMin, vMin, uMax, vMin, uMax, vMax, uMin, vMax,
+      uMid, vMin, uMid, vMax,
     );
     indices.push(
       base, base + 1, base + 4,
@@ -533,7 +562,7 @@ export function withAlsatianCourtyardProps(mesh: BuildingMeshData): BuildingMesh
   };
 
   for (const [i, bays] of MARKET_ROOF_BAYS.entries()) {
-    for (const [section, bay] of bays.entries()) roofBay(bay, z0, surface, i + section);
+    for (const [section, bay] of bays.entries()) roofBay(bay, z0, surface, i + section, MARKET_BUILDINGS[i]);
   }
   // Lantern attached to the kiosk corner, keeping the pedestrian lane clear.
   const kiosk = MARKET_BUILDINGS[2];
@@ -560,10 +589,7 @@ export function withAlsatianCourtyardProps(mesh: BuildingMeshData): BuildingMesh
           verts.push(x, y, z0 + z, ...color, 1);
         }
         if (region === undefined) uvs.push(-1, -1, -1, -1, -1, -1, -1, -1);
-        else {
-          const lo = (region + 0.5) / 2048, hi = (region + 63.5) / 2048;
-          uvs.push(lo, 63.5 / 2048, hi, 63.5 / 2048, hi, 0.5 / 2048, lo, 0.5 / 2048);
-        }
+        else uvs.push(...proceduralUV(region));
         indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
         base += 4;
       };
@@ -608,12 +634,7 @@ export function withMarketQuay(mesh: BuildingMeshData, atlas?: AtlasRemapSpec): 
   const quad = (points: number[][], color: number[], region?: number) => {
     for (const point of points) verts.push(...point, ...color, 1);
     if (region === undefined) uvs.push(...Array(points.length * 2).fill(-1));
-    else {
-      const lo = (region + 0.5) / 2048, hi = (region + 63.5) / 2048;
-      uvs.push(lo, 63.5 / 2048, hi, 63.5 / 2048);
-      if (points.length === 3) uvs.push((lo + hi) / 2, 0.5 / 2048);
-      else uvs.push(hi, 0.5 / 2048, lo, 0.5 / 2048);
-    }
+    else uvs.push(...proceduralUV(region, points.length));
     indices.push(base, base + 1, base + 2);
     if (points.length === 4) indices.push(base, base + 2, base + 3);
     base += points.length;
@@ -669,7 +690,7 @@ export function withMarketQuay(mesh: BuildingMeshData, atlas?: AtlasRemapSpec): 
   }
 
   for (const [i, bounds] of MARKET_QUAY_BUILDINGS.entries()) {
-    for (const [section, bay] of MARKET_QUAY_ROOF_BAYS[i].entries()) roofBay(bay, z0, quad, i + section + 8);
+    for (const [section, bay] of MARKET_QUAY_ROOF_BAYS[i].entries()) roofBay(bay, z0, quad, i + section + 8, bounds);
     articulateAlsatianFacades(bounds, z0, quad);
   }
 
@@ -692,16 +713,29 @@ export function withMarketStreets(mesh: BuildingMeshData): BuildingMeshData {
     indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
     base += 4;
   };
+  const seatedStrip = (b: { minX: number; maxX: number; minY: number; maxY: number }, bottom: number, top: number, rgb: number[]) => {
+    rect(b, top, rgb);
+    const corners = [[b.minX, b.minY], [b.maxX, b.minY], [b.maxX, b.maxY], [b.minX, b.maxY]];
+    for (let i = 0; i < 4; i++) {
+      const a = corners[i], c = corners[(i + 1) % 4];
+      for (const [x, y, z] of [[...a, bottom], [...c, bottom], [...c, top], [...a, top]]) {
+        verts.push(x, y, ground + z, ...rgb, 1);
+      }
+      uvs.push(...Array(8).fill(-1));
+      indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      base += 4;
+    }
+  };
   const curb = [0.58, 0.56, 0.49];
   for (const [i, road] of MARKET_ROADS.entries()) {
-    rect(road, 0.025, [0.27, 0.29, 0.31]);
+    seatedStrip(road, 0, 0.025, [0.27, 0.29, 0.31]);
     if (i === 0) {
-      for (const y of [road.minY, road.maxY - 0.14]) rect({ ...road, minY: y, maxY: y + 0.14 }, 0.055, curb);
+      for (const y of [road.minY, road.maxY - 0.14]) seatedStrip({ ...road, minY: y, maxY: y + 0.14 }, 0.025, 0.055, curb);
       for (let x = road.minX + 0.4; x < road.maxX - 0.4; x += 1.6) {
-        rect({ minX: x, maxX: x + 0.18, minY: MARKET_RAILS[0].minY - 0.22, maxY: MARKET_RAILS[1].maxY + 0.22 }, 0.035, [0.36, 0.32, 0.28]);
+        seatedStrip({ minX: x, maxX: x + 0.18, minY: MARKET_RAILS[0].minY - 0.22, maxY: MARKET_RAILS[1].maxY + 0.22 }, 0.025, 0.035, [0.36, 0.32, 0.28]);
       }
     } else {
-      for (const x of [road.minX, road.maxX - 0.14]) rect({ ...road, minX: x, maxX: x + 0.14 }, 0.055, curb);
+      for (const x of [road.minX, road.maxX - 0.14]) seatedStrip({ ...road, minX: x, maxX: x + 0.14 }, 0.025, 0.055, curb);
       const center = (road.minX + road.maxX) / 2;
       for (let y = road.minY + 1; y < road.maxY - 1; y += 5) {
         rect({ minX: center - 0.055, maxX: center + 0.055, minY: y, maxY: y + 2 }, 0.035, [0.76, 0.75, 0.67]);
@@ -709,8 +743,8 @@ export function withMarketStreets(mesh: BuildingMeshData): BuildingMeshData {
     }
   }
   for (const rail of MARKET_RAILS) {
-    rect({ ...rail, minY: rail.minY - 0.035, maxY: rail.maxY + 0.035 }, 0.045, [0.13, 0.14, 0.15]);
-    rect(rail, 0.055, [0.66, 0.68, 0.70]);
+    seatedStrip({ ...rail, minY: rail.minY - 0.035, maxY: rail.maxY + 0.035 }, 0.025, 0.045, [0.13, 0.14, 0.15]);
+    seatedStrip(rail, 0.045, 0.055, [0.66, 0.68, 0.70]);
   }
   if (base > MAX_UINT16_INDEX + 1) fail('street exceeds u16 index space');
   return appendGeometry(mesh, verts, uvs, indices);

@@ -1,6 +1,8 @@
 import { test } from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { guardedAtlasRect } from '../src/buildings/render.atlas-uv.mjs';
 import assert from 'node:assert/strict';
-import { buildMarketCourtyardManifest, buildMarketQuayManifest, MARKET_QUAY, MARKET_BRIDGE, MARKET_ROADS, MARKET_RAILS, MARKET_QUAY_BUILDINGS, MARKET_ROOF_BAYS, MARKET_QUAY_ROOF_BAYS } from '../../worldgen/src/tile/tile.market.fixture.mjs';
+import { buildMarketCourtyardManifest, buildMarketQuayManifest, MARKET_QUAY, MARKET_BUILDINGS, MARKET_BRIDGE, MARKET_ROADS, MARKET_RAILS, MARKET_QUAY_BUILDINGS, MARKET_ROOF_BAYS, MARKET_QUAY_ROOF_BAYS } from '../../worldgen/src/tile/tile.market.fixture.mjs';
 import {
   buildBuildingMesh,
   buildPlayerMarkerVertices,
@@ -121,14 +123,14 @@ test('remaps uv into atlas regions by mat_flags material class', () => {
   v2.uv = [0, 0];
 
   const mesh = buildBuildingMesh(withFlags, ATLAS_REMAP);
-  const brickW = 64 / 2048;
-  const timberX = 64 / 2048;
+  const brickW = 62.5 / 2048;
+  const timberX = 65.5 / 2048;
   assert.ok(Math.abs(mesh.uvData[0] - brickW) < 1e-9, `brick u=${mesh.uvData[0]}`);
-  assert.equal(mesh.uvData[1], 0);
+  assert.equal(mesh.uvData[1], 1.5 / 2048);
   assert.equal(mesh.uvData[2], timberX);
   assert.ok(Math.abs(mesh.uvData[3] - brickW) < 1e-9, `timber v=${mesh.uvData[3]}`);
   assert.equal(mesh.uvData[4], timberX);
-  assert.equal(mesh.uvData[5], 0);
+  assert.equal(mesh.uvData[5], 1.5 / 2048);
 
   // Without an atlas spec, uv passes through normalized but unmapped.
   const plain = buildBuildingMesh(withFlags);
@@ -177,9 +179,9 @@ test('withCobblestonePlaza and withAlsatianCourtyardProps add grid tiles, pitche
   assert.ok(props.indexCount > plaza.indexCount);
   assert.ok(props.vertexCount - plaza.vertexCount > 1000);
   assert.ok(props.indexData.every(index => index < props.vertexCount));
-  assert.ok(props.uvData.includes(576.5 / 2048));
+  assert.ok(props.uvData.includes(577.5 / 2048));
   for (const offset of [384, 448, 512]) {
-    const u = (offset + 0.5) / 2048;
+    const u = (offset + 1.5) / 2048;
     assert.ok(props.uvData.includes(u), `missing sign region at ${offset}`);
   }
 });
@@ -260,4 +262,38 @@ test('actual mesh includes each shared roof ridge, recessed floor and bridge wit
     }
   }
   assert.ok(recessed && dryBridge);
+});
+
+test('guarded bounds keep all textured courtyard and quay vertices inside registered interior texels', async () => {
+  const atlas = JSON.parse(await readFile(new URL('../../../assets/textures/retro-base.atlas.json', import.meta.url), 'utf8'));
+  const registered = atlas.regions.map(r => guardedAtlasRect(r, atlas.maxSize));
+  const raw = buildBuildingMesh(buildMarketCourtyardManifest(), atlas);
+  const mesh = withMarketStreets(withMarketQuay(withAlsatianCourtyardProps(withCobblestonePlaza(raw, 6, 12)), atlas));
+  for (let i = 0; i < mesh.uvData.length; i += 2) {
+    const u = mesh.uvData[i], v = mesh.uvData[i + 1];
+    if (u < 0 && v < 0) continue;
+    assert.ok(registered.some(r => u >= r.nx - 1e-7 && u <= r.nx+r.nw+1e-7 && v >= r.ny-1e-7 && v <= r.ny+r.nh+1e-7), 'UV must stay in a guarded region');
+  }
+  assert.ok(mesh.vertexCount < 65536);
+  assert.ok(mesh.indexCount / 3 <= 60000);
+});
+
+test('projecting roof returns seat to the wall and sleeper strips reach road grade', () => {
+  const raw = buildBuildingMesh(buildMarketCourtyardManifest());
+  const market = withAlsatianCourtyardProps(withCobblestonePlaza(raw, 6, 12));
+  const ground = -raw.halfExtentMeters[2];
+  const bay = MARKET_ROOF_BAYS[0][0];
+  const wall = MARKET_BUILDINGS[0];
+  const contains = (mesh, point) => {
+    for (let i = 0; i < mesh.vertexData.length; i += 7) if (point.every((v, axis) => Math.abs(v - mesh.vertexData[i+axis]) < 1e-5)) return true;
+    return false;
+  };
+  const underside = ground + bay.baseHeight - 0.10;
+  assert.ok(contains(market, [bay.minX, bay.minY, underside]));
+  // The returned soffit reaches the decoded wall plane at the same grade.
+  assert.ok(contains(market, [wall.minX, bay.minY, underside]) || contains(market, [bay.minX, wall.minY, underside]));
+  const mesh = withMarketStreets(withMarketQuay(market));
+  const x = MARKET_ROADS[0].minX + 0.4, y = MARKET_RAILS[0].minY - 0.22;
+  assert.ok(contains(mesh, [x, y, ground + 0.025]));
+  assert.ok(contains(mesh, [x, y, ground + 0.035]));
 });

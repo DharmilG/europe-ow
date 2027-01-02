@@ -16,5 +16,5 @@
     { "name": "window-shutter", "x": 576, "y": 0, "width": 64, "height": 64 },
     { "name": "water-ripple", "x": 640, "y": 0, "width": 64, "height": 64 }
   ],
-  "note": "Starter atlas manifest (Step 3): two regions proving the asset-lint field contract. status stays \"placeholder\" until real art lands; the final .png atlas sits next to this file and regions must fit within maxSize and style-lock texel budgets."
+  "note": "Procedural placeholder atlas. Each registered region reserves a one-texel extruded inner gutter. Sample interior texel centers only; final art approval remains gated."
 }

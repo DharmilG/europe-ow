@@ -1,3 +1,4 @@
+import { guardedAtlasRect } from '../buildings/render.atlas-uv.mjs';
 /// <reference types="@webgpu/types" />
 import shaderCode from '../shaders/world.surface.wgsl';
 import waterLut from '../../../../assets/textures/water-retro.lut.json';
@@ -56,8 +57,8 @@ export function waterSurfaceVertices(surface: WaterSurface): Float32Array<ArrayB
 export function waterAtlasRect(atlas: Pick<AtlasTextureBinding, 'mode' | 'atlasId'>): Float32Array<ArrayBuffer> {
   const region = atlasMetadata.regions.find(r => r.name === 'water-ripple');
   if (atlas.mode !== 'image' || atlas.atlasId !== atlasMetadata.id || !region) return new Float32Array([0.5, 0.5, 0, 0]);
-  const size = atlasMetadata.maxSize;
-  return new Float32Array([(region.x + 0.5) / size, (region.y + 0.5) / size, (region.width - 1) / size, (region.height - 1) / size]);
+  const { nx, ny, nw, nh } = guardedAtlasRect(region, atlasMetadata.maxSize);
+  return new Float32Array([nx, ny, nw, nh]);
 }
 
 export function createWaterPass(device: GPUDevice, format: GPUTextureFormat, surface: WaterSurface, atlas: AtlasTextureBinding): WaterPass {

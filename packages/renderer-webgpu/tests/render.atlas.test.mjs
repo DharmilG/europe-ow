@@ -171,8 +171,19 @@ test('decodeAtlasImage inflates the committed PNG and guards HTTP/stream failure
   assert.equal(image.rgba.length, 2048 * 2048 * 4);
   const px = (x, y) => [...image.rgba.subarray((y * 2048 + x) * 4, (y * 2048 + x) * 4 + 4)];
   assert.equal(px(8, 4)[3], 255); // inside trim-brick: opaque
-  assert.deepEqual(px(64, 10), [58, 46, 57, 255]); // timber seam column
+  assert.deepEqual(px(72, 10), [58, 46, 57, 255]); // interior timber seam
   assert.deepEqual(px(500, 500), [0, 0, 0, 0]); // outside regions: transparent
+  const metadata = JSON.parse(await readFile(new URL('../../../assets/textures/retro-base.atlas.json', import.meta.url), 'utf8'));
+  for (const region of metadata.regions) {
+    for (let y = region.y; y < region.y + region.height; y++) {
+      assert.deepEqual(px(region.x, y), px(region.x + 1, y));
+      assert.deepEqual(px(region.x + region.width - 1, y), px(region.x + region.width - 2, y));
+    }
+    for (let x = region.x; x < region.x + region.width; x++) {
+      assert.deepEqual(px(x, region.y), px(x, region.y + 1));
+      assert.deepEqual(px(x, region.y + region.height - 1), px(x, region.y + region.height - 2));
+    }
+  }
   const signBackgrounds = [384, 448, 512].map(x => px(x + 4, 10));
   assert.equal(new Set(signBackgrounds.map(color => color.join(','))).size, 3);
   for (const x of [384, 448, 512]) {

@@ -217,6 +217,16 @@ for (const region of atlas.regions) {
   const paint = painters.get(region.name);
   if (!paint) throw new Error(`no painter for atlas region: ${region.name}`);
   paint(region);
+  // Extrude the inner boundary into the reserved one-texel gutter.
+  for (let y = region.y; y < region.y + region.height; y++) {
+    for (let x = region.x; x < region.x + region.width; x++) {
+      const innerX = Math.max(region.x + 1, Math.min(region.x + region.width - 2, x));
+      const innerY = Math.max(region.y + 1, Math.min(region.y + region.height - 2, y));
+      if (innerX === x && innerY === y) continue;
+      const index = (innerY * SIZE + innerX) * 4;
+      pixels.set(pixels.subarray(index, index + 4), (y * SIZE + x) * 4);
+    }
+  }
 }
 
 const stride = SIZE * 4 + 1;
