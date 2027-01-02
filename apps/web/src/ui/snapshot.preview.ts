@@ -17,6 +17,7 @@ export interface SaveDeltaPreviewSnapshot {
     currency: boolean;
   };
   unlockedPacks: string[];
+  doorStates?: Record<string, "open" | "closed">;
   worldClock: {
     day: number;
     secondsOfDay: number;
@@ -34,6 +35,7 @@ const PACK_ID_RE = /^[a-z0-9-]+$/;
 
 export function buildPreviewSaveDelta(options: {
   packId: string;
+  doorStates?: Record<string, "open" | "closed">;
   deltaIndex?: number;
   interiorId?: string | null;
   sectorId?: string | null;
@@ -59,6 +61,7 @@ export function buildPreviewSaveDelta(options: {
     },
     hudToggles: { minimap: true, currency: true },
     unlockedPacks: [options.packId],
+    ...(options.doorStates ? { doorStates: { ...options.doorStates } } : {}),
     worldClock: { day: 0, secondsOfDay: 43200, timeScale: 60 },
   };
 }
@@ -108,6 +111,13 @@ export function validateSaveDeltaShape(input: unknown): SaveDeltaValidationResul
   if (Array.isArray(s.unlockedPacks)) {
     for (const id of s.unlockedPacks) {
       if (typeof id !== 'string' || !PACK_ID_RE.test(id)) errors.push(`unlockedPacks invalid id: ${String(id)}`);
+    }
+  }
+
+  if (s.doorStates !== undefined) {
+    if (!s.doorStates || typeof s.doorStates !== "object" || Array.isArray(s.doorStates)) errors.push("doorStates invalid");
+    else for (const [id, state] of Object.entries(s.doorStates)) {
+      if (!PACK_ID_RE.test(id) || (state !== "open" && state !== "closed")) errors.push(`doorStates invalid: ${id}`);
     }
   }
 

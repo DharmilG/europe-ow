@@ -25,9 +25,9 @@ const layout = [
   [880001, 'South House A', 3, -19, -24, -4, -14],
   [880002, 'South House B', 4, 10, -24, 30, -12],
   [880003, 'Central Kiosk', 1, -2, 2, 2, 6],
-  [880004, 'Bretzel Stall', 1, 2, -12, 6, -9],
-  [880005, 'Bakery Booth', 1, -10, -8, -6, -5],
-  [880006, 'Wine Stall', 1, 15, 2, 19, 5],
+  [880004, 'Bretzel Stall', 1, 2, -11, 6, -8],
+  [880005, 'Bakery Booth', 1, -11, -7, -7, -4],
+  [880006, 'Wine Stall', 1, 16, 0, 20, 3],
   [880007, 'West Arcade', 5, -30, -24, -20, 12],
   [880008, 'North Townhouse', 4, -20, 14, 30, 24],
 ];
@@ -240,3 +240,30 @@ export const MARKET_ROOF_BAYS = Object.freeze(MARKET_BUILDINGS.map((b, i) => roo
 export const MARKET_QUAY_ROOF_BAYS = Object.freeze(MARKET_QUAY_BUILDINGS.map((b, i) => roofBays(b, i + 8)));
 
 export const MARKET_SECONDARY_ROOF_BAYS = Object.freeze(MARKET_SECONDARY_BUILDINGS.map((b, i) => roofBays(b, i + 11)));
+
+// Small projecting entrance vestibules are attached to the existing solid
+// building walls. Their dry recess is traversable when the leaf is open;
+// the back wall preserves the gated interior boundary. The generous
+// 2.6 m clear opening allows the existing camera collision envelope.
+function marketDoor(id, label, axis, face, center) {
+  const width = 2.6, depth = 2.9, half = width / 2, outer = face + depth;
+  const rect = (a, b, lo, hi) => Object.freeze(axis === 'x'
+    ? { minX: a, maxX: b, minY: lo, maxY: hi }
+    : { minX: lo, maxX: hi, minY: a, maxY: b });
+  const closed = rect(outer - 0.06, outer + 0.06, center - half, center + half);
+  const open = rect(outer - width, outer, center + half - 0.12, center + half);
+  return Object.freeze({
+    id, label, axis, height: 2.75, roofHeight: 3,
+    bounds: rect(face, outer, center - half - 0.16, center + half + 0.16),
+    sideWalls: Object.freeze([
+      rect(face, outer, center - half - 0.16, center - half),
+      rect(face, outer, center + half, center + half + 0.16),
+    ]),
+    closed, open, x: axis === 'x' ? outer : center, y: axis === 'x' ? center : outer,
+    reach: 2.8,
+  });
+}
+export const MARKET_DOORS = Object.freeze([
+  marketDoor('west-arcade-door', 'West arcade', 'x', MARKET_BUILDINGS[6].maxX, -6),
+  marketDoor('side-hall-door', 'Secondary hall', 'y', MARKET_SECONDARY_BUILDINGS[0].maxY, 95),
+]);

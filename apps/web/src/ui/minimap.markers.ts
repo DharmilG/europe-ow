@@ -1,4 +1,4 @@
-import { MARKET_QUAY, MARKET_STALL_CENTERS, MARKET_MAP_TRANSFORM, MARKET_QUAY_PAVING, MARKET_SHALLOWS, MARKET_ROADS, MARKET_RAILS, MARKET_BUILDINGS, MARKET_QUAY_BUILDINGS, MARKET_CANAL_ACCESS_RECTS, MARKET_BRIDGES, MARKET_SECONDARY_BUILDINGS, MARKET_TRAM_STOP, MARKET_TRAM_SHELTER } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
+import { MARKET_QUAY, MARKET_STALL_CENTERS, MARKET_MAP_TRANSFORM, MARKET_QUAY_PAVING, MARKET_SHALLOWS, MARKET_ROADS, MARKET_RAILS, MARKET_BUILDINGS, MARKET_QUAY_BUILDINGS, MARKET_CANAL_ACCESS_RECTS, MARKET_BRIDGES, MARKET_SECONDARY_BUILDINGS, MARKET_TRAM_STOP, MARKET_TRAM_SHELTER, MARKET_DOORS } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
 
 export interface MinimapMarker {
   id: string;
@@ -69,6 +69,7 @@ const AREAS = [
   ...MARKET_BUILDINGS.map((rect, i) => mapArea('building', ['South house A', 'South house B', 'Kiosk', 'Bretzel stall', 'Bakery booth', 'Wine stall', 'West arcade', 'North townhouse'][i], rect)),
   ...MARKET_QUAY_BUILDINGS.map((rect, i) => mapArea('building', 'Quay house ' + (i + 1), rect)),
   ...MARKET_SECONDARY_BUILDINGS.map((rect, i) => mapArea('building', i ? 'Secondary square house' : 'Market hall hook', rect)),
+  ...MARKET_DOORS.map(door => mapArea('building', door.label + ' entry', door.bounds)),
   mapArea('stop', 'Tram platform', MARKET_TRAM_STOP),
   mapArea('building', 'Tram shelter', MARKET_TRAM_SHELTER),
 ];

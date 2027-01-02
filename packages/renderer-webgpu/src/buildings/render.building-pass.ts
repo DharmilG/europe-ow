@@ -9,7 +9,7 @@ import { createWaterPass, drawWaterPass, SUBMERGED_COLOR } from '../core/render.
 import type { WaterPass, WaterSurface } from '../core/render.water-pass.js';
 import { CLEAR_COLOR } from '../core/render.clear-pass.js';
 import { buildPlayerMarkerVertices } from './render.building-mesh.js';
-import type { BuildingMeshData } from './render.building-mesh.js';
+import type { BuildingMeshData, DoorDrawRange } from './render.building-mesh.js';
 import { DEFAULT_ORBIT, viewProjForMode, povEyePosition } from '../camera/render.camera.js';
 import type { CameraOrbit, CameraViewMode } from '../camera/render.camera.js';
 import { createPlaceholderAtlasTexture } from './render.atlas.js';
@@ -29,6 +29,9 @@ export interface BuildingPass {
   bindGroup: GPUBindGroup;
   atlas: AtlasTextureBinding;
   indexCount: number;
+  staticIndexCount: number;
+  doorRanges: DoorDrawRange[];
+  openDoors: Set<string>;
   povIndexCount: number;
   halfExtentMeters: [number, number, number];
   depthTexture: GPUTexture | null;
@@ -111,6 +114,9 @@ export function createBuildingPass(
     bindGroup,
     atlas,
     indexCount: mesh.indexCount,
+    staticIndexCount: mesh.staticIndexCount ?? mesh.indexCount,
+    doorRanges: mesh.doorRanges ?? [],
+    openDoors: new Set(),
     povIndexCount: mesh.povIndexCount ?? mesh.indexCount,
     halfExtentMeters: mesh.halfExtentMeters,
     depthTexture: null,
@@ -183,7 +189,11 @@ export function drawBuildingPass(
   renderPass.setVertexBuffer(1, pass.uvBuffer);
   renderPass.setVertexBuffer(2, pass.normalBuffer);
   renderPass.setIndexBuffer(pass.indexBuffer, pass.indexFormat);
-  renderPass.drawIndexed(viewMode === 'pov' ? pass.povIndexCount : pass.indexCount);
+  if (pass.doorRanges.length) {
+    renderPass.drawIndexed(pass.staticIndexCount);
+    for (const door of pass.doorRanges) renderPass.drawIndexed(door.count, 1, pass.openDoors.has(door.id) ? door.openStart : door.closedStart);
+    if (viewMode !== 'pov' && pass.indexCount > pass.povIndexCount) renderPass.drawIndexed(pass.indexCount - pass.povIndexCount, 1, pass.povIndexCount);
+  } else renderPass.drawIndexed(viewMode === 'pov' ? pass.povIndexCount : pass.indexCount);
   renderPass.end();
   device.queue.submit([encoder.finish()]);
 }

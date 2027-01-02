@@ -1,3 +1,4 @@
+import { createDoorSession } from './shell/door.session.js';
 import { createWorldPreview } from './shell/world.preview.js';
 import { MARKET_WORLD_BLOCKS, MARKET_WORLD_LINKS } from '../../../packages/worldgen/src/tile/tile.world.fixture.mjs';
 // Step 4 minimal apps/web entrypoint.
@@ -44,6 +45,7 @@ import {
   withPlayerMarker,
   withMarketQuay,
   withMarketStreets,
+  withMarketDoors,
 } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
 import type { FrtileManifestJson } from '../../../packages/renderer-webgpu/src/buildings/render.building-mesh.js';
 import {
@@ -322,7 +324,7 @@ export async function bootPackScene(
     if (spawnMinimap) renderMinimapMarkers(spawnMinimap, spawnX, spawnY);
     const rawMesh = buildBuildingMesh(sceneManifest, options.atlas?.summary);
     const baseWithPlaza = options.useCourtyard
-      ? withMarketStreets(withMarketQuay(withAlsatianCourtyardProps(withCobblestonePlaza(rawMesh, 6, 12)), options.atlas?.summary))
+      ? withMarketDoors(withMarketStreets(withMarketQuay(withAlsatianCourtyardProps(withCobblestonePlaza(rawMesh, 6, 12)), options.atlas?.summary)))
       : rawMesh;
     const avatarBaseVertex = baseWithPlaza.vertexCount;
     const mesh = options.useCourtyard
@@ -343,6 +345,19 @@ export async function bootPackScene(
       root.dataset.roadLanes = String(MARKET_ROADS.length);
     }
 
+    const doors = options.useCourtyard ? createDoorSession() : null;
+    const publishDoors = (x: number, y: number) => {
+      if (!doors) return;
+      root.dataset.doorStates = JSON.stringify(doors.snapshot());
+      root.dataset.doorCount = String(Object.keys(doors.snapshot()).length);
+      root.dataset.doorRevision = String(doors.revision);
+      const near = doors.nearest(x, y)?.id ?? '';
+      if (root.dataset.nearDoor !== near) {
+        root.dataset.nearDoor = near;
+        root.dispatchEvent(new Event('door-proximity'));
+      }
+    };
+    publishDoors(spawnX, spawnY);
     const worldPreview = options.useCourtyard ? createWorldPreview() : null;
     let worldX = spawnX, worldY = spawnY;
     let worldReadout: HTMLElement | null = null;
@@ -451,7 +466,7 @@ export async function bootPackScene(
               dy: (orbit.targetY ?? 0) - player.y,
               bounds: CANAL_WALKABLE_BOUNDS,
               canal: true,
-              colliders: CANAL_COLLIDERS,
+              colliders: [...CANAL_COLLIDERS, ...(doors?.colliders() ?? [])],
               dt, jumpPressed, sprintIntent,
             });
             player = moved.state;
@@ -478,6 +493,7 @@ export async function bootPackScene(
           const minimap = root.querySelector<HTMLElement>('.minimap-widget');
           if (minimap) renderMinimapMarkers(minimap, player.x, player.y, player.submerged ? 'submerged' : player.inWater ? 'wading' : 'dry');
           publishStall(player.x, player.y);
+          publishDoors(player.x, player.y);
           publishWorld(player.x, player.y);
           renderSceneStatus(formatCameraPan({ targetX: player.x, targetY: player.y }), viewMode);
           if (options.useCourtyard) return { targetX: player.x, targetY: player.y, continueAnimation: playerMotionActive(player) };
@@ -485,6 +501,17 @@ export async function bootPackScene(
           root.dataset.webgpuPass = 'failed';
         }
       }, { initialViewMode, initialOrbit: options.useCourtyard ? { azimuthDeg: spawnAz, targetX: spawnX, targetY: spawnY } : null, canYawWithTradeKeys: () => !nearestMarketStall(player.x, player.y), onClearInput: () => { player = { ...player, jumpBufferRemaining: 0 }; } });
+      window.addEventListener("keydown", event => {
+        const target = event.target as HTMLElement | null;
+        if (event.repeat || event.key.toLowerCase() !== "g" || !doors ||
+            target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? "")) return;
+        if (!doors.toggle(player.x, player.y)) return;
+        event.preventDefault();
+        pass.openDoors = new Set(Object.entries(doors.snapshot()).filter(([, state]) => state === "open").map(([id]) => id));
+        publishDoors(player.x, player.y);
+        root.dispatchEvent(new Event("door-change"));
+        orbitControls?.pan(0, 0);
+      });
       root.dataset.orbitRedraws = '0';
       root.dataset.orbitTarget = `${spawnX},${spawnY}`;
       const minimapInit = root.querySelector<HTMLElement>('.minimap-widget');
@@ -675,7 +702,8 @@ export function bootSnapshotPreview(
   prompt.className = 'stall-prompt';
   const syncPrompt = () => {
     const stall = activeStall();
-    const text = stall ? `${stall.label} · ${formatMarketPrompt(market, stall.item)}${session.feedback ? ` · ${session.feedback}` : ''}` : '';
+    const door = root.dataset.nearDoor;
+    const text = stall ? `${stall.label} · ${formatMarketPrompt(market, stall.item)}${session.feedback ? ` · ${session.feedback}` : ''}` : door ? '[G] Toggle ' + door.replaceAll('-', ' ') : '';
     prompt.textContent = text;
     prompt.hidden = text === '';
   };
@@ -704,7 +732,8 @@ export function bootSnapshotPreview(
     const packId = options.packSummary?.packId ?? 'strasbourg-fix';
     const snapshot = buildPreviewSaveDelta({
       packId,
-      deltaIndex: Math.max(1, session.deltaIndex),
+      deltaIndex: Math.max(1, session.deltaIndex + Number(root.dataset.doorRevision ?? 0)),
+      doorStates: root.dataset.doorStates ? JSON.parse(root.dataset.doorStates) : undefined,
       interiorId: options.portalSummary?.interiorId ?? null,
       sectorId: root.dataset.portalSector ?? options.portalSummary?.sectors[0]?.id ?? null,
       balanceMinorUnits: market.balanceMinorUnits,
@@ -714,6 +743,7 @@ export function bootSnapshotPreview(
     const validation = validateSaveDeltaShape(snapshot);
     root.dataset.snapshotState = validation.valid ? 'valid' : 'invalid';
     root.dataset.snapshotPack = packId;
+    if (snapshot.doorStates) root.dataset.snapshotDoorStates = JSON.stringify(snapshot.doorStates);
     const reasonNote = market.lastReason !== 'none' ? ` · wallet ${market.lastReason}` : '';
     line.textContent = `${formatSnapshotReadout(snapshot, validation)}${reasonNote}${session.feedback ? ` · ${session.feedback}` : ''}`;
     const menuStatus = root.querySelector<HTMLElement>('.esc-menu-status');
@@ -744,6 +774,8 @@ export function bootSnapshotPreview(
 
   buyButton.addEventListener('click', () => trade('buy'));
   button.addEventListener('click', inspect);
+  root.addEventListener('door-change', inspect);
+  root.addEventListener('door-proximity', syncPrompt);
 
   if (typeof window !== 'undefined') {
     window.addEventListener('keydown', (event: KeyboardEvent) => {

@@ -68,6 +68,11 @@
       "additionalProperties": false,
       "description": "Exactly the two HUD surfaces; both toggleable in settings."
     },
+    "doorStates": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z0-9-]+$" },
+      "additionalProperties": { "enum": ["open", "closed"] }
+    },
     "unlockedPacks": {
       "type": "array",
       "items": { "type": "string", "pattern": "^[a-z0-9-]+$" }

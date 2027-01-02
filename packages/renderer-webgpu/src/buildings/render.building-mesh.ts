@@ -1,6 +1,6 @@
 import { guardedAtlasRect } from './render.atlas-uv.mjs';
 import type { MarketRoofBay } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
-import { buildMarketQuayManifest, MARKET_BUILDINGS, MARKET_QUAY, MARKET_QUAY_BLOCK_CENTER, MARKET_WADE_DEPTH, MARKET_ROADS, MARKET_RAILS, MARKET_QUAY_BUILDINGS, MARKET_WORLD_BOUNDS, MARKET_QUAY_PAVING, MARKET_SHALLOWS, MARKET_CANAL_ACCESS, MARKET_CANAL_ACCESS_RECTS, MARKET_DEEP_DEPTH, MARKET_ROOF_BAYS, MARKET_QUAY_ROOF_BAYS, MARKET_BRIDGES, MARKET_BANK_SEGMENTS, buildMarketSecondaryManifest, MARKET_SECONDARY_BLOCK_CENTER, MARKET_SECONDARY_BUILDINGS, MARKET_SECONDARY_ROOF_BAYS, MARKET_TRAM_STOP, MARKET_TRAM_SHELTER } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
+import { buildMarketQuayManifest, MARKET_BUILDINGS, MARKET_QUAY, MARKET_QUAY_BLOCK_CENTER, MARKET_WADE_DEPTH, MARKET_ROADS, MARKET_RAILS, MARKET_QUAY_BUILDINGS, MARKET_WORLD_BOUNDS, MARKET_QUAY_PAVING, MARKET_SHALLOWS, MARKET_CANAL_ACCESS, MARKET_CANAL_ACCESS_RECTS, MARKET_DEEP_DEPTH, MARKET_ROOF_BAYS, MARKET_QUAY_ROOF_BAYS, MARKET_BRIDGES, MARKET_BANK_SEGMENTS, buildMarketSecondaryManifest, MARKET_SECONDARY_BLOCK_CENTER, MARKET_SECONDARY_BUILDINGS, MARKET_SECONDARY_ROOF_BAYS, MARKET_TRAM_STOP, MARKET_TRAM_SHELTER, MARKET_DOORS } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
 
 export interface FrtileVertexJson {
   pos: number[];
@@ -26,6 +26,8 @@ export interface FrtileManifestJson {
   buildings: FrtileBuildingJson[];
 }
 
+export interface DoorDrawRange { id: string; closedStart: number; openStart: number; count: number }
+
 export interface BuildingMeshData {
   vertexData: Float32Array<ArrayBuffer>;
   /** Parallel to vertexData: stride-2 f32 uv (u16/65535, 0 when absent). */
@@ -34,6 +36,8 @@ export interface BuildingMeshData {
   indexCount: number;
   /** Index count before the optional third-person avatar is appended. */
   povIndexCount?: number;
+  staticIndexCount?: number;
+  doorRanges?: DoorDrawRange[];
   vertexCount: number;
   buildingCount: number;
   halfExtentMeters: [number, number, number];
@@ -292,6 +296,8 @@ export function withPlayerMarker(
     indexData,
     indexCount: indexData.length,
     povIndexCount: mesh.indexCount,
+    staticIndexCount: mesh.staticIndexCount,
+    doorRanges: mesh.doorRanges,
     vertexCount: base + 5,
     buildingCount: mesh.buildingCount,
     halfExtentMeters: mesh.halfExtentMeters,
@@ -780,4 +786,43 @@ export function withMarketStreets(mesh: BuildingMeshData): BuildingMeshData {
   }
   if (base > MAX_UINT16_INDEX + 1) fail('street exceeds u16 index space');
   return appendGeometry(mesh, verts, uvs, indices);
+}
+
+// Door variants share the static mesh and indexed draw; the renderer selects
+// one leaf per vestibule. Both are seated on grade with explicit returns.
+export function withMarketDoors(mesh: BuildingMeshData): BuildingMeshData {
+  const z0 = -mesh.halfExtentMeters[2];
+  const verts: number[] = [], uvs: number[] = [], indices: number[] = [];
+  let base = mesh.vertexCount;
+  const quad = (points: number[][], color: number[], region: number) => {
+    for (const p of points) verts.push(...p, ...color, 1);
+    uvs.push(...proceduralUV(region));
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    base += 4;
+  };
+  const box = (b: { minX: number; maxX: number; minY: number; maxY: number }, bottom: number, top: number, rgb: number[], region: number) => {
+    const corners = [[b.minX,b.minY],[b.maxX,b.minY],[b.maxX,b.maxY],[b.minX,b.maxY]];
+    for (let i = 0; i < 4; i++) {
+      const a = corners[i], c = corners[(i + 1) % 4];
+      quad([[...a,z0+bottom],[...c,z0+bottom],[...c,z0+top],[...a,z0+top]], rgb, region);
+    }
+    quad(corners.map(p => [...p,z0+top]), rgb, region);
+    quad([...corners].reverse().map(p => [...p,z0+bottom]), rgb, region);
+  };
+  for (const door of MARKET_DOORS) {
+    for (const wall of door.sideWalls) box(wall, 0, door.roofHeight, [0.89,0.81,0.66], 128);
+    box(door.bounds, door.height, door.roofHeight, [0.64,0.43,0.31], 64);
+    box(door.bounds, door.roofHeight, door.roofHeight + 0.16, [0.83,0.61,0.48], 192);
+  }
+  const staticIndexCount = mesh.indexCount + indices.length;
+  const doorRanges: DoorDrawRange[] = [];
+  for (const door of MARKET_DOORS) {
+    const closedStart = mesh.indexCount + indices.length;
+    box(door.closed, 0, door.height, [0.62,0.43,0.29], 64);
+    const openStart = mesh.indexCount + indices.length;
+    box(door.open, 0, door.height, [0.62,0.43,0.29], 64);
+    doorRanges.push({ id: door.id, closedStart, openStart, count: openStart - closedStart });
+  }
+  if (base > MAX_UINT16_INDEX + 1) fail('door vestibules exceed u16 index space');
+  return { ...appendGeometry(mesh, verts, uvs, indices), staticIndexCount, doorRanges };
 }

@@ -62,3 +62,5 @@ Deltas between full saves, persisted via OPFS by `packages/engine-core`
 - Deltas are applied in order, last-writer-wins per field.
 - Offline-first: OPFS is the primary store; IndexedDB mirror is optional.
 - `hudToggles` missing a key is valid (default `true`); extra keys are not.
+
+Optional `doorStates` maps stable door IDs to `open` or `closed` for deterministic preview snapshots. Older deltas may omit it.

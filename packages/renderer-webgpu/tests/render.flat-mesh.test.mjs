@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { flatBuildingMesh, flatAvatarUpdate } from '../src/buildings/render.flat-mesh.ts';
-import { buildBuildingMesh, withPlayerMarker, buildPlayerMarkerVertices } from '../src/buildings/render.building-mesh.ts';
+import { buildBuildingMesh, withPlayerMarker, buildPlayerMarkerVertices, withMarketDoors } from '../src/buildings/render.building-mesh.ts';
 import { buildMarketCourtyardManifest } from '../../worldgen/src/tile/tile.market.fixture.mjs';
 
 test('coplanar triangles get identical world normals while shared corners split', () => {
@@ -28,4 +28,15 @@ test('flat splits retain avatar source identities for in-place updates', () => {
     const source = flat.sourceIndices[i] - base.vertexCount;
     assert.deepEqual([...update.vertices.slice((i-update.offset/28)*7,(i-update.offset/28+1)*7)], [...marker.slice(source*7,source*7+7)]);
   }
+});
+
+ test('door alternatives have distinct index ranges retained before the avatar', () => {
+  const base = buildBuildingMesh(buildMarketCourtyardManifest());
+  const doors = withMarketDoors(base);
+  assert.equal(doors.doorRanges.length, 2);
+  assert.equal(doors.doorRanges[0].closedStart, doors.staticIndexCount);
+  for (const range of doors.doorRanges) assert.equal(range.openStart - range.closedStart, range.count);
+  const avatar = withPlayerMarker(doors, 0, 0);
+  assert.deepEqual(avatar.doorRanges, doors.doorRanges);
+  assert.equal(flatBuildingMesh(avatar).indices.length, avatar.indexCount);
 });

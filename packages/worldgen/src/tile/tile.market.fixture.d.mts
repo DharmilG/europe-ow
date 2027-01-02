@@ -61,3 +61,7 @@ export declare const MARKET_SECONDARY_BUILDINGS: ReadonlyArray<MarketRect & Read
 export declare const MARKET_SECONDARY_ROOF_BAYS: ReadonlyArray<ReadonlyArray<MarketRoofBay>>;
 export declare const MARKET_TRAM_STOP: MarketRect;
 export declare const MARKET_TRAM_SHELTER: MarketRect;
+
+export type MarketDoor = Readonly<{ id: string; label: string; axis: 'x' | 'y'; height: number; roofHeight: number;
+  bounds: MarketRect; sideWalls: ReadonlyArray<MarketRect>; closed: MarketRect; open: MarketRect; x: number; y: number; reach: number }>;
+export declare const MARKET_DOORS: ReadonlyArray<MarketDoor>;
