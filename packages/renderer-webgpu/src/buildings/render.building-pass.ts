@@ -4,6 +4,7 @@
 // uniform, and draws single-shot (no render loop) on top of the clear
 // color from render.clear-pass.ts.
 import shaderCode from '../shaders/building.surface.wgsl';
+import { flatBuildingMesh, flatAvatarUpdate } from './render.flat-mesh.js';
 import { createWaterPass, drawWaterPass, SUBMERGED_COLOR } from '../core/render.water-pass.js';
 import type { WaterPass, WaterSurface } from '../core/render.water-pass.js';
 import { CLEAR_COLOR } from '../core/render.clear-pass.js';
@@ -20,6 +21,9 @@ export interface BuildingPass {
   pipeline: GPURenderPipeline;
   vertexBuffer: GPUBuffer;
   uvBuffer: GPUBuffer;
+  normalBuffer: GPUBuffer;
+  indexFormat: GPUIndexFormat;
+  sourceIndices: Uint32Array;
   indexBuffer: GPUBuffer;
   uniformBuffer: GPUBuffer;
   bindGroup: GPUBindGroup;
@@ -39,6 +43,7 @@ export function createBuildingPass(
   waterSurface?: WaterSurface,
 ): BuildingPass {
   const atlas = atlasBinding ?? createPlaceholderAtlasTexture(device);
+  const flat = flatBuildingMesh(mesh);
   const module = device.createShaderModule({ code: shaderCode, label: 'building.surface' });
   const pipeline = device.createRenderPipeline({
     label: 'building.surface pass',
@@ -58,6 +63,7 @@ export function createBuildingPass(
           arrayStride: 2 * 4,
           attributes: [{ shaderLocation: 2, offset: 0, format: 'float32x2' }],
         },
+        { arrayStride: 12, attributes: [{ shaderLocation: 3, offset: 0, format: 'float32x3' }] },
       ],
     },
     fragment: { module, entryPoint: 'fs_main', targets: [{ format }] },
@@ -65,20 +71,22 @@ export function createBuildingPass(
     depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' },
   });
   const vertexBuffer = device.createBuffer({
-    size: Math.ceil(mesh.vertexData.byteLength / 4) * 4,
+    size: Math.ceil(flat.vertices.byteLength / 4) * 4,
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
   });
-  device.queue.writeBuffer(vertexBuffer, 0, mesh.vertexData);
+  device.queue.writeBuffer(vertexBuffer, 0, flat.vertices);
   const uvBuffer = device.createBuffer({
-    size: Math.ceil(mesh.uvData.byteLength / 4) * 4,
+    size: Math.ceil(flat.uvs.byteLength / 4) * 4,
     usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
   });
-  device.queue.writeBuffer(uvBuffer, 0, mesh.uvData);
+  device.queue.writeBuffer(uvBuffer, 0, flat.uvs);
+  const normalBuffer = device.createBuffer({ size: flat.normals.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+  device.queue.writeBuffer(normalBuffer, 0, flat.normals);
   const indexBuffer = device.createBuffer({
-    size: Math.ceil(mesh.indexData.byteLength / 4) * 4,
+    size: Math.ceil(flat.indices.byteLength / 4) * 4,
     usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST,
   });
-  device.queue.writeBuffer(indexBuffer, 0, mesh.indexData);
+  device.queue.writeBuffer(indexBuffer, 0, flat.indices);
   const uniformBuffer = device.createBuffer({
     size: 96,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
@@ -95,6 +103,9 @@ export function createBuildingPass(
     pipeline,
     vertexBuffer,
     uvBuffer,
+    normalBuffer,
+    indexFormat: flat.indices instanceof Uint32Array ? 'uint32' : 'uint16',
+    sourceIndices: flat.sourceIndices,
     indexBuffer,
     uniformBuffer,
     bindGroup,
@@ -116,7 +127,8 @@ export function updatePlayerMarkerVertices(
   z0: number,
 ): void {
   const verts = buildPlayerMarkerVertices(x, y, z0);
-  device.queue.writeBuffer(pass.vertexBuffer, baseVertexCount * 7 * 4, verts);
+  const update = flatAvatarUpdate(pass.sourceIndices, baseVertexCount, verts);
+  if (update.vertices.length) device.queue.writeBuffer(pass.vertexBuffer, update.offset, update.vertices);
 }
 
 export function drawBuildingPass(
@@ -145,7 +157,7 @@ export function drawBuildingPass(
     viewMode,
   );
   device.queue.writeBuffer(pass.uniformBuffer, 0, viewProj);
-  const eye = viewMode === 'pov' ? povEyePosition(pass.halfExtentMeters, orbit) : [0, 0, 0];
+  const eye = viewMode === 'pov' ? povEyePosition(pass.halfExtentMeters, orbit) : [orbit?.targetX ?? 0, orbit?.targetY ?? 0, -pass.halfExtentMeters[2]];
   const submerged = viewMode === 'pov' && !!pass.water &&
     orbit?.waterlineOffset !== undefined && eye[2] < pass.water.surfaceZ;
   device.queue.writeBuffer(pass.uniformBuffer, 64, new Float32Array([
@@ -169,7 +181,8 @@ export function drawBuildingPass(
   renderPass.setBindGroup(0, pass.bindGroup);
   renderPass.setVertexBuffer(0, pass.vertexBuffer);
   renderPass.setVertexBuffer(1, pass.uvBuffer);
-  renderPass.setIndexBuffer(pass.indexBuffer, 'uint16');
+  renderPass.setVertexBuffer(2, pass.normalBuffer);
+  renderPass.setIndexBuffer(pass.indexBuffer, pass.indexFormat);
   renderPass.drawIndexed(viewMode === 'pov' ? pass.povIndexCount : pass.indexCount);
   renderPass.end();
   device.queue.submit([encoder.finish()]);

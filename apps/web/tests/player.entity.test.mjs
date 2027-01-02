@@ -1,4 +1,4 @@
-﻿import { test } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeGait,
@@ -7,7 +7,7 @@ import {
   canalGround,
   CANAL_COLLIDERS,
   CANAL_WALKABLE_BOUNDS,
-  BUILDING_CAMERA_PADDING, CANAL_BUILDING_COLLIDERS, sweepPlayerSlide,
+  BUILDING_CAMERA_PADDING, CANAL_BUILDING_COLLIDERS, sweepPlayerSlide, cameraObstacleBounds,
   COURTYARD_COLLIDERS,
   COURTYARD_WALKABLE_BOUNDS,
   COURTYARD_SPAWN,
@@ -282,3 +282,11 @@ test('rapid jump buffer at curb landing is consumed once and recovers softly', (
   assert.equal(state.jumpBufferRemaining, 0);
 });
 
+test('closed door slab uses the same camera envelope as walls and supports tangential slide', () => {
+  const slab = { minX: 5, maxX: 5.12, minY: -1.3, maxY: 1.3 };
+  const door = cameraObstacleBounds(slab);
+  const hit = sweepPlayerSlide(2, 0, 8, 0.5, 0.35, [door]);
+  assert.ok(hit.x <= slab.minX - BUILDING_CAMERA_PADDING - 0.35);
+  assert.ok(hit.y > 0);
+  assert.equal(hit.collided, true);
+});

@@ -56,7 +56,7 @@ const deepChannelSegments = [
   { ...MARKET_DEEP_CHANNEL, minY: MARKET_BRIDGES[1].maxY },
 ];
 
-function padAabb(box: Aabb2D, padding: number): Aabb2D {
+export function padAabb(box: Aabb2D, padding: number): Aabb2D {
   return { minX: box.minX - padding, maxX: box.maxX + padding,
     minY: box.minY - padding, maxY: box.maxY + padding };
 }
@@ -64,8 +64,9 @@ function padAabb(box: Aabb2D, padding: number): Aabb2D {
 // Keep the circle outside the actual drawn counter/trim and the
 // near-plane envelope, including at diagonally approached corners.
 export const BUILDING_CAMERA_PADDING = MARKET_FACADE_PROJECTION_METERS + POV_NEAR_CLEARANCE_METERS;
+export function cameraObstacleBounds(box: Aabb2D): Aabb2D { return padAabb(box, BUILDING_CAMERA_PADDING); }
 export const CANAL_BUILDING_COLLIDERS = [...COURTYARD_COLLIDERS, ...MARKET_QUAY_BUILDINGS, ...MARKET_SECONDARY_BUILDINGS, MARKET_TRAM_SHELTER]
-  .map(box => padAabb(box, BUILDING_CAMERA_PADDING));
+  .map(cameraObstacleBounds);
 
 export const CANAL_COLLIDERS: ReadonlyArray<Aabb2D> = [
   ...CANAL_BUILDING_COLLIDERS, ...bankWalls,

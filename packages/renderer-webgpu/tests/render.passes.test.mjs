@@ -35,9 +35,11 @@ test('building descriptor carries the footprint-pass entry points', async () => 
   assert.match(wgsl, /viewProj: mat4x4<f32>/);
   assert.match(wgsl, /@group\(0\) @binding\(1\) var atlasTex: texture_2d<f32>/);
   assert.match(wgsl, /@group\(0\) @binding\(2\) var atlasSampler: sampler/);
-  assert.match(wgsl, /textureSample\(atlasTex, atlasSampler, out\.uv\)/);
+  assert.match(wgsl, /textureSampleLevel\(atlasTex, atlasSampler, uv, 0.0\)/);
   assert.match(wgsl, /@location\(2\) uv: vec2<f32>/);
-  assert.match(wgsl, /dpdx\(out\.worldPos\)/);
+  assert.match(wgsl, /@interpolate\(flat\) normal/);
+  assert.doesNotMatch(wgsl, /dpdx\(out\.worldPos\)/);
+  assert.match(wgsl, /clamp\(uv - offset, lo, hi\)/);
   assert.match(wgsl, /fogColor/);
   assert.match(wgsl, /submergedDistance/);
   assert.match(wgsl, /uniforms.waterFog.rgb/);

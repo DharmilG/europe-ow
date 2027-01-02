@@ -474,7 +474,7 @@ function articulateAlsatianFacades(b: FacadeBox, ground: number, surface: Surfac
           }
           panel(start + 0.18, start + 0.34, 0.1, 2.60, 0.18, timber);
           panel(end - 0.34, end - 0.18, 0.1, 2.60, 0.18, timber);
-          panel(start + 0.18, end - 0.18, 2.38, 2.60, 0.18, [0.46, 0.29, 0.17]);
+          panel(start + 0.34, end - 0.34, 2.38, 2.60, 0.19, [0.46, 0.29, 0.17]);
         } else {
           panel(center - 0.64, center + 0.64, z + 0.82, z + 2.36, 0.09, [1, 1, 1], 576);
           seatedPanel(center - 0.73, center + 0.73, z + 0.73, z + 0.85, 0.15, timber);

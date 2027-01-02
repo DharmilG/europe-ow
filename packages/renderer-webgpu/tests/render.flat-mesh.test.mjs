@@ -1,0 +1,31 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { flatBuildingMesh, flatAvatarUpdate } from '../src/buildings/render.flat-mesh.ts';
+import { buildBuildingMesh, withPlayerMarker, buildPlayerMarkerVertices } from '../src/buildings/render.building-mesh.ts';
+import { buildMarketCourtyardManifest } from '../../worldgen/src/tile/tile.market.fixture.mjs';
+
+test('coplanar triangles get identical world normals while shared corners split', () => {
+  const positions = [[0,0,0],[1,0,0],[1,0,1],[0,0,1],[1,1,1]];
+  const mesh = { vertexData: new Float32Array(positions.flatMap(p => [...p,1,1,1,1])),
+    uvData: new Float32Array(10), indexData: new Uint16Array([0,1,2,0,2,3,1,4,2]) };
+  const flat = flatBuildingMesh(mesh);
+  const normal = i => [...flat.normals.slice(flat.indices[i]*3, flat.indices[i]*3+3)];
+  assert.deepEqual(normal(0), normal(3));
+  assert.notDeepEqual(normal(0), normal(6));
+  assert.notEqual(flat.indices[1], flat.indices[6]);
+  assert.equal(flat.indices.length, mesh.indexData.length);
+});
+
+test('flat splits retain avatar source identities for in-place updates', () => {
+  const base = buildBuildingMesh(buildMarketCourtyardManifest());
+  const mesh = withPlayerMarker(base, 0, 0);
+  const flat = flatBuildingMesh(mesh);
+  const marker = buildPlayerMarkerVertices(2, -3, 0);
+  const update = flatAvatarUpdate(flat.sourceIndices, base.vertexCount, marker);
+  assert.ok(update.vertices.length > marker.length);
+  assert.equal(update.offset % 28, 0);
+  for (let i = update.offset / 28; i < flat.sourceIndices.length; i++) {
+    const source = flat.sourceIndices[i] - base.vertexCount;
+    assert.deepEqual([...update.vertices.slice((i-update.offset/28)*7,(i-update.offset/28+1)*7)], [...marker.slice(source*7,source*7+7)]);
+  }
+});
