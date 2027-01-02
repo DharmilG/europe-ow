@@ -228,3 +228,12 @@ test('coyote grace and buffered landing launch while wet floors reject jump', ()
   assert.equal(wet.grounded, true);
   assert.equal(wet.jumpBufferRemaining, 0);
 });
+
+test('north bridge connects dry secondary square without clipping through buildings', () => {
+  const crossing = stepPlayer(createPlayerState(38, 27.5), { canal: true, dx: 57, dy: 0 });
+  assert.ok(Math.abs(crossing.state.x - 95) < 1e-6);
+  assert.equal(crossing.state.inWater, false);
+  const house = stepPlayer(createPlayerState(95, 27.5), { canal: true, dx: 0, dy: -30 });
+  assert.ok(house.state.y > 24.5);
+  assert.equal(house.collided, true);
+});

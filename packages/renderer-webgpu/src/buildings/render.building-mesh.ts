@@ -1,6 +1,6 @@
 import { guardedAtlasRect } from './render.atlas-uv.mjs';
 import type { MarketRoofBay } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
-import { buildMarketQuayManifest, MARKET_BUILDINGS, MARKET_QUAY, MARKET_QUAY_BLOCK_CENTER, MARKET_BRIDGE, MARKET_WADE_DEPTH, MARKET_ROADS, MARKET_RAILS, MARKET_QUAY_BUILDINGS, MARKET_WORLD_BOUNDS, MARKET_QUAY_PAVING, MARKET_SHALLOWS, MARKET_CANAL_ACCESS, MARKET_CANAL_ACCESS_RECTS, MARKET_DEEP_DEPTH, MARKET_ROOF_BAYS, MARKET_QUAY_ROOF_BAYS } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
+import { buildMarketQuayManifest, MARKET_BUILDINGS, MARKET_QUAY, MARKET_QUAY_BLOCK_CENTER, MARKET_WADE_DEPTH, MARKET_ROADS, MARKET_RAILS, MARKET_QUAY_BUILDINGS, MARKET_WORLD_BOUNDS, MARKET_QUAY_PAVING, MARKET_SHALLOWS, MARKET_CANAL_ACCESS, MARKET_CANAL_ACCESS_RECTS, MARKET_DEEP_DEPTH, MARKET_ROOF_BAYS, MARKET_QUAY_ROOF_BAYS, MARKET_BRIDGES, MARKET_BANK_SEGMENTS, buildMarketSecondaryManifest, MARKET_SECONDARY_BLOCK_CENTER, MARKET_SECONDARY_BUILDINGS, MARKET_SECONDARY_ROOF_BAYS, MARKET_TRAM_STOP, MARKET_TRAM_SHELTER } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
 
 export interface FrtileVertexJson {
   pos: number[];
@@ -630,7 +630,18 @@ export function withMarketQuay(mesh: BuildingMeshData, atlas?: AtlasRemapSpec): 
     verts[offset + 1] += y;
     verts[offset + 2] += z0 + adjacent.halfExtentMeters[2];
   }
-  let base = mesh.vertexCount + adjacent.vertexCount;
+  const secondary = buildBuildingMesh(buildMarketSecondaryManifest() as unknown as FrtileManifestJson, atlas);
+  const secondaryBase = mesh.vertexCount + adjacent.vertexCount;
+  const fromSecondary = Array.from(secondary.vertexData);
+  for (let offset = 0; offset < fromSecondary.length; offset += FLOATS_PER_VERTEX) {
+    fromSecondary[offset] += MARKET_SECONDARY_BLOCK_CENTER.x;
+    fromSecondary[offset + 1] += MARKET_SECONDARY_BLOCK_CENTER.y;
+    fromSecondary[offset + 2] += z0 + secondary.halfExtentMeters[2];
+  }
+  verts.push(...fromSecondary);
+  uvs.push(...secondary.uvData);
+  for (const index of secondary.indexData) indices.push(index + secondaryBase);
+  let base = secondaryBase + secondary.vertexCount;
   const quad = (points: number[][], color: number[], region?: number) => {
     for (const point of points) verts.push(...point, ...color, 1);
     if (region === undefined) uvs.push(...Array(points.length * 2).fill(-1));
@@ -661,7 +672,7 @@ export function withMarketQuay(mesh: BuildingMeshData, atlas?: AtlasRemapSpec): 
     const rampEnd = direction > 0 ? MARKET_CANAL_ACCESS_RECTS[0].maxX : MARKET_CANAL_ACCESS_RECTS[1].minX;
     const shelfEnd = direction > 0 ? MARKET_SHALLOWS[0].maxX : MARKET_SHALLOWS[1].minX;
     const stone = [0.66, 0.58, 0.48];
-    for (const [bottom, top] of [[water.minY, MARKET_BRIDGE.minY], [MARKET_BRIDGE.maxY, access.minY], [access.maxY, water.maxY]]) {
+    for (const { minY: bottom, maxY: top } of MARKET_BANK_SEGMENTS) {
       quad([[bank, bottom, floor], [bank, top, floor], [bank, top, z0], [bank, bottom, z0]], stone, 0);
       quad([[bank, bottom, floor], [shelfEnd, bottom, floor], [shelfEnd, top, floor], [bank, top, floor]], [0.57, 0.50, 0.43], 256);
       const coping = bank - direction * 0.25;
@@ -673,20 +684,21 @@ export function withMarketQuay(mesh: BuildingMeshData, atlas?: AtlasRemapSpec): 
     for (const y of [access.minY, access.maxY]) {
       quad([[bank, y, z0], [rampEnd, y, floor], [bank, y, floor]], stone, 0);
     }
-    quad([[bank, MARKET_BRIDGE.minY, floor], [shelfEnd, MARKET_BRIDGE.minY, floor], [shelfEnd, MARKET_BRIDGE.maxY, floor], [bank, MARKET_BRIDGE.maxY, floor]], [0.57, 0.50, 0.43], 256);
+    for (const crossing of MARKET_BRIDGES) quad([[bank, crossing.minY, floor], [shelfEnd, crossing.minY, floor], [shelfEnd, crossing.maxY, floor], [bank, crossing.maxY, floor]], [0.57, 0.50, 0.43], 256);
     quad([[shelfEnd, water.minY, floor], [shelfEnd, water.maxY, floor], [shelfEnd, water.maxY, deepFloor], [shelfEnd, water.minY, deepFloor]], [0.45, 0.42, 0.36], 0);
   }
   quad([[MARKET_SHALLOWS[0].maxX, water.minY, deepFloor], [MARKET_SHALLOWS[1].minX, water.minY, deepFloor],
     [MARKET_SHALLOWS[1].minX, water.maxY, deepFloor], [MARKET_SHALLOWS[0].maxX, water.maxY, deepFloor]], [0.42, 0.40, 0.36], 256);
 
-  // South crossing is flush with both quays; the deck occludes water.
-  const bridge = MARKET_BRIDGE;
-  for (let start = bridge.minX; start < bridge.maxX; start += 2) {
-    const end = Math.min(start + 2, bridge.maxX);
-    quad([[start, bridge.minY, z0], [end, bridge.minY, z0], [end, bridge.maxY, z0], [start, bridge.maxY, z0]], [0.62, 0.57, 0.49], 256);
-  }
-  for (const edge of [bridge.minY, bridge.maxY]) {
-    quad([[bridge.minX, edge, z0 - 0.3], [bridge.maxX, edge, z0 - 0.3], [bridge.maxX, edge, z0], [bridge.minX, edge, z0]], [0.57, 0.48, 0.38], 0);
+  // Both crossings are dry, seated on the quays with stone deck edges.
+  for (const bridge of MARKET_BRIDGES) {
+    for (let start = bridge.minX; start < bridge.maxX; start += 2) {
+      const end = Math.min(start + 2, bridge.maxX);
+      quad([[start, bridge.minY, z0], [end, bridge.minY, z0], [end, bridge.maxY, z0], [start, bridge.maxY, z0]], [0.62, 0.57, 0.49], 256);
+    }
+    for (const edge of [bridge.minY, bridge.maxY]) {
+      quad([[bridge.minX, edge, z0 - 0.3], [bridge.maxX, edge, z0 - 0.3], [bridge.maxX, edge, z0], [bridge.minX, edge, z0]], [0.57, 0.48, 0.38], 0);
+    }
   }
 
   for (const [i, bounds] of MARKET_QUAY_BUILDINGS.entries()) {
@@ -694,9 +706,29 @@ export function withMarketQuay(mesh: BuildingMeshData, atlas?: AtlasRemapSpec): 
     articulateAlsatianFacades(bounds, z0, quad);
   }
 
+  for (const [i, bounds] of MARKET_SECONDARY_BUILDINGS.entries()) {
+    for (const [section, bay] of MARKET_SECONDARY_ROOF_BAYS[i].entries()) roofBay(bay, z0, quad, i + section + 11, bounds);
+    articulateAlsatianFacades(bounds, z0, quad);
+  }
+  const platform = MARKET_TRAM_STOP;
+  const shelter = MARKET_TRAM_SHELTER;
+  const top = z0 + 0.06;
+  quad([[platform.minX, platform.minY, top], [platform.maxX, platform.minY, top], [platform.maxX, platform.maxY, top], [platform.minX, platform.maxY, top]], [0.72, 0.62, 0.46], 256);
+  const corners = [[platform.minX, platform.minY], [platform.maxX, platform.minY], [platform.maxX, platform.maxY], [platform.minX, platform.maxY]];
+  for (let i = 0; i < 4; i++) {
+    const a = corners[i], b = corners[(i + 1) % 4];
+    quad([[...a, z0], [...b, z0], [...b, top], [...a, top]], [0.64, 0.52, 0.38]);
+  }
+  const shelterCorners = [[shelter.minX, shelter.minY], [shelter.maxX, shelter.minY], [shelter.maxX, shelter.maxY], [shelter.minX, shelter.maxY]];
+  for (let i = 0; i < 4; i++) {
+    const a = shelterCorners[i], b = shelterCorners[(i + 1) % 4];
+    quad([[...a, top], [...b, top], [...b, z0 + 2.35], [...a, z0 + 2.35]], [0.80, 0.85, 0.88], 576);
+  }
+  quad(shelterCorners.map(p => [...p, z0 + 2.35]), [0.58, 0.31, 0.20], 192);
+
   if (base > MAX_UINT16_INDEX + 1) fail('quay exceeds u16 index space');
   const combined = appendGeometry(mesh, verts, uvs, indices, [Math.max(Math.abs(MARKET_WORLD_BOUNDS.minX), MARKET_WORLD_BOUNDS.maxX), Math.max(Math.abs(MARKET_WORLD_BOUNDS.minY), MARKET_WORLD_BOUNDS.maxY), mesh.halfExtentMeters[2]]);
-  return { ...combined, buildingCount: mesh.buildingCount + adjacent.buildingCount };
+  return { ...combined, buildingCount: mesh.buildingCount + adjacent.buildingCount + secondary.buildingCount };
 }
 
 // Coplanar road overlays sit just above the plaza/bridge. All source

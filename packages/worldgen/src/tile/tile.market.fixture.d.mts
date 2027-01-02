@@ -50,3 +50,14 @@ export type MarketRoofBay = MarketRect & Readonly<{
 }>;
 export declare const MARKET_ROOF_BAYS: ReadonlyArray<ReadonlyArray<MarketRoofBay>>;
 export declare const MARKET_QUAY_ROOF_BAYS: ReadonlyArray<ReadonlyArray<MarketRoofBay>>;
+
+export declare const MARKET_NORTH_BRIDGE: MarketRect;
+export declare const MARKET_BRIDGES: ReadonlyArray<MarketRect>;
+export declare const MARKET_BANK_SEGMENTS: ReadonlyArray<Readonly<{ minY: number; maxY: number }>>;
+export declare const STRASBOURG_SECONDARY_GEOJSON: Readonly<{ type: 'FeatureCollection'; features: ReadonlyArray<Record<string, unknown>> }>;
+export declare function buildMarketSecondaryManifest(): Record<string, unknown>;
+export declare const MARKET_SECONDARY_BLOCK_CENTER: Readonly<{ x: number; y: number }>;
+export declare const MARKET_SECONDARY_BUILDINGS: ReadonlyArray<MarketRect & Readonly<{ height: number }>>;
+export declare const MARKET_SECONDARY_ROOF_BAYS: ReadonlyArray<ReadonlyArray<MarketRoofBay>>;
+export declare const MARKET_TRAM_STOP: MarketRect;
+export declare const MARKET_TRAM_SHELTER: MarketRect;

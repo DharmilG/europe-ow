@@ -70,7 +70,7 @@ export const MARKET_STALL_CENTERS = Object.freeze(MARKET_BUILDINGS.slice(3, 6).m
 export const MARKET_QUAY = Object.freeze({
   nearLand: Object.freeze({ minX: -36, maxX: 40, minY: -30, maxY: 30 }),
   water: Object.freeze({ minX: 40, maxX: 54, minY: -30, maxY: 30, dropMeters: 0.9 }),
-  farLand: Object.freeze({ minX: 54, maxX: 80, minY: -30, maxY: 30 }),
+  farLand: Object.freeze({ minX: 54, maxX: 106, minY: -30, maxY: 30 }),
 });
 
 const quayLayout = [
@@ -107,28 +107,60 @@ export const MARKET_DEEP_DEPTH = 3.2;
 export const MARKET_BRIDGE = Object.freeze({
   minX: MARKET_QUAY.water.minX, maxX: MARKET_QUAY.water.maxX, minY: -29, maxY: -25,
 });
+// The north pedestrian bridge completes a second dry link between banks.
+export const MARKET_NORTH_BRIDGE = Object.freeze({
+  minX: MARKET_QUAY.water.minX, maxX: MARKET_QUAY.water.maxX, minY: 26, maxY: 29,
+});
+export const MARKET_BRIDGES = Object.freeze([MARKET_BRIDGE, MARKET_NORTH_BRIDGE]);
+
+// Shared solid bank segments exclude both bridges and the access opening.
+export const MARKET_BANK_SEGMENTS = Object.freeze([
+  Object.freeze({ minY: MARKET_QUAY.water.minY, maxY: MARKET_BRIDGE.minY }),
+  Object.freeze({ minY: MARKET_BRIDGE.maxY, maxY: MARKET_CANAL_ACCESS.minY }),
+  Object.freeze({ minY: MARKET_CANAL_ACCESS.maxY, maxY: MARKET_NORTH_BRIDGE.minY }),
+  Object.freeze({ minY: MARKET_NORTH_BRIDGE.maxY, maxY: MARKET_QUAY.water.maxY }),
+]);
 export const MARKET_DEEP_CHANNEL = Object.freeze({
   minX: MARKET_QUAY.water.minX + MARKET_SHALLOW_WIDTH,
   maxX: MARKET_QUAY.water.maxX - MARKET_SHALLOW_WIDTH,
   minY: MARKET_QUAY.water.minY, maxY: MARKET_QUAY.water.maxY,
 });
 
-const quayManifest = buildMarketQuayManifest();
-const quayScale = quayManifest.vertexLayout.pos.scale;
-const quayBoxes = quayManifest.buildings.map(building => {
-  const xs = building.vertices.map(v => v.pos[0] * quayScale);
-  const ys = building.vertices.map(v => v.pos[1] * quayScale);
-  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys),
-    height: Math.max(...building.vertices.map(v => v.pos[2] * quayScale)) };
+function centeredManifestBounds(manifest, centre) {
+  const scale = manifest.vertexLayout.pos.scale;
+  const boxes = manifest.buildings.map(building => {
+    const xs = building.vertices.map(v => v.pos[0] * scale);
+    const ys = building.vertices.map(v => v.pos[1] * scale);
+    return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys),
+      height: Math.max(...building.vertices.map(v => v.pos[2] * scale)) };
+  });
+  const centerX = (Math.min(...boxes.map(b => b.minX)) + Math.max(...boxes.map(b => b.maxX))) / 2;
+  const centerY = (Math.min(...boxes.map(b => b.minY)) + Math.max(...boxes.map(b => b.maxY))) / 2;
+  return Object.freeze(boxes.map(b => Object.freeze({
+    minX: b.minX - centerX + centre.x, maxX: b.maxX - centerX + centre.x,
+    minY: b.minY - centerY + centre.y, maxY: b.maxY - centerY + centre.y, height: b.height,
+  })));
+}
+export const MARKET_QUAY_BUILDINGS = centeredManifestBounds(buildMarketQuayManifest(), MARKET_QUAY_BLOCK_CENTER);
+
+// Independent two-house secondary tram square beyond the opposite quay.
+// The free courtyard between houses links the tram stop and hall approach.
+const secondaryLayout = [
+  [880012, 'Secondary Market Hall', 3, 88, -24, 102, -10],
+  [880013, 'Secondary Square House', 4, 88, 10, 102, 24],
+];
+export const STRASBOURG_SECONDARY_GEOJSON = Object.freeze({
+  type: 'FeatureCollection',
+  features: secondaryLayout.map(([id, name, levels, minX, minY, maxX, maxY]) =>
+    rectFeature(id, name, levels, east(minX), north(minY), east(maxX), north(maxY))),
 });
-const quayCenterX = (Math.min(...quayBoxes.map(b => b.minX)) + Math.max(...quayBoxes.map(b => b.maxX))) / 2;
-const quayCenterY = (Math.min(...quayBoxes.map(b => b.minY)) + Math.max(...quayBoxes.map(b => b.maxY))) / 2;
-export const MARKET_QUAY_BUILDINGS = Object.freeze(quayBoxes.map(b => Object.freeze({
-  minX: b.minX - quayCenterX + MARKET_QUAY_BLOCK_CENTER.x,
-  maxX: b.maxX - quayCenterX + MARKET_QUAY_BLOCK_CENTER.x,
-  minY: b.minY - quayCenterY + MARKET_QUAY_BLOCK_CENTER.y,
-  maxY: b.maxY - quayCenterY + MARKET_QUAY_BLOCK_CENTER.y, height: b.height,
-})));
+export function buildMarketSecondaryManifest() {
+  return buildTileManifest(parseBuildings(STRASBOURG_SECONDARY_GEOJSON));
+}
+export const MARKET_SECONDARY_BLOCK_CENTER = Object.freeze({ x: 95, y: 0 });
+export const MARKET_SECONDARY_BUILDINGS = centeredManifestBounds(buildMarketSecondaryManifest(), MARKET_SECONDARY_BLOCK_CENTER);
+export const MARKET_TRAM_STOP = Object.freeze({ minX: 79, maxX: 86, minY: -25, maxY: -22 });
+export const MARKET_TRAM_SHELTER = Object.freeze({ minX: 80, maxX: 84, minY: -24, maxY: -22.3 });
 
 // Street surfaces in the same centered frame as the decoded building boxes.
 // One 4 m shared tram street crosses the canal; 5 m and 6 m quay streets
@@ -206,3 +238,5 @@ function roofBays(bounds, index, stall = false, kiosk = false) {
 
 export const MARKET_ROOF_BAYS = Object.freeze(MARKET_BUILDINGS.map((b, i) => roofBays(b, i, i >= 3 && i <= 5, i === 2)));
 export const MARKET_QUAY_ROOF_BAYS = Object.freeze(MARKET_QUAY_BUILDINGS.map((b, i) => roofBays(b, i + 8)));
+
+export const MARKET_SECONDARY_ROOF_BAYS = Object.freeze(MARKET_SECONDARY_BUILDINGS.map((b, i) => roofBays(b, i + 11)));

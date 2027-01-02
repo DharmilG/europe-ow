@@ -1,5 +1,5 @@
 import { POV_NEAR_METERS, POV_MAX_HORIZONTAL_FOV_DEG, POV_MAX_SWAY_METERS, POV_MAX_BOB_METERS } from './render.clearance.mjs';
-import { MARKET_EYE_HEIGHT_METERS } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
+import { MARKET_EYE_HEIGHT_METERS, MARKET_WORLD_BOUNDS } from '../../../worldgen/src/tile/tile.market.fixture.mjs';
 
 // Pure view/projection math for building.surface.wgsl. No GPU objects and
 // no shader imports, so node --test can execute it directly.
@@ -60,7 +60,7 @@ const ELEVATION_MIN_DEG = 5;
 const ELEVATION_MAX_DEG = 85;
 const DISTANCE_MIN = 1.5;
 const DISTANCE_MAX = 50;
-export const TARGET_PAN_MAX = 84;
+export const TARGET_PAN_MAX = Math.max(Math.abs(MARKET_WORLD_BOUNDS.minX), MARKET_WORLD_BOUNDS.maxX);
 export const DEFAULT_PAN_STEP = 4;
 
 const toRad = (deg: number) => (deg * Math.PI) / 180;

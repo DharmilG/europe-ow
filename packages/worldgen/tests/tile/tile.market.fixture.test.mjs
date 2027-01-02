@@ -12,6 +12,7 @@ import {
   MARKET_QUAY_BLOCK_CENTER,
   MARKET_QUAY_BUILDINGS, MARKET_ROADS, MARKET_RAILS, MARKET_TRAM_GAUGE, MARKET_BRIDGE, MARKET_WORLD_BOUNDS,
   MARKET_ROOF_BAYS, MARKET_QUAY_ROOF_BAYS, MARKET_FACADE_PROJECTION_METERS, MARKET_CANAL_ACCESS_RECTS, MARKET_CANAL_ACCESS,
+  buildMarketSecondaryManifest, MARKET_SECONDARY_BUILDINGS, MARKET_SECONDARY_ROOF_BAYS, MARKET_BRIDGES, MARKET_TRAM_STOP,
   MARKET_BUILDINGS,
   STRASBOURG_MARKET_COURTYARD_GEOJSON,
 } from '../../src/tile/tile.market.fixture.mjs';
@@ -84,15 +85,15 @@ test('shared road and rail layout connects the south bridge without intersecting
     assert.equal(rail.maxX, south.maxX);
     assert.ok(rail.minY > south.minY && rail.maxY < south.maxY);
   }
-  for (const road of MARKET_ROADS) for (const building of [...MARKET_BUILDINGS, ...MARKET_QUAY_BUILDINGS]) {
+  for (const road of MARKET_ROADS) for (const building of [...MARKET_BUILDINGS, ...MARKET_QUAY_BUILDINGS, ...MARKET_SECONDARY_BUILDINGS]) {
     assert.ok(road.maxX <= building.minX || road.minX >= building.maxX ||
       road.maxY <= building.minY || road.minY >= building.maxY, 'street must not overlap a building footprint');
   }
 });
 
 test('roof profiles vary ridge axes and rises within the decoded footprint envelope', () => {
-  const profiles = [...MARKET_ROOF_BAYS, ...MARKET_QUAY_ROOF_BAYS];
-  const buildings = [...MARKET_BUILDINGS, ...MARKET_QUAY_BUILDINGS];
+  const profiles = [...MARKET_ROOF_BAYS, ...MARKET_QUAY_ROOF_BAYS, ...MARKET_SECONDARY_ROOF_BAYS];
+  const buildings = [...MARKET_BUILDINGS, ...MARKET_QUAY_BUILDINGS, ...MARKET_SECONDARY_BUILDINGS];
   assert.equal(profiles.length, buildings.length);
   const roofAxes = new Set(), rises = new Set();
   for (const [i, bays] of profiles.entries()) {
@@ -117,4 +118,17 @@ test('roof profiles vary ridge axes and rises within the decoded footprint envel
     assert.equal(rect.minY, MARKET_CANAL_ACCESS.minY);
     assert.equal(rect.maxY, MARKET_CANAL_ACCESS.maxY);
   }
+});
+
+test('secondary frtile manifest validates with unique buildings and two bank links', async () => {
+  const schema = JSON.parse(await readFile(join(root, 'schemas', 'frtile.schema.json'), 'utf8'));
+  const validate = new Ajv2020({ strict: false, logger: false }).compile(schema);
+  const secondary = buildMarketSecondaryManifest();
+  assert.ok(validate(secondary), JSON.stringify(validate.errors));
+  const [market,quay] = [buildMarketCourtyardManifest(),buildMarketQuayManifest()];
+  const ids = [market,quay,secondary].flatMap(m => m.buildings.map(b => b.id));
+  assert.equal(new Set(ids).size, 13);
+  assert.equal(MARKET_BRIDGES.length, 2);
+  assert.ok(MARKET_TRAM_STOP.minY >= MARKET_ROADS[0].maxY);
+  assert.ok(MARKET_WORLD_BOUNDS.maxX >= Math.max(...MARKET_SECONDARY_BUILDINGS.map(b=>b.maxX)));
 });

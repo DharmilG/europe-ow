@@ -1,3 +1,5 @@
+import { createWorldPreview } from './shell/world.preview.js';
+import { MARKET_WORLD_BLOCKS, MARKET_WORLD_LINKS } from '../../../packages/worldgen/src/tile/tile.world.fixture.mjs';
 // Step 4 minimal apps/web entrypoint.
 // Vanilla TS only — no React, no framework, nothing per-frame here.
 // This file intentionally does NOT reference slices/strasbourg-market/
@@ -304,7 +306,7 @@ export async function bootPackScene(
     const sceneManifest = options.useCourtyard
       ? (buildMarketCourtyardManifest() as unknown as FrtileManifestJson)
       : manifest;
-    root.dataset.sceneSource = options.useCourtyard ? 'courtyard-8-quay-3-tram' : 'strasbourg-fix';
+    root.dataset.sceneSource = options.useCourtyard ? 'courtyard-8-quay-3-secondary-2' : 'strasbourg-fix';
     const spawnX = options.useCourtyard ? COURTYARD_SPAWN.x : 0;
     const spawnY = options.useCourtyard ? COURTYARD_SPAWN.y : 0;
     const spawnAz = options.useCourtyard ? COURTYARD_SPAWN.azimuthDeg : -54;
@@ -337,6 +339,41 @@ export async function bootPackScene(
       root.dataset.playerElevation = '0.00';
       root.dataset.tramTracks = String(MARKET_RAILS.length);
       root.dataset.roadLanes = String(MARKET_ROADS.length);
+    }
+
+    const worldPreview = options.useCourtyard ? createWorldPreview() : null;
+    let worldX = spawnX, worldY = spawnY;
+    let worldReadout: HTMLElement | null = null;
+    const publishWorld = (x: number, y: number) => {
+      if (!worldPreview || !worldReadout) return;
+      worldX = x; worldY = y;
+      const door = root.dataset.portalDoorState;
+      const doorState = door === 'open' || door === 'closed' || door === 'animated' ? door : undefined;
+      const frame = worldPreview.snapshot(x, y, doorState);
+      root.dataset.worldBlocks = String(MARKET_WORLD_BLOCKS.length);
+      root.dataset.worldLinks = String(MARKET_WORLD_LINKS.length);
+      root.dataset.worldMinute = String(frame.minute);
+      root.dataset.npcSchedules = String(frame.actors.length);
+      root.dataset.trafficLanes = String(frame.lanes.length);
+      root.dataset.worldInteriorHook = frame.hook.id;
+      root.dataset.worldInteriorNear = String(frame.near);
+      root.dataset.worldInteriorAllowed = String(frame.near && frame.transition.allowed);
+      const text = `World preview ${frame.minute} min: ${frame.actors.map(actor => actor.id + ' ' + actor.activity).join(', ')}. ` +
+        `${frame.lanes.map(lane => lane.id + ' ' + lane.at.x.toFixed(1) + ',' + lane.at.y.toFixed(1)).join('; ')}. ` +
+        `Interior ${frame.hook.id} ${frame.near ? 'in reach' : 'out of reach'} (${frame.transition.reason}).`;
+      if (worldReadout.textContent !== text) worldReadout.textContent = text;
+    };
+    if (worldPreview) {
+      worldReadout = document.createElement('p');
+      worldReadout.className = 'world-preview-readout';
+      root.appendChild(worldReadout);
+      const advance = document.createElement('button');
+      advance.type = 'button';
+      advance.className = 'world-preview-step';
+      advance.textContent = 'Step world preview (15 min)';
+      advance.addEventListener('click', () => { worldPreview.step(); publishWorld(worldX, worldY); });
+      (root.querySelector('.action-bar') ?? root).appendChild(advance);
+      publishWorld(spawnX, spawnY);
     }
 
     const gpu = (globalThis.navigator as unknown as { gpu?: GPU } | undefined)?.gpu;
@@ -438,6 +475,7 @@ export async function bootPackScene(
           const minimap = root.querySelector<HTMLElement>('.minimap-widget');
           if (minimap) renderMinimapMarkers(minimap, player.x, player.y, player.submerged ? 'submerged' : player.inWater ? 'wading' : 'dry');
           publishStall(player.x, player.y);
+          publishWorld(player.x, player.y);
           renderSceneStatus(formatCameraPan({ targetX: player.x, targetY: player.y }), viewMode);
           if (options.useCourtyard) return { targetX: player.x, targetY: player.y, continueAnimation: playerMotionActive(player) };
         } catch {

@@ -1,4 +1,4 @@
-import { MARKET_QUAY, MARKET_STALL_CENTERS, MARKET_MAP_TRANSFORM, MARKET_QUAY_PAVING, MARKET_SHALLOWS, MARKET_BRIDGE, MARKET_ROADS, MARKET_RAILS, MARKET_BUILDINGS, MARKET_QUAY_BUILDINGS, MARKET_CANAL_ACCESS_RECTS } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
+import { MARKET_QUAY, MARKET_STALL_CENTERS, MARKET_MAP_TRANSFORM, MARKET_QUAY_PAVING, MARKET_SHALLOWS, MARKET_ROADS, MARKET_RAILS, MARKET_BUILDINGS, MARKET_QUAY_BUILDINGS, MARKET_CANAL_ACCESS_RECTS, MARKET_BRIDGES, MARKET_SECONDARY_BUILDINGS, MARKET_TRAM_STOP, MARKET_TRAM_SHELTER } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
 
 export interface MinimapMarker {
   id: string;
@@ -9,7 +9,7 @@ export interface MinimapMarker {
 }
 
 export interface MinimapArea {
-  kind: 'land' | 'water' | 'quay' | 'shallow' | 'access' | 'road' | 'bridge' | 'rail' | 'building';
+  kind: 'land' | 'water' | 'quay' | 'shallow' | 'access' | 'road' | 'bridge' | 'rail' | 'building' | 'stop';
   label: string;
   left: number;
   top: number;
@@ -64,10 +64,13 @@ const AREAS = [
   ...MARKET_CANAL_ACCESS_RECTS.map((rect, i) => mapArea('access', i ? 'Opposite canal access' : 'Market canal access', rect)),
   ...MARKET_QUAY_PAVING.map((rect, i) => mapArea('quay', i ? 'Opposite quay' : 'Market quay', rect)),
   ...MARKET_ROADS.map((rect, i) => mapArea('road', ['South tram street', 'Market quay street', 'Opposite quay street'][i], rect)),
-  mapArea('bridge', 'South crossing', MARKET_BRIDGE),
+  ...MARKET_BRIDGES.map((rect, i) => mapArea('bridge', i ? 'North crossing' : 'South crossing', rect)),
   ...MARKET_RAILS.map((rect, i) => mapArea('rail', 'Tram rail ' + (i + 1), rect)),
   ...MARKET_BUILDINGS.map((rect, i) => mapArea('building', ['South house A', 'South house B', 'Kiosk', 'Bretzel stall', 'Bakery booth', 'Wine stall', 'West arcade', 'North townhouse'][i], rect)),
   ...MARKET_QUAY_BUILDINGS.map((rect, i) => mapArea('building', 'Quay house ' + (i + 1), rect)),
+  ...MARKET_SECONDARY_BUILDINGS.map((rect, i) => mapArea('building', i ? 'Secondary square house' : 'Market hall hook', rect)),
+  mapArea('stop', 'Tram platform', MARKET_TRAM_STOP),
+  mapArea('building', 'Tram shelter', MARKET_TRAM_SHELTER),
 ];
 
 export function buildCourtyardMinimapMarkers(

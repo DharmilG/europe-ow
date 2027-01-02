@@ -1,5 +1,5 @@
 import { POV_NEAR_CLEARANCE_METERS } from '../../../../packages/renderer-webgpu/src/camera/render.clearance.mjs';
-import { MARKET_BUILDINGS, MARKET_QUAY, MARKET_BRIDGE, MARKET_DEEP_CHANNEL, MARKET_QUAY_BUILDINGS, MARKET_WADE_DEPTH, MARKET_WORLD_BOUNDS, MARKET_SPAWN, MARKET_CANAL_ACCESS, MARKET_EYE_HEIGHT_METERS, MARKET_FACADE_PROJECTION_METERS } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
+import { MARKET_BUILDINGS, MARKET_QUAY, MARKET_DEEP_CHANNEL, MARKET_QUAY_BUILDINGS, MARKET_WADE_DEPTH, MARKET_WORLD_BOUNDS, MARKET_SPAWN, MARKET_CANAL_ACCESS, MARKET_EYE_HEIGHT_METERS, MARKET_FACADE_PROJECTION_METERS, MARKET_BRIDGES, MARKET_BANK_SEGMENTS, MARKET_SECONDARY_BUILDINGS, MARKET_TRAM_SHELTER } from '../../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
 
 export interface Aabb2D {
   minX: number;
@@ -46,9 +46,13 @@ export const COURTYARD_COLLIDERS: ReadonlyArray<Aabb2D> = MARKET_BUILDINGS.map((
 // Retaining walls have explicit access bays and a bridge opening,
 // so swimmers cannot walk through vertical masonry to reach dry grade.
 const bankWalls = [MARKET_QUAY.water.minX, MARKET_QUAY.water.maxX].flatMap(x =>
-  [[MARKET_QUAY.water.minY, MARKET_BRIDGE.minY], [MARKET_BRIDGE.maxY, MARKET_CANAL_ACCESS.minY],
-    [MARKET_CANAL_ACCESS.maxY, MARKET_QUAY.water.maxY]].map(([minY, maxY]) =>
-      ({ minX: x - 0.04, maxX: x + 0.04, minY, maxY })));
+  MARKET_BANK_SEGMENTS.map(({ minY, maxY }) => ({ minX: x - 0.04, maxX: x + 0.04, minY, maxY })));
+
+const deepChannelSegments = [
+  { ...MARKET_DEEP_CHANNEL, maxY: MARKET_BRIDGES[0].minY },
+  { ...MARKET_DEEP_CHANNEL, minY: MARKET_BRIDGES[0].maxY, maxY: MARKET_BRIDGES[1].minY },
+  { ...MARKET_DEEP_CHANNEL, minY: MARKET_BRIDGES[1].maxY },
+];
 
 function padAabb(box: Aabb2D, padding: number): Aabb2D {
   return { minX: box.minX - padding, maxX: box.maxX + padding,
@@ -58,18 +62,17 @@ function padAabb(box: Aabb2D, padding: number): Aabb2D {
 // Keep the circle outside the actual drawn counter/trim and the
 // near-plane envelope, including at diagonally approached corners.
 export const BUILDING_CAMERA_PADDING = MARKET_FACADE_PROJECTION_METERS + POV_NEAR_CLEARANCE_METERS;
-export const CANAL_BUILDING_COLLIDERS = [...COURTYARD_COLLIDERS, ...MARKET_QUAY_BUILDINGS]
+export const CANAL_BUILDING_COLLIDERS = [...COURTYARD_COLLIDERS, ...MARKET_QUAY_BUILDINGS, ...MARKET_SECONDARY_BUILDINGS, MARKET_TRAM_SHELTER]
   .map(box => padAabb(box, BUILDING_CAMERA_PADDING));
 
 export const CANAL_COLLIDERS: ReadonlyArray<Aabb2D> = [
   ...CANAL_BUILDING_COLLIDERS, ...bankWalls,
-  { ...MARKET_DEEP_CHANNEL, maxY: MARKET_BRIDGE.minY },
-  { ...MARKET_DEEP_CHANNEL, minY: MARKET_BRIDGE.maxY },
+  ...deepChannelSegments,
 ];
 
 export function canalGround(x: number, y: number): { inWater: boolean; submerged: boolean; groundOffset: number } {
   const { water } = MARKET_QUAY;
-  const bridge = y >= MARKET_BRIDGE.minY && y <= MARKET_BRIDGE.maxY;
+  const bridge = MARKET_BRIDGES.some(b => y >= b.minY && y <= b.maxY);
   const distance = Math.min(x - water.minX, water.maxX - x);
   if (bridge || distance <= 0 || y < water.minY || y > water.maxY) return { inWater: false, submerged: false, groundOffset: 0 };
   const inAccess = y >= MARKET_CANAL_ACCESS.minY && y <= MARKET_CANAL_ACCESS.maxY;

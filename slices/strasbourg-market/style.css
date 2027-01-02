@@ -83,6 +83,9 @@ body.mode-game .minimap-widget {
   background: #adbec3;
   box-shadow: 0 0 0 0.3px #adbec3;
 }
+.minimap-area-stop {
+  background: #d2a85e;
+}
 .minimap-area-building {
   background: #c2ad88;
   box-shadow: inset 0 0 0 0.5px #6b4f3a;
@@ -200,6 +203,8 @@ body.mode-debug .stall-prompt {
   cursor: pointer;
 }
 
+body.mode-game .world-preview-readout,
+body.mode-game .world-preview-step,
 body.mode-game .action-bar,
 body.mode-game .webgpu-fallback,
 body.mode-game .webgpu-ready,

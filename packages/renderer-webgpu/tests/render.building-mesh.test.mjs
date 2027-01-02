@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
 import { guardedAtlasRect } from '../src/buildings/render.atlas-uv.mjs';
 import assert from 'node:assert/strict';
-import { buildMarketCourtyardManifest, buildMarketQuayManifest, MARKET_QUAY, MARKET_BUILDINGS, MARKET_BRIDGE, MARKET_ROADS, MARKET_RAILS, MARKET_QUAY_BUILDINGS, MARKET_ROOF_BAYS, MARKET_QUAY_ROOF_BAYS } from '../../worldgen/src/tile/tile.market.fixture.mjs';
+import { buildMarketCourtyardManifest, buildMarketQuayManifest, MARKET_QUAY, MARKET_BUILDINGS, MARKET_BRIDGE, MARKET_ROADS, MARKET_RAILS, MARKET_QUAY_BUILDINGS, MARKET_ROOF_BAYS, MARKET_QUAY_ROOF_BAYS, MARKET_BRIDGES, MARKET_SECONDARY_ROOF_BAYS, MARKET_SECONDARY_BUILDINGS, buildMarketSecondaryManifest, MARKET_TRAM_STOP } from '../../worldgen/src/tile/tile.market.fixture.mjs';
 import {
   buildBuildingMesh,
   buildPlayerMarkerVertices,
@@ -189,7 +189,7 @@ test('withCobblestonePlaza and withAlsatianCourtyardProps add grid tiles, pitche
 test('quay framing preserves the market vertices and leaves a recessed open canal', () => {
   const market = withAlsatianCourtyardProps(withCobblestonePlaza(buildBuildingMesh(buildMarketCourtyardManifest()), 6, 12));
   const quay = withMarketQuay(market);
-  assert.equal(quay.buildingCount, 11);
+  assert.equal(quay.buildingCount, 13);
   assert.deepEqual(quay.vertexData.slice(0, market.vertexData.length), market.vertexData);
   assert.equal(quay.halfExtentMeters[2], market.halfExtentMeters[2]);
   assert.ok(quay.halfExtentMeters[0] >= MARKET_QUAY.farLand.maxX);
@@ -204,7 +204,7 @@ test('quay framing preserves the market vertices and leaves a recessed open cana
     const y = quay.vertexData[i * 7 + 1];
     const z = quay.vertexData[i * 7 + 2];
     assert.ok(x <= water.minX || x >= water.maxX || z < -market.halfExtentMeters[2] ||
-      (y >= MARKET_BRIDGE.minY && y <= MARKET_BRIDGE.maxY), 'only bridge geometry may cross above the canal');
+      MARKET_BRIDGES.some(b => y >= b.minY && y <= b.maxY), 'only bridge geometry may cross above the canal');
   }
   const avatar = withPlayerMarker(quay, -15, 2);
   assert.equal(avatar.povIndexCount, quay.indexCount);
@@ -216,7 +216,7 @@ test('street surfaces and twin rail heads match the exact shared metre rectangle
   const quay = withMarketQuay(market);
   const street = withMarketStreets(quay);
   assert.deepEqual(street.vertexData.slice(0, quay.vertexData.length), quay.vertexData);
-  assert.equal(street.buildingCount, 11);
+  assert.equal(street.buildingCount, 13);
   const rects = [];
   for (let i = quay.vertexCount * 7; i < street.vertexData.length; i += 28) {
     const xs = [0, 7, 14, 21].map(j => street.vertexData[i + j]);
@@ -241,7 +241,7 @@ test('actual mesh includes each shared roof ridge, recessed floor and bridge wit
   const market = withAlsatianCourtyardProps(withCobblestonePlaza(raw, 6, 12));
   const quay = withMarketQuay(market);
   const ground = -raw.halfExtentMeters[2];
-  for (const bay of [...MARKET_ROOF_BAYS, ...MARKET_QUAY_ROOF_BAYS].flat()) {
+  for (const bay of [...MARKET_ROOF_BAYS, ...MARKET_QUAY_ROOF_BAYS, ...MARKET_SECONDARY_ROOF_BAYS].flat()) {
     const swap = bay.ridgeAxis === 'x';
     const cross = swap ? bay.minY + (bay.maxY - bay.minY) * bay.ridgeFraction : bay.minX + (bay.maxX - bay.minX) * bay.ridgeFraction;
     const point = swap ? [bay.minX, cross, ground + bay.baseHeight + bay.rise] : [cross, bay.minY, ground + bay.baseHeight + bay.rise];
@@ -296,4 +296,26 @@ test('projecting roof returns seat to the wall and sleeper strips reach road gra
   const x = MARKET_ROADS[0].minX + 0.4, y = MARKET_RAILS[0].minY - 0.22;
   assert.ok(contains(mesh, [x, y, ground + 0.025]));
   assert.ok(contains(mesh, [x, y, ground + 0.035]));
+});
+
+test('secondary block vertices, north bridge and tram platform are seated in shared coordinates', () => {
+  const market = withAlsatianCourtyardProps(withCobblestonePlaza(buildBuildingMesh(buildMarketCourtyardManifest()), 6, 12));
+  const world = withMarketQuay(market);
+  const quay = buildMarketQuayManifest();
+  let offset = (market.vertexCount + quay.vertexLayout.vertexCount) * 7;
+  for (const [i, building] of buildMarketSecondaryManifest().buildings.entries()) {
+    const xs = [], ys = [];
+    for (const _ of building.vertices) { xs.push(world.vertexData[offset]); ys.push(world.vertexData[offset+1]); offset += 7; }
+    const b = MARKET_SECONDARY_BUILDINGS[i];
+    assert.deepEqual([Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], [b.minX,b.maxX,b.minY,b.maxY]);
+  }
+  const ground = -world.halfExtentMeters[2];
+  const bridge = MARKET_BRIDGES[1];
+  let dryBridge = false, platform = false;
+  for (let i = market.vertexCount * 7; i < world.vertexData.length; i += 7) {
+    const [x,y,z] = world.vertexData.slice(i,i+3);
+    if (x > bridge.minX && x < bridge.maxX && y >= bridge.minY && y <= bridge.maxY && Math.abs(z-ground)<1e-6) dryBridge = true;
+    if (x === MARKET_TRAM_STOP.minX && y === MARKET_TRAM_STOP.minY && Math.abs(z-(ground+0.06))<1e-5) platform = true;
+  }
+  assert.ok(dryBridge && platform);
 });

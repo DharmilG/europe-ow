@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCourtyardMinimapMarkers, worldToNorm } from '../src/ui/minimap.markers.ts';
 
-import { MARKET_QUAY, MARKET_STALL_CENTERS, MARKET_MAP_TRANSFORM, MARKET_WORLD_BOUNDS, MARKET_BUILDINGS, MARKET_QUAY_BUILDINGS, MARKET_ROADS, MARKET_RAILS, MARKET_BRIDGE, MARKET_SHALLOWS, MARKET_QUAY_PAVING, MARKET_CANAL_ACCESS_RECTS } from '../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
+import { MARKET_QUAY, MARKET_STALL_CENTERS, MARKET_MAP_TRANSFORM, MARKET_WORLD_BOUNDS, MARKET_BUILDINGS, MARKET_QUAY_BUILDINGS, MARKET_ROADS, MARKET_RAILS, MARKET_BRIDGE, MARKET_SHALLOWS, MARKET_QUAY_PAVING, MARKET_CANAL_ACCESS_RECTS, MARKET_BRIDGES, MARKET_SECONDARY_BUILDINGS, MARKET_TRAM_STOP, MARKET_TRAM_SHELTER } from '../../../packages/worldgen/src/tile/tile.market.fixture.mjs';
 
 test('buildCourtyardMinimapMarkers maps world coords accurately and tracks bretzel proximity', () => {
   const atBretzel = buildCourtyardMinimapMarkers(MARKET_STALL_CENTERS[0].x, MARKET_STALL_CENTERS[0].y);
@@ -34,7 +34,7 @@ test('minimap projects the canal and quay areas in the same metre frame as the p
   assert.equal(buildCourtyardMinimapMarkers(water.maxX + 1, 0).nearWaterBank, true);
 });
 
-test('all 26 scene areas and four markers use the exact shared world projection', () => {
+test('all 31 scene areas and four markers use the exact shared world projection', () => {
   const snapshot = buildCourtyardMinimapMarkers(42.65, -13);
   const expected = {
     land: [MARKET_QUAY.nearLand, MARKET_QUAY.farLand],
@@ -43,11 +43,12 @@ test('all 26 scene areas and four markers use the exact shared world projection'
     access: MARKET_CANAL_ACCESS_RECTS,
     quay: MARKET_QUAY_PAVING,
     road: MARKET_ROADS,
-    bridge: [MARKET_BRIDGE],
+    bridge: MARKET_BRIDGES,
     rail: MARKET_RAILS,
-    building: [...MARKET_BUILDINGS, ...MARKET_QUAY_BUILDINGS],
+    building: [...MARKET_BUILDINGS, ...MARKET_QUAY_BUILDINGS, ...MARKET_SECONDARY_BUILDINGS, MARKET_TRAM_SHELTER],
+    stop: [MARKET_TRAM_STOP],
   };
-  assert.equal(snapshot.areas.length, 26);
+  assert.equal(snapshot.areas.length, 31);
   const {centerX, centerY, span, usable} = MARKET_MAP_TRANSFORM;
   for (const [kind, rects] of Object.entries(expected)) {
     const areas = snapshot.areas.filter(a => a.kind === kind);
