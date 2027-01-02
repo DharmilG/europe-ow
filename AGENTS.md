@@ -136,6 +136,19 @@ Full policy lives in [.opencode/rules.md](.opencode/rules.md). Summary:
    areas. A read-only proximity-gated frint hook and three NPC schedules
    plus two traffic/tram lane samples use an opt-in 15-minute debug
    preview step, with no autonomous clock, actor runtime or HUD toggle.
+   Stage 39 (2027-01-02): held sprint intent and resolved travel speed
+   drive damped lens and pitch across takeoff and landing, alternating
+   strides soften gait, and idle animation settles to zero. Tests cover
+   sprint/walk jumps, water entry, buffered Space, blur and visibility
+   input clearing. Canonical flat face normals, world-distance fog and
+   guarded atlas footprint taps stabilize facade shading. Two 2.6 m
+   clear-width, 2.9 m deep entrance vestibules share padded collision,
+   selected leaf draw ranges and exact map bounds; G toggles a door in
+   reach when its swing envelope is clear. Optional save-delta door
+   states preserve earlier snapshots. Stall spacing remains synthetic
+   street-scale geometry; 33 minimap areas, four markers and the two
+   HUD toggles remain in the shared world frame. The solid rear walls
+   preserve the gated interior boundary and live traversal remains gated.
    Beyond that, real slice content stays gated until separately approved:
    em++ WASM sim loop, final art/LUT approval, live multi-tile .osm.pbf
    streaming, player rig, live NPC/traffic and live portal/audio runtime.

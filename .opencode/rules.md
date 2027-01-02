@@ -222,6 +222,19 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    stopped at redraw 188. C toggles kept the same target. Debug world
    step advanced minute 480 to 495 with redraw count zero. Existing
    minimap/currency toggles and input-only redraws remain intact.
+   Stage 39 (2027-01-02): held sprint intent and resolved travel speed
+   drive damped lens and pitch across takeoff and landing, alternating
+   strides soften gait, and idle animation settles to zero. Tests cover
+   sprint/walk jumps, water entry, buffered Space, blur and visibility
+   input clearing. Canonical flat face normals, world-distance fog and
+   guarded atlas footprint taps stabilize facade shading. Two 2.6 m
+   clear-width, 2.9 m deep entrance vestibules share padded collision,
+   selected leaf draw ranges and exact map bounds; G toggles a door in
+   reach when its swing envelope is clear. Optional save-delta door
+   states preserve earlier snapshots. Stall spacing remains synthetic
+   street-scale geometry; 33 minimap areas, four markers and the two
+   HUD toggles remain in the shared world frame. The solid rear walls
+   preserve the gated interior boundary and live traversal remains gated.
    Still gated: em++ WASM sim loop, final art/LUT approval, live
    multi-tile .osm.pbf streaming, player rig, live NPC schedules/traffic
    and live portal traversal/audio runtime (see section 6).
