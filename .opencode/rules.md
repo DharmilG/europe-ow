@@ -235,6 +235,36 @@ Canonical policy for humans and agents. `AGENTS.md` mirrors this summary.
    street-scale geometry; 33 minimap areas, four markers and the two
    HUD toggles remain in the shared world frame. The solid rear walls
    preserve the gated interior boundary and live traversal remains gated.
+   Stage 40 (2027-01-02): all sampled atlas PNGs must have a registered
+   isolated aligned 64-texel cell per region, two extruded gutter texels,
+   and a two-texel source feature grid. Asset-lint checks every manifest
+   and actual PNG pixel gutter/grid; runtime validates and uploads seven
+   independently aligned box-filtered levels (0 through 6). Facade and
+   water shaders use continuous explicit LOD blending with per-level
+   texel-center clamps. Mixed-material frtile triangles cannot sample
+   across cells; water detail is world anchored. Opposing tile edges
+   agree for cobbles/ripples. Use strict depth testing, zero pipeline
+   bias and physical 16 mm seating separation for projecting layers.
+   Shared jamb, lintel and cap anchors penetrate their support planes;
+   sealed plaster corners, partitioned roof returns and continuous plaza
+   rows preserve the decoded plan, two G-key doors, optional snapshots,
+   33 minimap areas, four markers and HTTP 206. G and Space require a
+   fresh key edge; blur/visibility/reset clears held inputs and buffers.
+   Tests cover variable-rate sprint/walk jumps, landing, both bank exits,
+   submerged bridge-side barriers, ramp returns, overlapping boxes,
+   both obstructed/clear door transitions and maximum-FOV near corners.
+   Verification: 218 passed, zero failed, one em++-gated skip (219 tests).
+   Four Edge default/debug fallback/SwiftShader dumps retain the Stage 39
+   root attributes and 3/6 fallback, 5/4 SwiftShader status counts; mesh
+   vertices change 41151 to 40911. Live sprint-jump reaches 0.71 m, with
+   lens +5.48 degrees at takeoff, +7 at landing, and redraws settle at 33.
+   West door opens at revision 1, refuses closure inside the vestibule,
+   and closes after retreat at revision 2. Overview retains the strafe
+   target. A live bank-edge jump enters submerged at (42.6, -14.4),
+   elevation -2.95 m, then retreats to (39.3, -13.5) dry at grade.
+   Player, camera and minimap water states agree. Final art review and
+   perceptual testing on additional GPU hardware are part of the
+   permanent-chat handoff.
    Still gated: em++ WASM sim loop, final art/LUT approval, live
    multi-tile .osm.pbf streaming, player rig, live NPC schedules/traffic
    and live portal traversal/audio runtime (see section 6).
